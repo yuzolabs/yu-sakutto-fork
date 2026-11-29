@@ -185,6 +185,9 @@
         cMapUrl: assets.cmaps,
         cMapPacked: true,
         standardFontDataUrl: assets.standardFonts,
+        // pdf.js 6 fetches its JBIG2, CCITT fax and JPEG 2000 decoders from here the first time
+        // a page uses one. Without it the page is drawn with the image missing.
+        wasmUrl: assets.wasm,
         // Extension pages forbid `eval`, and the fallback path is the only one a Manifest V3
         // page can take anyway.
         isEvalSupported: false,

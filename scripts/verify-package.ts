@@ -76,14 +76,24 @@ export const REQUIRED_ENTRIES = [
   'vendor/wllama/wllama-compat-module.js',
   'vendor/wllama/wllama-compat-pthread.js',
   'vendor/wllama/wllama-build.json',
-  // The PDF reader's build. A document that declares a CJK font needs the CMaps, and one
-  // that leaves a standard font undeclared needs the substitute beside it.
+  // The PDF reader's build. A document that declares a CJK font needs the CMaps, one
+  // that leaves a standard font undeclared needs the substitute beside it, and one with a
+  // JBIG2, CCITT fax or JPEG 2000 image, which is most black-and-white scans, needs the
+  // decoder under `wasm/`. pdf.js fetches each from the extension when a document needs it.
   'vendor/pdfjs/build/pdf.min.mjs',
   'vendor/pdfjs/build/pdf.worker.min.mjs',
   'vendor/pdfjs/pdfjs-build.json',
   'vendor/pdfjs/LICENSE-pdfjs.txt',
   'vendor/pdfjs/cmaps/UniJIS-UCS2-H.bcmap',
   'vendor/pdfjs/standard_fonts/FoxitSerif.pfb',
+  'vendor/pdfjs/wasm/jbig2.wasm',
+  'vendor/pdfjs/wasm/jbig2_nowasm_fallback.js',
+  'vendor/pdfjs/wasm/openjpeg.wasm',
+  'vendor/pdfjs/wasm/openjpeg_nowasm_fallback.js',
+  'vendor/pdfjs/wasm/qcms_bg.wasm',
+  'vendor/pdfjs/wasm/LICENSE_JBIG2',
+  'vendor/pdfjs/wasm/LICENSE_OPENJPEG',
+  'vendor/pdfjs/wasm/LICENSE_QCMS',
 ] as const;
 
 /**
