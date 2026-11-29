@@ -5,8 +5,13 @@
  * resolves its worker, its CMaps and its standard fonts relative to its own URL. An import
  * through the bundler would move the module into `chunks/` and every one of those lookups
  * would then point at a directory that does not exist. The packaged files are the *legacy*
- * build: the modern one needs `Promise.withResolvers` (Chrome 119+), and the manifest still
- * supports Chrome 116.
+ * build: the modern one of pdf.js 6 calls recent built-ins such as
+ * `Map.prototype.getOrInsertComputed` and `Math.sumPrecise` directly, while the legacy one
+ * polyfills them and is transpiled for Chrome 125, the manifest's minimum.
+ *
+ * Everything pdf.js fetches at run time is packaged beside it: the CMaps, the standard font
+ * substitutes and the WebAssembly decoders under `wasm/`. A PDF is never opened with a request
+ * leaving the extension.
  */
 export const PDFJS_ASSET_DIRECTORY = 'vendor/pdfjs';
 
@@ -19,6 +24,8 @@ export interface PdfjsAssetUrls {
   cmaps: string;
   /** Base URL for the standard font substitutes, with a trailing slash. */
   standardFonts: string;
+  /** Base URL for the WebAssembly image decoders, with a trailing slash. */
+  wasm: string;
 }
 
 export function resolvePdfjsAssetUrls(extensionUrl: (path: string) => string): PdfjsAssetUrls {
@@ -28,6 +35,7 @@ export function resolvePdfjsAssetUrls(extensionUrl: (path: string) => string): P
     worker: `${base}/build/pdf.worker.min.mjs`,
     cmaps: `${base}/cmaps/`,
     standardFonts: `${base}/standard_fonts/`,
+    wasm: `${base}/wasm/`,
   };
 }
 

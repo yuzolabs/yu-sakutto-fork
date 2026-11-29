@@ -27,6 +27,9 @@ function run(command, args) {
 if (real) {
   await run(pnpm, ['build']);
 } else {
+  // The fixture package skips the wllama check, but the PDF reader still needs the pinned
+  // pdf.js build, its CMaps, fonts and WebAssembly decoders under `vendor/pdfjs/`.
+  await run('node', ['scripts/sync-pdfjs.mjs']);
   await run('node', ['scripts/sync-licenses.mjs']);
   await run(pnpm, ['exec', 'wxt', 'build']);
 }
