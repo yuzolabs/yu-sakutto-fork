@@ -291,8 +291,10 @@ describe('video caption session', () => {
       'The station opens at dawn.',
     );
     expect(pendingHost?.textContent ?? '').not.toContain('Translating');
-    expect(document.querySelector('style[data-sakutto="captions"]')).toBeNull();
-    expect(document.documentElement.getAttribute('data-sakutto-captions')).toBe('waiting');
+    expect(pendingHost?.getAttribute('data-sakutto-original')).toBe('The station opens at dawn.');
+    expect(pendingHost?.hasAttribute('data-sakutto-caption')).toBe(false);
+    expect(document.querySelector('style[data-sakutto="captions"]')).not.toBeNull();
+    expect(document.documentElement.getAttribute('data-sakutto-captions')).toBe('overlay');
     expect(document.querySelector('.ytp-caption-segment')?.textContent).toBe(
       'The station opens at dawn.',
     );
@@ -1350,7 +1352,7 @@ The station opens at dawn.
     session.stop();
   });
 
-  it('keeps native captions visible until the first translated overlay line', async () => {
+  it('shows the cue original immediately while its first translation is pending', async () => {
     document.body.innerHTML = `
       <div id="movie_player">
         <video id="player" class="html5-main-video"></video>
@@ -1392,12 +1394,15 @@ The station opens at dawn.
     });
     session.start();
     await vi.waitFor(() => {
-      expect(document.documentElement.getAttribute('data-sakutto-captions')).toBe('waiting');
+      expect(document.documentElement.getAttribute('data-sakutto-captions')).toBe('overlay');
     });
     expect(document.querySelector('sakutto-captions')?.hasAttribute('data-sakutto-caption')).toBe(
       false,
     );
-    expect(document.querySelector('style[data-sakutto="captions"]')).toBeNull();
+    expect(document.querySelector('sakutto-captions')?.getAttribute('data-sakutto-original')).toBe(
+      'The station opens at dawn.',
+    );
+    expect(document.querySelector('style[data-sakutto="captions"]')).not.toBeNull();
     expect(document.querySelector('.ytp-caption-segment')?.textContent).toBe(
       'The station opens at dawn.',
     );
@@ -1496,8 +1501,11 @@ The station opens at dawn.
     window.dispatchEvent(new Event('timeupdate', { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 40));
     expect(document.documentElement.getAttribute('data-sakutto-captions')).toBe('overlay');
-    expect(document.querySelector('sakutto-captions')?.getAttribute('data-sakutto-caption')).toBe(
-      fakeTranslateText('駅は夜明けに開きます', 'en'),
+    expect(document.querySelector('sakutto-captions')?.getAttribute('data-sakutto-original')).toBe(
+      '赤い列車が2番線で待っています',
+    );
+    expect(document.querySelector('sakutto-captions')?.hasAttribute('data-sakutto-caption')).toBe(
+      false,
     );
     expect(document.querySelector('style[data-sakutto="captions"]')).not.toBeNull();
     await vi.waitFor(() => {
@@ -1512,9 +1520,6 @@ The station opens at dawn.
     window.dispatchEvent(new Event('seeked', { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 80));
     expect(document.documentElement.getAttribute('data-sakutto-captions')).not.toBe('native');
-    expect(
-      document.querySelector('sakutto-captions')?.getAttribute('data-sakutto-caption'),
-    ).toMatch(/§en§/);
     await vi.waitFor(() => {
       expect(document.querySelector('sakutto-captions')?.getAttribute('data-sakutto-caption')).toBe(
         fakeTranslateText('切符は北側の窓口で売っています', 'en'),
@@ -1523,6 +1528,155 @@ The station opens at dawn.
     expect(document.documentElement.getAttribute('data-sakutto-captions')).toBe('overlay');
     expect(sources.some((src) => src === 'ja')).toBe(true);
     expect(sources.every((src) => src === 'ja' || src === undefined)).toBe(true);
+    session.stop();
+  });
+
+  it('re-requests and repaints an identical live ASR chunk after a native caption gap', async () => {
+    document.body.innerHTML = `
+      <div id="movie_player" class="html5-video-player ytp-live">
+        <video id="player" class="html5-main-video"></video>
+        <div class="ytp-caption-window-container" lang="en">
+          <span class="ytp-caption-segment">Alpha beta</span>
+        </div>
+      </div>
+      <script>
+        var ytInitialPlayerResponse = {
+          "videoDetails": { "videoId": "fixtureliveasrgap", "defaultAudioLanguage": "en", "isLive": true },
+          "captions": { "playerCaptionsTracklistRenderer": { "captionTracks": [{
+            "baseUrl": "/youtube-timedtext-asr.json",
+            "languageCode": "en",
+            "kind": "asr",
+            "name": { "simpleText": "English (auto-generated)" },
+            "vssId": "a.en"
+          }] } }
+        };
+      </script>
+    `;
+    const video = document.querySelector('video');
+    if (video) {
+      stubMedia(video, { paused: false, width: 640, height: 360, currentTime: 0.4, duration: 120 });
+    }
+    const segment = document.querySelector('.ytp-caption-segment');
+    let calls = 0;
+    const counted: PageEngine = {
+      async *translate(segments, options) {
+        calls += 1;
+        for (const part of segments) {
+          yield {
+            id: part.id,
+            final: fakeTranslateText(part.text, options.tgt),
+            engine: 'plamo',
+          };
+        }
+      },
+    };
+    const session = new VideoCaptionSession(document, {
+      engine: counted,
+      labels,
+      preferences: {
+        enabled: true,
+        targetLanguage: 'ja',
+        form: 'polite',
+        display: 'bilingual',
+        tier: 'g',
+      },
+      readTrack: async () => '',
+    });
+    session.start();
+    const host = document.querySelector('sakutto-captions');
+    await vi.waitFor(() => {
+      expect(host?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText('Alpha beta', 'ja'),
+      );
+    });
+    expect(calls).toBe(1);
+
+    // Native caption clears for longer than the hold window.
+    if (segment) segment.textContent = '';
+    if (video) video.currentTime = 3.6;
+    video?.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    window.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host?.getAttribute('data-sakutto-caption')).toBeNull();
+    });
+
+    // The same chunk returns: the provisional path must look it up and paint again.
+    if (segment) segment.textContent = 'Alpha beta';
+    if (video) video.currentTime = 3.8;
+    video?.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    window.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+    await vi.waitFor(() => {
+      expect(host?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText('Alpha beta', 'ja'),
+      );
+    });
+    expect(calls).toBeGreaterThanOrEqual(1);
+    session.stop();
+  });
+
+  it('never paints a bare ASR sound word as an original-only overlay line', async () => {
+    document.body.innerHTML = `
+      <div id="movie_player" class="html5-video-player ytp-live">
+        <video id="player" class="html5-main-video"></video>
+        <div class="ytp-caption-window-container" lang="en">
+          <span class="ytp-caption-segment">music</span>
+        </div>
+      </div>
+      <script>
+        var ytInitialPlayerResponse = {
+          "videoDetails": { "videoId": "fixtureliveasrsound", "defaultAudioLanguage": "en", "isLive": true },
+          "captions": { "playerCaptionsTracklistRenderer": { "captionTracks": [{
+            "baseUrl": "/youtube-timedtext-asr.json",
+            "languageCode": "en",
+            "kind": "asr",
+            "name": { "simpleText": "English (auto-generated)" },
+            "vssId": "a.en"
+          }] } }
+        };
+      </script>
+    `;
+    const video = document.querySelector('video');
+    if (video) {
+      stubMedia(video, { paused: false, width: 640, height: 360, currentTime: 0.4, duration: 120 });
+    }
+    const segment = document.querySelector('.ytp-caption-segment');
+    let calls = 0;
+    const counted: PageEngine = {
+      async *translate(segments, options) {
+        calls += 1;
+        for (const part of segments) {
+          yield {
+            id: part.id,
+            final: fakeTranslateText(part.text, options.tgt),
+            engine: 'plamo',
+          };
+        }
+      },
+    };
+    const session = new VideoCaptionSession(document, {
+      engine: counted,
+      labels,
+      preferences: {
+        enabled: true,
+        targetLanguage: 'ja',
+        form: 'polite',
+        display: 'bilingual',
+        tier: 'g',
+      },
+      readTrack: async () => '',
+    });
+    session.start();
+
+    for (const sound of ['music', '[Music]', '音楽']) {
+      if (segment) segment.textContent = sound;
+      video?.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+      window.dispatchEvent(new Event('timeupdate', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      const host = document.querySelector('sakutto-captions');
+      expect(host?.getAttribute('data-sakutto-caption') ?? '').toBe('');
+      expect(host?.getAttribute('data-sakutto-original') ?? '').toBe('');
+    }
+    expect(calls).toBe(0);
     session.stop();
   });
 
@@ -1787,7 +1941,7 @@ The station opens at dawn.
     session.stop();
   });
 
-  it('bridges a short gap between consecutive cues with the previous translation', async () => {
+  it('bridges a short gap, then shows the next original before translation', async () => {
     document.body.innerHTML = `
       <div id="movie_player">
         <video id="player" class="html5-main-video"></video>
@@ -1875,8 +2029,11 @@ The station opens at dawn.
     window.dispatchEvent(new Event('timeupdate', { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 40));
     expect(document.documentElement.getAttribute('data-sakutto-captions')).toBe('overlay');
-    expect(document.querySelector('sakutto-captions')?.getAttribute('data-sakutto-caption')).toBe(
-      fakeTranslateText('駅は夜明けに開きます', 'en'),
+    expect(document.querySelector('sakutto-captions')?.getAttribute('data-sakutto-original')).toBe(
+      '赤い列車が2番線で待っています',
+    );
+    expect(document.querySelector('sakutto-captions')?.hasAttribute('data-sakutto-caption')).toBe(
+      false,
     );
 
     release?.();
@@ -1960,7 +2117,7 @@ The station opens at dawn.
     session.stop();
   });
 
-  it('keeps the previous overlay while the next cue translation is still in flight', async () => {
+  it('shows the next original while its translation is still in flight', async () => {
     document.body.innerHTML = `
       <div id="movie_player">
         <video id="player" class="html5-main-video"></video>
@@ -2038,8 +2195,11 @@ The station opens at dawn.
     window.dispatchEvent(new Event('timeupdate', { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 40));
     expect(document.documentElement.getAttribute('data-sakutto-captions')).toBe('overlay');
-    expect(document.querySelector('sakutto-captions')?.getAttribute('data-sakutto-caption')).toBe(
-      fakeTranslateText('駅は夜明けに開きます', 'en'),
+    expect(document.querySelector('sakutto-captions')?.getAttribute('data-sakutto-original')).toBe(
+      '赤い列車が2番線で待っています',
+    );
+    expect(document.querySelector('sakutto-captions')?.hasAttribute('data-sakutto-caption')).toBe(
+      false,
     );
     expect(document.querySelector('style[data-sakutto="captions"]')).not.toBeNull();
 
@@ -2133,8 +2293,11 @@ The station opens at dawn.
     window.dispatchEvent(new Event('seeked', { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(document.documentElement.getAttribute('data-sakutto-captions')).toBe('overlay');
-    expect(document.querySelector('sakutto-captions')?.getAttribute('data-sakutto-caption')).toBe(
-      fakeTranslateText('駅は夜明けに開きます', 'en'),
+    expect(document.querySelector('sakutto-captions')?.getAttribute('data-sakutto-original')).toBe(
+      '赤い列車が2番線で待っています',
+    );
+    expect(document.querySelector('sakutto-captions')?.hasAttribute('data-sakutto-caption')).toBe(
+      false,
     );
     expect(document.querySelector('style[data-sakutto="captions"]')).not.toBeNull();
     release?.();
@@ -2313,6 +2476,299 @@ The station opens at dawn.
       started.findIndex((entry) => entry.priority === CAPTION_PREFETCH_PRIORITY),
     ).toBeGreaterThan(0);
     expect(firstTranslatedAt).toBeLessThan(400);
+    session.stop();
+  });
+
+  it('paints the destination cue after seeking beyond the VOD prefetch window', async () => {
+    const firstWords = [
+      'alpha',
+      'bravo',
+      'charlie',
+      'delta',
+      'echo',
+      'foxtrot',
+      'golf',
+      'hotel',
+      'india',
+      'juliet',
+    ];
+    const secondWords = [
+      'station',
+      'platform',
+      'window',
+      'garden',
+      'market',
+      'bridge',
+      'tunnel',
+      'library',
+      'museum',
+      'harbor',
+    ];
+    const lines = Array.from(
+      { length: 40 },
+      (_, index) =>
+        `${firstWords[index % firstWords.length]} ${
+          secondWords[Math.floor(index / firstWords.length) % secondWords.length]
+        } cue speaks here today.`,
+    );
+    const events = lines.map((text, index) => ({
+      tStartMs: index * 4_000,
+      dDurationMs: 2_000,
+      segs: [{ utf8: text, tOffsetMs: 0 }],
+    }));
+    document.body.innerHTML = `
+      <div id="movie_player">
+        <video id="player" class="html5-main-video"></video>
+        <div class="ytp-caption-window-container">
+          <span class="ytp-caption-segment">${lines[0]}</span>
+        </div>
+      </div>
+      <script>
+        var ytInitialPlayerResponse = {
+          "captions": {
+            "playerCaptionsTracklistRenderer": {
+              "captionTracks": [{
+                "baseUrl": "/youtube-timedtext.json",
+                "languageCode": "en",
+                "name": { "simpleText": "English" }
+              }]
+            }
+          }
+        };
+      </script>
+    `;
+    const video = document.querySelector('video');
+    if (video) {
+      Object.defineProperty(video, 'paused', { configurable: true, get: () => false });
+      video.currentTime = 0.4;
+    }
+
+    const started: string[] = [];
+    const delayed: PageEngine = {
+      async *translate(segments, options) {
+        const text = segments[0]?.text ?? '';
+        started.push(text);
+        await new Promise((resolve) => setTimeout(resolve, 40));
+        for (const segment of segments) {
+          yield {
+            id: segment.id,
+            final: fakeTranslateText(segment.text, options.tgt),
+            engine: 'plamo',
+          };
+        }
+      },
+    };
+    const session = new VideoCaptionSession(document, {
+      engine: delayed,
+      labels,
+      preferences: {
+        enabled: true,
+        targetLanguage: 'ja',
+        form: 'polite',
+        display: 'bilingual',
+        tier: 'g',
+      },
+      readTrack: async () => JSON.stringify({ events }),
+    });
+    session.start();
+    const host = () => document.querySelector('sakutto-captions');
+    await vi.waitFor(() => {
+      expect(host()?.getAttribute('data-sakutto-original')).toBe(lines[0]);
+    });
+
+    // This destination is far outside the prefetch window from the initial playhead,
+    // so its translation only starts when the seek reconciles the VOD scheduler.
+    const destinationIndex = 20;
+    const destination = lines[destinationIndex] ?? '';
+    if (video) video.currentTime = destinationIndex * 4 + 0.4;
+    window.dispatchEvent(new Event('seeking', { bubbles: true }));
+    window.dispatchEvent(new Event('seeked', { bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(host()?.getAttribute('data-sakutto-original')).toBe(destination);
+      expect(host()?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText(destination, 'ja'),
+      );
+    });
+    expect(started).toContain(destination);
+    session.stop();
+  });
+
+  it('keeps the destination caption when seeked arrives after the seek paint', async () => {
+    const lines = Array.from(
+      { length: 40 },
+      (_, index) => `seek settle line ${index} speaks here today.`,
+    );
+    document.body.innerHTML = `
+      <div id="movie_player">
+        <video id="player" class="html5-main-video"></video>
+        <div class="ytp-caption-window-container">
+          <span class="ytp-caption-segment">${lines[0]}</span>
+        </div>
+      </div>
+      <script>
+        var ytInitialPlayerResponse = {
+          "captions": {
+            "playerCaptionsTracklistRenderer": {
+              "captionTracks": [{
+                "baseUrl": "/youtube-timedtext.json",
+                "languageCode": "en",
+                "name": { "simpleText": "English" }
+              }]
+            }
+          }
+        };
+      </script>
+    `;
+    const video = document.querySelector('video');
+    if (!video) throw new Error('video');
+    Object.defineProperty(video, 'paused', { configurable: true, get: () => false });
+    video.currentTime = 0.4;
+    const paced: PageEngine = {
+      async *translate(segments, options) {
+        // Longer than the 64 ms seek paint: the destination is still in flight
+        // when the browser's seeked event lands.
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        for (const segment of segments) {
+          yield {
+            id: segment.id,
+            final: fakeTranslateText(segment.text, options.tgt),
+            engine: 'plamo',
+          };
+        }
+      },
+    };
+    const session = new VideoCaptionSession(document, {
+      engine: paced,
+      labels,
+      preferences: {
+        enabled: true,
+        targetLanguage: 'ja',
+        form: 'polite',
+        display: 'bilingual',
+        tier: 'g',
+      },
+      readTrack: async () =>
+        JSON.stringify({
+          events: lines.map((text, index) => ({
+            tStartMs: index * 4_000,
+            dDurationMs: 2_000,
+            segs: [{ utf8: text, tOffsetMs: 0 }],
+          })),
+        }),
+    });
+    session.start();
+    const host = () => document.querySelector('sakutto-captions');
+    await vi.waitFor(
+      () => {
+        expect(host()?.getAttribute('data-sakutto-caption')).toBe(
+          fakeTranslateText(lines[0] ?? '', 'ja'),
+        );
+      },
+      { timeout: 2_000 },
+    );
+
+    const destinationIndex = 20;
+    const destination = lines[destinationIndex] ?? '';
+    video.currentTime = destinationIndex * 4 + 0.4;
+    window.dispatchEvent(new Event('seeking', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    window.dispatchEvent(new Event('seeked', { bubbles: true }));
+
+    await vi.waitFor(
+      () => {
+        expect(host()?.getAttribute('data-sakutto-original')).toBe(destination);
+        expect(host()?.getAttribute('data-sakutto-caption')).toBe(
+          fakeTranslateText(destination, 'ja'),
+        );
+      },
+      { timeout: 3_000 },
+    );
+    session.stop();
+  });
+
+  it('paints the seek destination while the video is paused', async () => {
+    const lines = Array.from(
+      { length: 40 },
+      (_, index) => `paused seek line ${index} speaks here today.`,
+    );
+    document.body.innerHTML = `
+      <div id="movie_player">
+        <video id="player" class="html5-main-video"></video>
+        <div class="ytp-caption-window-container">
+          <span class="ytp-caption-segment">${lines[0]}</span>
+        </div>
+      </div>
+      <script>
+        var ytInitialPlayerResponse = {
+          "captions": {
+            "playerCaptionsTracklistRenderer": {
+              "captionTracks": [{
+                "baseUrl": "/youtube-timedtext.json",
+                "languageCode": "en",
+                "name": { "simpleText": "English" }
+              }]
+            }
+          }
+        };
+      </script>
+    `;
+    const video = document.querySelector('video');
+    if (!video) throw new Error('video');
+    const media = { paused: false, currentTime: 0.4 };
+    stubMedia(video, { paused: false, width: 640, height: 360, currentTime: 0.4 });
+    Object.defineProperty(video, 'paused', { configurable: true, get: () => media.paused });
+    Object.defineProperty(video, 'currentTime', {
+      configurable: true,
+      get: () => media.currentTime,
+      set: (value: number) => {
+        media.currentTime = value;
+      },
+    });
+    const session = new VideoCaptionSession(document, {
+      engine,
+      labels,
+      preferences: {
+        enabled: true,
+        targetLanguage: 'ja',
+        form: 'polite',
+        display: 'bilingual',
+        tier: 'g',
+      },
+      readTrack: async () =>
+        JSON.stringify({
+          events: lines.map((text, index) => ({
+            tStartMs: index * 4_000,
+            dDurationMs: 2_000,
+            segs: [{ utf8: text, tOffsetMs: 0 }],
+          })),
+        }),
+    });
+    session.start();
+    const host = () => document.querySelector('sakutto-captions');
+    await vi.waitFor(() => {
+      expect(host()?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText(lines[0] ?? '', 'ja'),
+      );
+    });
+
+    media.paused = true;
+    const destinationIndex = 20;
+    const destination = lines[destinationIndex] ?? '';
+    media.currentTime = destinationIndex * 4 + 0.4;
+    window.dispatchEvent(new Event('seeking', { bubbles: true }));
+    window.dispatchEvent(new Event('seeked', { bubbles: true }));
+
+    await vi.waitFor(
+      () => {
+        expect(host()?.getAttribute('data-sakutto-original')).toBe(destination);
+        expect(host()?.getAttribute('data-sakutto-caption')).toBe(
+          fakeTranslateText(destination, 'ja'),
+        );
+      },
+      { timeout: 3_000 },
+    );
+    expect(media.paused).toBe(true);
     session.stop();
   });
 
@@ -2505,7 +2961,7 @@ The station opens at dawn.
         <video id="playing">
           <track kind="subtitles" src="https://video.twimg.com/subtitles/fixture.vtt" srclang="en" />
         </video>
-        <div class="native-caption" aria-live="polite">native line</div>
+        <div class="native-caption" aria-live="polite"></div>
       </div>
     `;
     const playing = doc.querySelector('#playing') as unknown as HTMLVideoElement;
@@ -2552,8 +3008,8 @@ A red train waits at platform two.
     });
     session.start();
     await vi.waitFor(() => {
-      expect(doc.querySelector('sakutto-captions')?.getAttribute('data-sakutto-original')).toBe(
-        'The station opens at dawn.',
+      expect(doc.querySelector('sakutto-captions')?.getAttribute('data-sakutto-caption')).toBe(
+        fakeTranslateText('The station opens at dawn.', 'ja'),
       );
     });
     media.currentTime = 3.2;

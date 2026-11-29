@@ -756,6 +756,10 @@
   "modelStorageIntro": {
     "message": "Elige dónde se guarda el modelo. Los modelos existentes se mueven según la elección."
   },
+  "modelStorageFilesNote": {
+    "message": "El modelo de traducción PLaMo (GGUF) y los modelos OCR (ONNX) se guardan aquí. Los archivos OCR van en subcarpetas ocr-*; sin una carpeta compartida, ambos permanecen en este navegador.",
+    "description": "Where the PLaMo and OCR files are stored, for both folder and browser choices."
+  },
   "modelStorageBrowserOnlyHint": {
     "message": "Este navegador no permite usar carpetas compartidas, por lo que los modelos se guardan en el navegador."
   },
@@ -1174,11 +1178,35 @@
   "pdfCompare": {
     "message": "Comparar"
   },
+  "pdfBilingual": {
+    "message": "Bilingüe"
+  },
   "pdfOriginalPane": {
     "message": "Original"
   },
   "pdfTranslatedPane": {
     "message": "Traducción"
+  },
+  "pdfDownloadTranslated": {
+    "message": "Descargar PDF traducido",
+    "description": "Toolbar button that saves the translated document as a PDF."
+  },
+  "pdfExporting": {
+    "message": "Preparando el PDF…"
+  },
+  "pdfExportFailed": {
+    "message": "No se pudo crear el PDF. Inténtalo de nuevo."
+  },
+  "pdfExportWaiting": {
+    "message": "Terminando la traducción para el PDF: $DONE$ / $TOTAL$ páginas",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
   },
   "pdfChooseFile": {
     "message": "Elegir un archivo PDF"
@@ -1569,6 +1597,21 @@
   "translationPopupSizeHelp": {
     "message": "Cambia el tamaño del texto en las ventanas de traducción al pasar el cursor, al seleccionar y al redactar. Los subtítulos de vídeo tienen su propio ajuste de tamaño."
   },
+  "translationRevealLabel": {
+    "message": "Cómo aparecen las traducciones de la página"
+  },
+  "translationRevealHelp": {
+    "message": "La opción por oración es la predeterminada: muestra cada oración en cuanto se traduce y mantiene la altura del bloque hasta el final. Un párrafo que tarda mucho se muestra mientras se traduce y, en la vista bilingüe, la línea traducida crece oración por oración. La opción de sustitución conserva el texto original del párrafo hasta que su traducción está terminada y luego lo sustituye con un movimiento breve, para que la página no salte durante la traducción."
+  },
+  "translationRevealSmooth": {
+    "message": "Sustituir cada párrafo cuando esté terminado"
+  },
+  "translationRevealSentence": {
+    "message": "Mostrar cada oración en cuanto se traduzca"
+  },
+  "translationRevealStream": {
+    "message": "Mostrar el texto mientras se traduce (como antes)"
+  },
   "plainTextLineBreaksLabel": {
     "message": "Saltos de línea en la traducción"
   },
@@ -1756,5 +1799,144 @@
   },
   "allSitesPopupEnable": {
     "message": "Activar"
+  },
+  "ocrTierStandard": {
+    "message": "OCR estándar",
+    "description": "Label for the standard PP-OCR tier."
+  },
+  "ocrTierHigh": {
+    "message": "OCR de alta precisión",
+    "description": "Label for the high-accuracy PP-OCR tier."
+  },
+  "ocrModelsHeading": {
+    "message": "OCR en el dispositivo",
+    "description": "Heading for PP-OCR model management."
+  },
+  "ocrModelsDescription": {
+    "message": "PP-OCRv6 reconoce texto en PDFs escaneados e imágenes en este dispositivo. Al elegir un nivel, se descargan su detector y su reconocedor.",
+    "description": "Explanation of OCR tiers and downloads."
+  },
+  "ocrTierSwitchHint": {
+    "message": "Al cambiar de nivel se descargan los modelos seleccionados. Los otros niveles permanecen en este dispositivo hasta que los elimines.",
+    "description": "Explains tier switching and old model cleanup."
+  },
+  "onboardingOcrNote": {
+    "message": "También se descargan los modelos estándar de OCR en el dispositivo ($SIZE$) para PDFs escaneados e imágenes.",
+    "description": "Combined onboarding download note with OCR bundle size.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "pdfOcrReading": {
+    "message": "Reconociendo la página escaneada $PAGE$ de $TOTAL$…",
+    "description": "Shown while OCR runs on a scanned PDF page.",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "pdfOcrFailed": {
+    "message": "No se pudo reconocer el texto de esta página escaneada.",
+    "description": "Shown when a scanned PDF page cannot be recognized."
+  },
+  "ocrDownloadRequired": {
+    "message": "Se necesitan modelos de OCR para reconocer texto en PDFs escaneados e imágenes.",
+    "description": "Shown when OCR is unavailable or its model download fails."
+  },
+  "ocrDownloadInline": {
+    "message": "Descargar modelo de OCR (aprox. $SIZE$)",
+    "description": "Inline button that downloads the selected OCR tier.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "ocrDownloadProgress": {
+    "message": "Descargando el modelo de OCR: $PERCENT$ %",
+    "description": "Inline progress shown while the OCR model downloads.",
+    "placeholders": {
+      "percent": {
+        "content": "$1"
+      }
+    }
+  },
+  "ocrDownloadFailed": {
+    "message": "No se pudo descargar el modelo de OCR. Inténtalo de nuevo.",
+    "description": "Shown when an inline OCR model download fails."
+  },
+  "imageFileAccessHeading": {
+    "message": "Traducir una imagen local",
+    "description": "Title of the page opened when the image context menu cannot reach a file URL."
+  },
+  "imageFileAccessBody": {
+    "message": "Sakutto no puede leer esta imagen desde la página. Abra chrome://extensions, elija Sakutto y active «Permitir acceso a URL de archivos». También puede elegir la imagen abajo y traducirla en este dispositivo.",
+    "description": "Guidance when a local image action cannot inject into the tab."
+  },
+  "imageFileAccessChoose": {
+    "message": "Elegir archivo de imagen",
+    "description": "Label for the local image picker."
+  },
+  "contextTranslateImage": {
+    "message": "Traducir imagen con Sakutto",
+    "description": "Image context-menu action."
+  },
+  "imageTranslationHeading": {
+    "message": "Traducción de imágenes",
+    "description": "Title of the image translation panel."
+  },
+  "imageTranslating": {
+    "message": "Reconociendo y traduciendo la imagen…",
+    "description": "Shown while image OCR and translation run."
+  },
+  "imageTranslationFailed": {
+    "message": "No se pudo traducir la imagen.",
+    "description": "Shown when image OCR or translation fails."
+  },
+  "imageTranslationEmpty": {
+    "message": "No se reconoció ningún texto en esta imagen.",
+    "description": "Shown when OCR returns no text."
+  },
+  "imageTranslationClose": {
+    "message": "Cerrar traducción de imágenes",
+    "description": "Accessible close-button label for the image panel."
+  },
+  "imageOriginalText": {
+    "message": "Texto reconocido",
+    "description": "Label for OCR source text in the image panel."
+  },
+  "imageTranslationPermission": {
+    "message": "El navegador no pudo acceder a esta imagen. Prueba a capturar la página visible en su lugar.",
+    "description": "Shown when image pixels cannot be read without extra permissions."
+  },
+  "pdfFileAccessBody": {
+    "message": "Sakutto no puede leer este PDF desde la página. Abra chrome://extensions, elija Sakutto y active «Permitir acceso a URL de archivos». También puede elegir el PDF abajo y abrirlo en este lector.",
+    "description": "Guidance when a local PDF cannot be read from a file:// tab."
+  },
+  "onboardingPlamoReady": {
+    "message": "Modelo de traducción (PLaMo): ya descargado en este dispositivo",
+    "description": "PLaMo line of the onboarding download status, shown when the translation model is already stored."
+  },
+  "onboardingOcrDownloading": {
+    "message": "Descargando el modelo de OCR (para PDF e imágenes escaneados, aprox. $SIZE$): $PERCENT$%",
+    "description": "OCR line of the onboarding download status, with the selected tier's size and its own percent progress.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      },
+      "percent": {
+        "content": "$2"
+      }
+    }
+  },
+  "onboardingOcrReady": {
+    "message": "Modelo de OCR: ya descargado en este dispositivo",
+    "description": "OCR line of the onboarding download status, shown when the OCR model is already stored."
   }
 }

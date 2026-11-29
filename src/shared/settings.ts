@@ -1,5 +1,6 @@
 import { DEFAULT_MODEL_ID, type ModelId } from '@/engine/model/catalog';
 import { normalizeSelectedModelId } from '@/engine/model/selection';
+import { DEFAULT_OCR_TIER, isOcrTier, type OcrTier } from '@/engine/ocr/catalog';
 import type { GlossaryEntry } from '@/engine/types';
 import {
   DEFAULT_LOCAL_SERVER_PARALLEL,
@@ -42,6 +43,20 @@ export type PlainTextLineBreakMode = (typeof PLAIN_TEXT_LINE_BREAK_MODES)[number
 /** Normalizes a stored value; anything unrecognised keeps the historical default. */
 export function normalizePlainTextLineBreaks(value: unknown): PlainTextLineBreakMode {
   return value === 'keep' || value === 'blank' || value === 'wider' ? value : 'none';
+}
+
+/**
+ * How a finished page translation appears. `sentence` (the default) writes each finished
+ * sentence as it is decoded and settles the block once at the end; `smooth` keeps a block's
+ * source until its translation is finished and swaps it once; `stream` writes the text as it
+ * is decoded.
+ */
+export const TRANSLATION_REVEALS = ['sentence', 'smooth', 'stream'] as const;
+export type TranslationReveal = (typeof TRANSLATION_REVEALS)[number];
+
+/** Normalizes a stored value; anything unrecognised gets the default. */
+export function normalizeTranslationReveal(value: unknown): TranslationReveal {
+  return value === 'smooth' || value === 'stream' || value === 'sentence' ? value : 'sentence';
 }
 
 export const VIDEO_CAPTION_SIZE_MIN = 50;
@@ -270,12 +285,15 @@ export interface Settings {
   translationPopupSize: number;
   /** Chosen selection-popup width in em at 100% scale; `0` means automatic width. */
   translationPopupWidth: number;
+  /** Width of the anchored image-translation popup, in em at 100% scale. */
+  imagePopupWidth: number;
   /**
    * How line breaks in typed, selected, or pasted plain text appear in the translation.
    * `none` keeps the historical joined-paragraph output; `wider` formats the translation
    * like `keep` and additionally marks each break in the typed page's source box.
    */
   plainTextLineBreaks: PlainTextLineBreakMode;
+  translationReveal: TranslationReveal;
   consent: LicenseConsent | null;
   highQualityDismissed: boolean;
   /**
@@ -305,6 +323,8 @@ export interface Settings {
   composePlacement: ComposePlacement;
   /** Which PLaMo GGUF the engine should load. Survives service-worker and offscreen restarts. */
   selectedModelId: ModelId;
+  /** PP-OCRv6 detector/recognizer pair used by scanned PDF and image translation. */
+  selectedOcrTier: OcrTier;
   /**
    * Where PLaMo requests run. `in-browser` is the packaged wllama engine. `local-server` is
    * an OpenAI-compatible process the user started (mlx_lm.server, LM Studio, …).
@@ -373,7 +393,9 @@ export type SettingsPatch = Partial<
     | 'display'
     | 'translationPopupSize'
     | 'translationPopupWidth'
+    | 'imagePopupWidth'
     | 'plainTextLineBreaks'
+    | 'translationReveal'
     | 'consent'
     | 'highQualityDismissed'
     | 'sharedFolderOfferDismissed'
@@ -386,6 +408,7 @@ export type SettingsPatch = Partial<
     | 'composeInstantReplace'
     | 'composePlacement'
     | 'selectedModelId'
+    | 'selectedOcrTier'
     | 'engineSource'
     | 'localServerUrl'
     | 'localServerModel'
@@ -416,7 +439,9 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   display: 'replace',
   translationPopupSize: TRANSLATION_POPUP_SIZE_DEFAULT,
   translationPopupWidth: TRANSLATION_POPUP_WIDTH_AUTO,
+  imagePopupWidth: TRANSLATION_POPUP_WIDTH_AUTO,
   plainTextLineBreaks: 'none',
+  translationReveal: 'sentence',
   consent: null,
   highQualityDismissed: false,
   sharedFolderOfferDismissed: false,
@@ -430,6 +455,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   composeInstantReplace: false,
   composePlacement: 'above',
   selectedModelId: DEFAULT_MODEL_ID,
+  selectedOcrTier: DEFAULT_OCR_TIER,
   engineSource: 'in-browser',
   localServerUrl: DEFAULT_LOCAL_SERVER_URL,
   localServerModel: '',
@@ -485,7 +511,9 @@ export function normalizeSettings(value: unknown, uiLanguage: string): Settings 
     display: value.display === 'bilingual' ? 'bilingual' : 'replace',
     translationPopupSize: normalizeTranslationPopupSize(value.translationPopupSize),
     translationPopupWidth: normalizeTranslationPopupWidth(value.translationPopupWidth),
+    imagePopupWidth: normalizeTranslationPopupWidth(value.imagePopupWidth),
     plainTextLineBreaks: normalizePlainTextLineBreaks(value.plainTextLineBreaks),
+    translationReveal: normalizeTranslationReveal(value.translationReveal),
     consent: normalizeConsent(value.consent),
     highQualityDismissed: value.highQualityDismissed === true,
     sharedFolderOfferDismissed: value.sharedFolderOfferDismissed === true,
@@ -499,6 +527,7 @@ export function normalizeSettings(value: unknown, uiLanguage: string): Settings 
     composeInstantReplace: value.composeInstantReplace === true,
     composePlacement: isComposePlacement(value.composePlacement) ? value.composePlacement : 'above',
     selectedModelId: normalizeSelectedModelId(value.selectedModelId),
+    selectedOcrTier: isOcrTier(value.selectedOcrTier) ? value.selectedOcrTier : DEFAULT_OCR_TIER,
     engineSource: isEngineSource(value.engineSource) ? value.engineSource : 'in-browser',
     localServerUrl: normalizeServerUrl(
       typeof value.localServerUrl === 'string' ? value.localServerUrl : DEFAULT_LOCAL_SERVER_URL,

@@ -16,6 +16,7 @@ import {
   isTierPreference,
   normalizeGmailLanguageList,
   normalizePlainTextLineBreaks,
+  normalizeTranslationReveal,
   normalizeTranslationPopupSize,
   normalizeTranslationPopupWidth,
   normalizeVideoCaptionSize,
@@ -36,7 +37,9 @@ function stored(overrides: Partial<Settings> = {}): Settings {
     display: 'replace',
     translationPopupSize: 100,
     translationPopupWidth: 0,
+    imagePopupWidth: 0,
     plainTextLineBreaks: 'none',
+    translationReveal: 'sentence',
     consent: null,
     highQualityDismissed: false,
     sharedFolderOfferDismissed: false,
@@ -50,6 +53,7 @@ function stored(overrides: Partial<Settings> = {}): Settings {
     composeInstantReplace: false,
     composePlacement: 'above',
     selectedModelId: DEFAULT_MODEL_ID,
+    selectedOcrTier: 'standard',
     engineSource: 'in-browser',
     localServerUrl: 'http://127.0.0.1:8080/v1',
     localServerModel: '',
@@ -453,6 +457,34 @@ describe('settings defaults', () => {
         'en-US',
       ).plainTextLineBreaks,
     ).toBe('none');
+  });
+
+  it('reveals sentences by default and keeps every explicit choice', () => {
+    expect(DEFAULT_SETTINGS.translationReveal).toBe('sentence');
+    expect(normalizeTranslationReveal(undefined)).toBe('sentence');
+    expect(normalizeTranslationReveal('smooth')).toBe('smooth');
+    expect(normalizeTranslationReveal('stream')).toBe('stream');
+    expect(normalizeTranslationReveal('sentence')).toBe('sentence');
+    expect(normalizeTranslationReveal('typewriter')).toBe('sentence');
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+        },
+        'en-US',
+      ).translationReveal,
+    ).toBe('sentence');
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          translationReveal: 'stream',
+        },
+        'en-US',
+      ).translationReveal,
+    ).toBe('stream');
   });
 
   it('stores a selection popup width in em and treats zero as automatic', () => {

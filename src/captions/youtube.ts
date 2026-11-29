@@ -1,6 +1,7 @@
 import { isRecord } from '@/shared/object';
 import { isPlamoOnlyTarget } from '@/shared/languages';
 import { parseTimedtextJson3, parseWebVtt, type CaptionCue } from './cues';
+import { cleanHumanCaptionText } from './text-cleanup';
 
 export interface YoutubeCaptionTrack {
   baseUrl: string;
@@ -371,6 +372,32 @@ function captionDomWindows(root: ParentNode): Element[] {
   return [];
 }
 
+interface CaptionWindowSnapshot {
+  segments: Element[];
+  texts: string[];
+  join: boolean;
+}
+
+const captionWindowSnapshots = new WeakMap<Element, CaptionWindowSnapshot>();
+
+function sameCaptionTexts(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((text, index) => text === right[index]);
+}
+
+/** Roll-up grows the text already on screen; a pop-on cue replaces every line. */
+function continuesCaptionText(previous: readonly string[], current: readonly string[]): boolean {
+  if (previous.length === 0 || current.length === 0) return false;
+  const before = previous.join(' ');
+  const after = current.join(' ');
+  if (after.startsWith(before) && after.length > before.length) return true;
+  // Roll-up scrolls completed lines off the top: the retained suffix continues.
+  for (let count = Math.min(previous.length, current.length) - 1; count >= 1; count -= 1) {
+    const suffix = previous.slice(-count).join(' ');
+    if (after.startsWith(suffix) && after.length > suffix.length) return true;
+  }
+  return false;
+}
+
 function captionWindowText(window: Element): string {
   const segments = [...window.querySelectorAll(YOUTUBE_CAPTION_SEGMENT_SELECTOR)].filter(
     (segment) => !segment.closest(CAPTION_HOST_TAG),
@@ -378,11 +405,42 @@ function captionWindowText(window: Element): string {
   if (segments.length === 0 && window.matches(YOUTUBE_CAPTION_SEGMENT_SELECTOR)) {
     return normalizeDomCaption(window.textContent ?? '');
   }
-  return normalizeDomCaption(segments.map((segment) => segment.textContent ?? '').join(' '));
+  const texts = segments
+    .map((segment) => normalizeDomCaption(segment.textContent ?? ''))
+    .filter((text) => text.length > 0);
+  const current = texts.at(-1) ?? '';
+  const previous = captionWindowSnapshots.get(window);
+  const previousNodes = new Set(previous?.segments ?? []);
+  const currentNodes = new Set(segments);
+  const appended = segments.some((segment) => !previousNodes.has(segment));
+  const removed = (previous?.segments ?? []).some((segment) => !currentNodes.has(segment));
+
+  const nodesChanged = appended || removed;
+  const sameText = previous !== undefined && sameCaptionTexts(previous.texts, texts);
+  const rollUp = previous !== undefined && continuesCaptionText(previous.texts, texts);
+
+  // A cue appearing from an empty window is simultaneous pop-on. Roll-up grows
+  // the same text one fragment at a time, while a new pop-on cue replaces every
+  // line. YouTube may recreate the segment nodes for either, so node identity
+  // alone must not drop the first line of a multi-line pop-on cue.
+  const join =
+    previous === undefined
+      ? texts.length > 1
+      : previous.texts.length === 0
+        ? !nodesChanged
+        : !nodesChanged || sameText
+          ? previous.join
+          : rollUp
+            ? false
+            : texts.length > 1;
+  captionWindowSnapshots.set(window, { segments, texts, join });
+  return join ? texts.join(' ') : current;
 }
 
 function normalizeDomCaption(value: string): string {
-  return value.replace(/\s+/g, ' ').trim();
+  // Do not strip maintainer-looking words here: the ASR session applies its own
+  // cleanup once it knows the selected track is auto-generated.
+  return cleanHumanCaptionText(value.replace(/\s+/g, ' ').trim());
 }
 
 function languagePrefix(value: string | null | undefined): string {
@@ -554,14 +612,15 @@ export function parseTimedtextPayload(
   body: string,
   fmt: 'json3' | 'vtt',
   language?: string,
+  asr = false,
 ): CaptionCue[] {
   const trimmed = body.trim();
   if (trimmed.length === 0) return [];
-  if (fmt === 'vtt' || trimmed.startsWith('WEBVTT')) return parseWebVtt(trimmed, language);
+  if (fmt === 'vtt' || trimmed.startsWith('WEBVTT')) return parseWebVtt(trimmed, language, asr);
   try {
-    return parseTimedtextJson3(JSON.parse(trimmed) as unknown, language);
+    return parseTimedtextJson3(JSON.parse(trimmed) as unknown, language, asr);
   } catch {
-    if (trimmed.startsWith('WEBVTT')) return parseWebVtt(trimmed, language);
+    if (trimmed.startsWith('WEBVTT')) return parseWebVtt(trimmed, language, asr);
     return [];
   }
 }
