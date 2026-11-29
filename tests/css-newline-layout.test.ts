@@ -33,6 +33,17 @@ function translate(model: SegmentModel, render: (source: string) => string): Tex
   return created;
 }
 
+/**
+ * The bilingual line's text with each `<br>` read as the line break it paints.
+ */
+function paintedLines(line: Element): string {
+  return [...line.childNodes]
+    .map((node) =>
+      node instanceof Element && node.localName === 'br' ? '\n' : (node.textContent ?? ''),
+    )
+    .join('');
+}
+
 afterEach(() => {
   document.body.innerHTML = '';
 });
@@ -159,7 +170,7 @@ describe('newlines painted by CSS', () => {
     expect(post.querySelector('span')?.textContent).toBe('Line one.\r\n\r\nLine two.\nLine three.');
   });
 
-  it('paints the bilingual line with its newlines and clears the rule for a one-line source', () => {
+  it('paints each source line of the bilingual line on its own line, with a <br> between them', () => {
     const post = xPost('Good morning everyone.\nThe meeting starts at ten.');
     const model = segment(post);
     const created: Text[] = [];
@@ -171,27 +182,31 @@ describe('newlines painted by CSS', () => {
     );
     const line = post.querySelector<HTMLElement>(LINE_TAG);
     if (!line) throw new Error('missing bilingual line');
-    expect(line.style.whiteSpace).toBe('pre-wrap');
-    expect(line.textContent).toBe('皆さん、おはようございます。\n会議は10時に始まります。');
+    // The break is a real `<br>`, so the line needs no `white-space` rule of its own to
+    // paint it, whether or not the model kept the newlines.
+    expect(line.style.whiteSpace).toBe('');
+    expect(line.querySelectorAll('br')).toHaveLength(1);
+    expect(paintedLines(line)).toBe('皆さん、おはようございます。\n会議は10時に始まります。');
     // The original stays as it was, above the translation.
     expect(post.querySelector('span')?.textContent).toBe(
       'Good morning everyone.\nThe meeting starts at ten.',
     );
 
-    // Painting the block again for a source without line breaks leaves no rule behind.
+    // Painting the block again for a source without line breaks leaves one bare text node.
     const oneLine = { ...model, source: '<i1>Good morning everyone.</i1>' };
     showBilingual(oneLine, '<i1>皆さん、おはようございます。</i1>', created);
     const repainted = post.querySelector<HTMLElement>(LINE_TAG);
     expect(post.querySelectorAll(LINE_TAG)).toHaveLength(1);
     expect(repainted?.style.whiteSpace).toBe('');
     expect(repainted?.hasAttribute('style')).toBe(false);
+    expect(repainted?.querySelectorAll('br')).toHaveLength(0);
     expect(repainted?.textContent).toBe('皆さん、おはようございます。');
 
     restoreSegment(model, created);
     expect(post.querySelector(LINE_TAG)).toBeNull();
   });
 
-  it('paints the bilingual line of a <br> source with its newlines too', () => {
+  it('paints the bilingual line of a <br> source line by line too', () => {
     document.body.innerHTML = '<p id="lines">First line<br>Second line</p>';
     const paragraph = document.querySelector('#lines');
     if (!paragraph) throw new Error('missing paragraph');
@@ -200,7 +215,8 @@ describe('newlines painted by CSS', () => {
 
     showBilingual(model, '一行目\n二行目', created);
     const line = paragraph.querySelector<HTMLElement>(LINE_TAG);
-    expect(line?.style.whiteSpace).toBe('pre-wrap');
-    expect(line?.textContent).toBe('一行目\n二行目');
+    expect(line?.style.whiteSpace).toBe('');
+    expect(line?.querySelectorAll('br')).toHaveLength(1);
+    expect(line && paintedLines(line)).toBe('一行目\n二行目');
   });
 });

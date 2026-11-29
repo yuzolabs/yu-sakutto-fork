@@ -67,6 +67,16 @@ export const REQUIRED_ENTRIES = [
   'licenses/emscripten-LICENSE.txt',
   'licenses/dawn-LICENSE.txt',
   'licenses/svelte-LICENSE.txt',
+  'licenses/onnxruntime-LICENSE.txt',
+  'licenses/onnxruntime-ThirdPartyNotices.txt',
+  'licenses/PaddleOCR-Apache-2.0.txt',
+  'licenses/pdf-lib-ThirdPartyNotices.txt',
+  'licenses/MPLUS1p-OFL.txt',
+  'ocr/pp-ocrv6-chars.txt',
+  'ocr/ort/ThirdPartyNotices.txt',
+  'ocr/ort/ort.wasm.min.mjs',
+  'ocr/ort/ort-wasm-simd-threaded.mjs',
+  'ocr/ort/ort-wasm-simd-threaded.wasm',
   'vendor/wllama/wllama.js',
   'vendor/wllama/wllama.wasm',
   'vendor/wllama/wllama-worker.js',
@@ -94,6 +104,9 @@ export const REQUIRED_ENTRIES = [
   'vendor/pdfjs/wasm/LICENSE_JBIG2',
   'vendor/pdfjs/wasm/LICENSE_OPENJPEG',
   'vendor/pdfjs/wasm/LICENSE_QCMS',
+  // The Japanese face embedded by the translated-PDF export.
+  'vendor/fonts/MPLUS1p-Regular.ttf',
+  'vendor/fonts/font-build.json',
 ] as const;
 
 /**

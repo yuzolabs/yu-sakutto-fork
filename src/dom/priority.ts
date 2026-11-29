@@ -1,3 +1,6 @@
+import { hasSentenceTerminator } from '@/engine/text/sentences';
+import { shouldPreserveNewlines } from './x-post';
+
 export type VisibilityBand = 'visible' | 'near' | 'far';
 
 export type ContentKind = 'prose' | 'chrome';
@@ -126,6 +129,27 @@ export function isHeadingBlock(block: Element, scopeRoot?: Element): boolean {
     if (node === scopeRoot) return false;
   }
   return false;
+}
+
+/**
+ * Prose a reader actually waits for: a heading, or body copy that reads like a
+ * paragraph. Short tags, tabs, bylines and list labels are `prose` to the segment
+ * builder, but they are not what a first visible paint measures. Counting them
+ * spends the sentence-mode fast-path slots on chrome, and queuing them ahead of
+ * the main column lets a row of tags take the model slots the lead needs.
+ */
+export function isBodyProse(block: Element | undefined): boolean {
+  if (!block || isChromeBlock(block) || isMetadataBlock(block)) return false;
+  const tag = block.localName;
+  // X post copy is a div, not a prose tag. Its body carries the tweetText id (logged in)
+  // or paints raw pre-wrap newlines (guest); both are the lead a sentence-mode reader waits
+  // for, and treating them as chrome pushes them behind bylines and tabs on the page.
+  const xBody = block.matches('[data-testid="tweetText"]') || shouldPreserveNewlines(block);
+  if (!PROSE_TAGS.has(tag) && !xBody) return false;
+  const text = (block.textContent ?? '').trim();
+  if (HEADING.test(tag)) return text.length > 0;
+  if (text.length >= PARAGRAPH_CHARS) return true;
+  return hasSentenceTerminator(text);
 }
 
 export function bandForRect(

@@ -322,6 +322,19 @@ describe('PDF subscripts and superscripts', () => {
     expect(restored).not.toMatch(/H2O/u);
   });
 
+  it('restores every digit of a multi-digit chemical subscript', () => {
+    const lines = groupLines([
+      piece('Sucrose is written C', 40, 200, 125),
+      piece('12', 165, 200.8, 8, { size: 7, em: 7 }),
+      piece('H in this example.', 173, 200, 120),
+    ]);
+    const protectedText = protectInlineMath(bestBlock(lines));
+    expect(protectedText.slots).toHaveLength(1);
+    const restored = restoreInlineMath('ショ糖は <i0> と書かれる。', protectedText.slots);
+    expect(restored).toContain('C₁₂H');
+    expect(restored).not.toMatch(/C₁2H|C12H/u);
+  });
+
   it('folds a trailing exponent line into prose before protecting', () => {
     const trailing = lineFrom([piece('3', 194, 196.5, 4, { size: 7, em: 7 })]);
     const prose = lineFrom([
@@ -333,6 +346,26 @@ describe('PDF subscripts and superscripts', () => {
     const restored = restoreInlineMath('体積は10 m<i0>に達した。', protectedText.slots);
     expect(restored).toContain('m³');
     expect(restored).not.toMatch(/m3/u);
+  });
+
+  it('keeps the prose row when a leading orphan script line attaches downward', () => {
+    // A fragment extracted onto its own line above the row it belongs to: the row below
+    // is both the merge target and the "following" line, and absorbing it merged the row
+    // into itself and dropped the whole line from the block.
+    const orphan = lineFrom([piece('3', 194, 196.5, 4, { size: 7, em: 7 })]);
+    const prose = lineFrom([
+      piece('The volume reached 10', 40, 200, 140),
+      piece(' m', 184, 200, 10),
+    ]);
+    const next = lineFrom([
+      piece('Let ', 40, 212, 22),
+      piece('q', 62, 212, 6, { math: true, italic: true }),
+      piece(' denote the rate of convergence.', 68, 212, 170),
+    ]);
+    const block = blockFromLines([orphan, prose, next]);
+    const protectedText = protectInlineMath(block);
+    expect(protectedText.text).toContain('The volume reached 10');
+    expect(protectedText.text).toContain('denote the rate of convergence');
   });
 
   it('keeps shifted scripts through layout and restoration on prose blocks', () => {

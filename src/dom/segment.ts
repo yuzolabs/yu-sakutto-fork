@@ -7,20 +7,23 @@ import {
   isFrozenInline,
   isInlineCode,
   isKeptInlineText,
+  isOwnUi,
   isScreenReaderOnly,
   isTranslationExcluded,
   ownsText,
   scriptPositionOf,
   type ScriptPosition,
 } from './blocks';
+import { shouldPreserveNewlines } from './x-post';
 
 export interface TextSlot {
   node: Text;
   original: string;
   /**
-   * True when `original` holds newlines the page paints as line breaks through its
-   * `white-space` (X post text). The renderer splits the source lines at them; under
-   * `white-space: normal` a newline in `original` is only indentation and this is false.
+   * True when `original` holds newlines the page paints as line breaks: X post copy and
+   * prose `<pre>` bodies (`shouldPreserveNewlines`), or any element whose `white-space`
+   * keeps newlines. Under `white-space: normal` a newline in `original` is only indentation
+   * and this is false.
    */
   paintedNewlines: boolean;
 }
@@ -101,8 +104,14 @@ function needsOriginalSpace(left: string, right: string): boolean {
 }
 
 export function buildSegment(block: Element): SegmentModel | null {
+  if (isOwnUi(block)) return null;
   let nextId = 0;
   const frozen = isDataRowCell(block);
+  // X bodies (guest and logged-in) put paragraph breaks in the text nodes themselves:
+  // `white-space: pre-wrap` paints them without any `<br>`. Treat those newlines like
+  // the marker a real `<br>` produces so the model and the bilingual line both see the
+  // source paragraphs.
+  const preserveNewlines = shouldPreserveNewlines(block);
   const built = buildFrame(
     block,
     () => {
@@ -111,6 +120,7 @@ export function buildSegment(block: Element): SegmentModel | null {
     },
     frozen,
     block,
+    preserveNewlines,
   );
   const source = collapseSource(built.source);
 
@@ -181,6 +191,7 @@ function buildFrame(
   allocateId: () => string,
   freezeValues = false,
   boundary?: Element,
+  preserveNewlines = false,
 ): BuiltFrame {
   // A container that owns text of its own is one segment, and a child that paints as its
   // own box — a flex item is blockified even as a `<span>` — has to fold in as a
@@ -205,13 +216,15 @@ function buildFrame(
       const current = gaps[gaps.length - 1];
       if (!current) continue;
       const hasNewline = /[\n\r]/u.test(value);
-      if (hasNewline) newlinesPainted ??= paintsNewlines(element);
-      const painted = hasNewline && newlinesPainted === true;
-      // The slot keeps the raw text, so restoring the page puts the exact newlines back.
-      current.push({ node: child as Text, original: value, paintedNewlines: painted });
-      // A newline the page paints is a line of the content, just like a `<br>`. Without the
+      if (hasNewline && !preserveNewlines) newlinesPainted ??= paintsNewlines(element);
+      // The page paints the newline as a line break when the block is an X post body or a
+      // prose `<pre>` (`preserveNewlines`), or when the element's own `white-space` keeps
+      // newlines. The slot keeps the raw text, so restoring the page puts the exact newlines
+      // back. A painted newline is a line of the content, just like a `<br>`: without the
       // mark the whitespace collapse below turns it into a space, and a multi-line X post
       // reached the model, and came back, as one line.
+      const painted = hasNewline && (preserveNewlines || newlinesPainted === true);
+      current.push({ node: child as Text, original: value, paintedNewlines: painted });
       source += painted ? protectPaintedNewlines(value) : value;
       continue;
     }
@@ -288,7 +301,7 @@ function buildFrame(
     if (!foldChildren && !isLaidOutInline(child)) continue;
     if (child.shadowRoot && child.childNodes.length === 0) continue;
 
-    const inner = buildFrame(child, allocateId, freezeValues, boundary);
+    const inner = buildFrame(child, allocateId, freezeValues, boundary, preserveNewlines);
     if (inner.source.trim().length === 0) continue;
     // An inline element holding only painted newlines (X puts a lone `\n` span between two
     // hashtag lines) has no words to translate. It stays in the DOM, still painting its
@@ -314,8 +327,9 @@ function buildFrame(
 }
 
 /**
- * The mark used to keep a real `<br>` apart from the document's own indentation while the
- * source is normalized. A private-use character cannot appear in page text by accident.
+ * The mark used to keep a real `<br>` — or a newline in a `pre-wrap` X post body — apart
+ * from the document's own indentation while the source is normalized. A private-use
+ * character cannot appear in page text by accident.
  */
 const LINE_BREAK = '\uE000';
 

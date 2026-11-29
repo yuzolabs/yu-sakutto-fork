@@ -38,9 +38,17 @@ export function isAllowedRequest(url: string): boolean {
   return ALLOWED_REQUEST.some((pattern) => pattern.test(url));
 }
 
-export async function loadExtension(lang: 'en-US' | 'ja'): Promise<LoadedExtension> {
+export interface ExtensionLaunchOptions {
+  /** Optional Playwright video directory, used by caption-quality recordings. */
+  recordVideoDir?: string;
+}
+
+export async function loadExtension(
+  lang: 'en-US' | 'ja',
+  options: ExtensionLaunchOptions = {},
+): Promise<LoadedExtension> {
   const profileDirectory = await mkdtemp(join(tmpdir(), 'sakutto-profile-'));
-  return launchExtension(lang, profileDirectory, true);
+  return launchExtension(lang, profileDirectory, true, options);
 }
 
 /** Opens the built extension in an existing profile. `close` leaves the profile on disk. */
@@ -48,6 +56,7 @@ export async function launchExtension(
   lang: 'en-US' | 'ja',
   profileDirectory: string,
   deleteProfile = false,
+  options: ExtensionLaunchOptions = {},
 ): Promise<LoadedExtension> {
   // Checked here, not at module load: `tests/extension-network.test.ts` imports this file
   // under Vitest, where no e2e package has been built.
@@ -71,7 +80,25 @@ export async function launchExtension(
   const context = await chromium.launchPersistentContext(profileDirectory, {
     headless: false,
     ...(lang === 'en-US' ? { locale: 'en-US' } : {}),
+    ...(options.recordVideoDir
+      ? {
+          recordVideo: {
+            dir: options.recordVideoDir,
+            size: { width: 1280, height: 720 },
+          },
+        }
+      : {}),
     args,
+  });
+
+  // Extension UIs attach closed shadow roots in production. Playwright locators and the
+  // page.evaluate helpers in these tests read those roots the way `openExtensionShadowRoots`
+  // does for injected content, so open them in the test browser before any page script runs.
+  await context.addInitScript(() => {
+    const original = Element.prototype.attachShadow;
+    Element.prototype.attachShadow = function (init: ShadowRootInit) {
+      return original.call(this, { ...init, mode: 'open' });
+    };
   });
 
   const denied: string[] = [];
