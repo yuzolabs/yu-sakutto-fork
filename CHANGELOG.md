@@ -2,6 +2,55 @@
 
 Release sections are added by `pnpm release`. Each section lists commit subjects since the previous `vX.Y.Z` tag.
 
+## [2.0.0] - 2026-11-29
+
+### Breaking changes
+
+- Chrome 125 or later is now required (was 116). The PDF reader ships pdf.js 6, whose legacy build targets Chrome 125+. (#2)
+- The Firefox add-on ID is now `sakutto@yuzolabs` (was `sakutto@jammaru`, which belongs to upstream Sakutto on AMO). This fork is therefore a separate add-on and does not replace or update an installed upstream copy. (#8)
+
+### Features
+
+- Translate posts on x.com on your device (Chrome only, off by default). Turning the feature on in Settings requests access to `https://x.com/*` only, unless the all-sites grant already covers it. You can stop translation for the current tab from the popup or the page bar and resume it from the popup; reloading the page starts it again. (#5)
+- On x.com, Sakutto translates post text (including replies, quoted posts, and "Show more" text), Community Notes, X Articles, and article previews when their language differs from the target, while leaving display names, trends, X's interface, polls, other link cards, and image alt text untouched. Multi-line posts keep their line breaks and blank lines, X Articles are translated from the top with headings translated as headings instead of merged with surrounding paragraphs, and posts on photo pages are no longer re-translated repeatedly when reply rows beside the photo unmount. (#5, #6, #9, #12)
+- When X shows a Grok translation instead of the original, Sakutto clicks X's "Show original" control once per item near the screen (when X's interface is in Japanese or English) and translates the original with PLaMo. It calls no X API and changes no account settings. (#5)
+
+### Improvements
+
+- When a block is removed from the page, only the requests carrying that block are aborted while other blocks keep translating. When a long block's request restarts, pieces that already finished are kept instead of being translated again. (#9)
+
+### Bug Fixes
+
+- A generated token containing an invalid UTF-8 byte no longer aborts every translation in flight; the byte becomes a replacement character (U+FFFD) in that text. A failed action in the translation runtime now fails only its own request instead of every request, and is no longer mistaken for a lost GPU. (#10)
+- When the translation runtime crashes for a reason other than a lost GPU, Sakutto restarts it on the same settings instead of stepping down from WebGPU to fewer parallel slots or the CPU. A paragraph that keeps crashing the runtime is isolated: it keeps its source text, marked as an error, and the rest of the page is translated. (#11)
+- Choosing the Performance mode again now clears earlier GPU-loss history, so the first GPU loss after a mode change reloads the chosen mode. When repeated GPU losses move translation to the CPU, the WebGPU diagnostic in Settings keeps the error text. (#11)
+
+### Notes
+
+- This is the first release of this fork, based on upstream Sakutto v1.9.1 (jammaru/sakutto). Changes released upstream in 1.10.0 and later (such as scanned-PDF OCR, translated-PDF download, and redesigned YouTube captions) are not included, and this fork is not published to the Chrome Web Store or Firefox Add-ons.
+- The in-app privacy policy link in onboarding and Settings now opens this repository's PRIVACY.md, which covers the x.com permission. Questions go to a GitHub issue form, and links to upstream's Discord were removed. (#8)
+
+### Maintenance
+
+- Updated pdf.js from 4.10 to 6.5 for the PDF reader, and updated development dependencies. (#2, #13)
+- Test and benchmark builds now go to `.output/fixture` so they no longer overwrite a release build loaded as an unpacked extension from `.output/chrome-mv3`. (#7)
+
+### 日本語
+
+- Chrome 125 以降が必要になりました（従来は 116 以降）。PDF リーダーに同梱している pdf.js 6 のレガシービルドが Chrome 125 以降を対象としているためです。(#2)
+- Firefox のアドオン ID を `sakutto@yuzolabs` に変更しました（従来は AMO 上のオリジナル版 Sakutto に属する `sakutto@jammaru` でした）。このフォークは別アドオンとして扱われるため、インストール済みのオリジナル版を置き換えたり更新したりしません。(#8)
+- x.com 上の投稿をデバイス上で翻訳できるようになりました（Chrome のみ、初期設定はオフ）。設定ページで有効にすると、すべてのサイトへのアクセスがすでに許可されている場合を除き、`https://x.com/*` のみにアクセス権を求めます。現在のタブでの翻訳はポップアップまたはページバーから停止でき、ポップアップから再開できます。ページを再読み込みすると翻訳が再び開始されます。(#5)
+- x.com では、言語が翻訳先と異なる場合に投稿本文（返信、引用ポスト、「さらに表示」のテキストを含む）、コミュニティノート、X 記事、記事プレビューを翻訳します。表示名、トレンド、X の画面 UI、投票、その他のリンクカード、画像の代替テキストは翻訳しません。複数行の投稿では改行と空行が保たれ、X 記事は先頭から翻訳されて見出しが前後の段落に結合されず見出しとして翻訳されます。また、写真ページで返信行がアンマウントされても投稿が繰り返し再翻訳されなくなりました。(#5, #6, #9, #12)
+- X が原文ではなく Grok による翻訳を表示している場合、画面付近の項目ごとに X の「原文を表示」を一度だけクリックし（X の UI が日本語または英語の場合）、PLaMo で原文を翻訳します。X の API は呼び出さず、アカウント設定も変更しません。(#5)
+- ページからブロックが削除された際、そのブロックを含むリクエストのみを中止し、他のブロックの翻訳は継続するようにしました。長いブロックのリクエストがやり直される場合は、すでに完了した部分を再翻訳せず保持します。(#9)
+- 生成されたトークンに不正な UTF-8 バイトが含まれても、進行中のすべての翻訳が中止されなくなりました（該当箇所は置換文字 U+FFFD になります）。翻訳ランタイムでのアクション失敗も、すべてのリクエストではなく該当リクエストのみを失敗とし、GPU ロストと誤認しないようにしました。(#10)
+- GPU ロスト以外の理由で翻訳ランタイムがクラッシュした場合、WebGPU から並列数の削減や CPU へ段階的に落とすのではなく、同じ設定のままランタイムを再起動するようにしました。クラッシュを繰り返す段落は隔離され、原文のままエラー表示とし、ページの残りの部分を翻訳します。(#11)
+- 動作モードを選び直すと過去の GPU ロスト履歴を消去し、変更後の最初の GPU ロストでは選んだモードのまま再読み込みするようにしました。GPU ロストが繰り返されて CPU へ移行した場合も、設定ページの WebGPU 診断にエラー内容が残ります。(#11)
+- これはオリジナル版 Sakutto v1.9.1（jammaru/sakutto）をベースにした本フォークの初回リリースです。オリジナル版の 1.10.0 以降で追加された変更（スキャン PDF の OCR、翻訳済み PDF のダウンロード、YouTube 字幕の再設計など）は含まれておらず、Chrome ウェブストアや Firefox Add-ons には公開していません。
+- アプリ内（オンボーディングおよび設定）のプライバシーポリシーリンクは、x.com の権限について記載した本リポジトリの PRIVACY.md を開くようになりました。質問は GitHub の Issue フォームで受け付け、オリジナル版の Discord へのリンクは削除しました。(#8)
+- PDF リーダー向けに pdf.js を 4.10 から 6.5 へ更新し、開発用依存関係も更新しました。(#2, #13)
+- テストおよびベンチマーク用のビルド出力先を `.output/fixture` に変更し、`.output/chrome-mv3` から非パッケージ拡張機能として読み込んだリリースビルドを上書きしないようにしました。(#7)
+
 ## [1.9.1] - 2026-11-21
 
 - オンボーディングのモデルダウンロード進捗が通知途絶後に止まったままになる不具合を修正 (#149) (#150)
