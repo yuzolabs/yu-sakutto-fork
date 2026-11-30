@@ -735,8 +735,8 @@ finished that page and the next two on WebGPU (two runs).
 
 A generated token can hold a byte that is not valid UTF-8 on its own. PLaMo 3 Translate has
 256 byte-fallback tokens, listed as `<0x80>` through `<0xFF>` and then `<0x00>` through `<0x7F>`
-(token ids 128 to 511); while translating an X article the model picked `<0xA2>` (id 162) right
-after "Lyria 3 Pro / 3.5". llama.cpp's server only holds back a character cut off at the end of
+(token ids 128 to 511); while translating an X Article the model emitted `<0xA2>` (id 162).
+llama.cpp's server only holds back a character cut off at the end of
 the generated text (`validate_utf8` in `tools/server/server-common.cpp` checks the last four bytes
 for a lead byte lacking its continuation bytes), so a lone continuation byte enters the partial
 result. `dump()` then threw `[json.exception.type_error.316] invalid UTF-8 byte at index 0: 0xA2`.
@@ -759,11 +759,10 @@ checks a marker line after applying the patches.
 
 ### Measurements (2026-11-27)
 
-Measured on Windows 11 in BrowserOS neo (Chromium 155, an NVIDIA GPU of the lovelace
-generation with `shader-f16` and subgroups of 32, 24 logical cores) with PLaMo 3 Translate 0.8B
-Q4_K_M. Both wasm builds (JSPI/memory64 and compat) compiled in Docker with
-`emscripten/emsdk:4.0.20`; `pnpm verify:wllama` passed, and `pnpm wllama:check` applied all 18
-patches.
+Measured on Windows 11 in a Chromium 155 browser (an NVIDIA GPU of the lovelace generation with
+`shader-f16` and subgroups of 32, 24 logical cores) with PLaMo 3 Translate 0.8B Q4_K_M. Both wasm
+builds (JSPI/memory64 and compat) compiled in Docker with `emscripten/emsdk:4.0.20`;
+`pnpm verify:wllama` passed, and `pnpm wllama:check` applied all 18 patches.
 
 On a local COOP/COEP test page running the real model with `logit_bias: {"162": 100}` at
 temperature 0 (object form), the previous build (`0001`–`0016`) failed every request with
@@ -771,29 +770,27 @@ temperature 0 (object form), the previous build (`0001`–`0016`) failed every r
 with `<0xA2>` returned twelve U+FFFD, the others returned their normal text, and the native log
 showed no error; see the table under patch `0018` below.
 
-In an unpacked build of this tree with X body translation on,
-`https://x.com/GeekCatX/status/2125933350330515724` translated to the end with the new build: 118
-of 118 blocks, state `translated` 23 s after page load, 211.9 tok/s at the end (the WebGPU tier's
-aggregate rate; the CPU tier runs one sequence near 43 tok/s, see the `0003` section). The
-paragraph that used to stop after "Lyria 3 Pro / 3.5" now reads "3.5", one U+FFFD, then
-"軌作曲）と合わせて、…". Loaded again afterwards, the previous build translated the page a second
-time without meeting the byte: either that paragraph came from the translation cache of the first
-run or the requests were composed differently and the model did not pick the byte, so the page
-is not a deterministic reproduction — the test page with `logit_bias` is.
+In an unpacked build of this tree with X body translation on, a public X Article that had hit
+the byte translated to the end with the new build: 118 of 118 blocks, state `translated` 23 s
+after page load, 211.9 tok/s at the end (the WebGPU tier's aggregate rate; the CPU tier runs one
+sequence near 43 tok/s, see the `0003` section). The paragraph that used to stop at the byte now
+continues with one U+FFFD where the byte was. Loaded again afterwards, the previous build
+translated the page a second time without meeting the byte: either that paragraph came from the
+translation cache of the first run or the requests were composed differently and the model did not
+pick the byte, so the page is not a deterministic reproduction — the test page with `logit_bias`
+is.
 
 ### What was not measured
 
 - The compat (asyncify) wasm in a browser; it was compiled from the same sources, but no browser
   without JSPI was run.
 - Firefox, and any GPU other than the NVIDIA card above.
-- `engine:status` during the extension run: the automation could not open extension pages, so the
-  backend is read from the rate and the absence of a restart, not from the status message.
+- `engine:status` during the extension run: extension pages were not opened during that run, so
+  the backend is inferred from the rate and the absence of a restart, not from the status message.
 
 ## Error responses for failed actions
 
 `0018-failed-action-error-response.patch` is ngxson/wllama#343, applied to the pinned source.
-Together with patch `0017`, the upstream fixes are already in place here, so upstream does not
-need a separate report for this failure.
 
 Before, `wllama_action` logged the exception and returned a null pointer without writing the
 response length. The worker read the length from the first four bytes of the request, where the

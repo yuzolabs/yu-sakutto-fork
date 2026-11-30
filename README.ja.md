@@ -309,6 +309,8 @@ Sakutto にご貢献いただいた皆さん、ありがとうございます。
 <a href="https://github.com/TKY-27"><img src="https://github.com/TKY-27.png?size=120" width="60" height="60" alt="TKY-27" title="TKY-27"></a>
 <a href="https://github.com/4ltena"><img src="https://github.com/4ltena.png?size=120" width="60" height="60" alt="4ltena" title="4ltena"></a>
 <a href="https://github.com/kiyoka"><img src="https://github.com/kiyoka.png?size=120" width="60" height="60" alt="kiyoka" title="kiyoka"></a>
+<a href="https://github.com/KuljeetSinghXDA"><img src="https://github.com/KuljeetSinghXDA.png?size=120" width="60" height="60" alt="KuljeetSinghXDA" title="KuljeetSinghXDA"></a>
+<a href="https://github.com/RateteDev"><img src="https://github.com/RateteDev.png?size=120" width="60" height="60" alt="RateteDev" title="RateteDev"></a>
 
 ## ライセンス
 

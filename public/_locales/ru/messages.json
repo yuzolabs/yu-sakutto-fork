@@ -11,9 +11,6 @@
     "message": "Локальный LLM переводит страницы на вашем устройстве. Бесплатно, без аккаунта.",
     "description": "Extension description."
   },
-  "tagline": {
-    "message": "Перевод страниц, работающий на вашем устройстве"
-  },
   "settingsLabel": {
     "message": "Настройки"
   },
@@ -341,9 +338,6 @@
   "restoreThisPage": {
     "message": "Вернуть оригинал"
   },
-  "pageStartBlocked": {
-    "message": "Перевод страницы ожидает, пока модель PLaMo закончит загрузку и загрузку откроется. Откройте онбординг, чтобы просмотреть ход процесса."
-  },
   "pageTranslating": {
     "message": "Перевод…"
   },
@@ -438,9 +432,6 @@
   "xBodyPausedHint": {
     "message": "Перевод постов X в этой вкладке остановлен. Переводы Grok по-прежнему заменяются оригиналом. Он снова запустится после перезагрузки страницы."
   },
-  "displaySiteHint": {
-    "message": "Этот выбор запоминается для сайта."
-  },
   "displayNowBilingual": {
     "message": "На этом сайте открыта двуязычная версия."
   },
@@ -482,30 +473,6 @@
   },
   "shortcutOff": {
     "message": "Выкл."
-  },
-  "shortcutTranslate": {
-    "message": "$KEY$ переводит страницу или восстанавливает оригинал.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutBilingual": {
-    "message": "$KEY$ переключает между вариантами замены и двуязычного просмотра, а также запоминает выбор для этого сайта.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutSelection": {
-    "message": "$KEY$ переводит выбранный текст.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "runtimePreparing": {
     "message": "Подготовка $PERCENT$%",
@@ -1111,9 +1078,6 @@
   "openPdf": {
     "message": "Перевести этот PDF"
   },
-  "openPdfHint": {
-    "message": "Открывает PDF в Sakutto и переводит его на месте, сохраняя вёрстку страницы."
-  },
   "contextTranslatePdf": {
     "message": "Перевести этот PDF в Sakutto"
   },
@@ -1236,14 +1200,6 @@
   },
   "contextTranslateCompose": {
     "message": "Перевести набираемый текст"
-  },
-  "shortcutCompose": {
-    "message": "$KEY$ переводит текст в поле, в котором вы печатаете.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "onboardingReadyCompose": {
     "message": "Нажмите $KEY$ в поле сообщения, чтобы увидеть перевод, который можно подставить.",
@@ -1711,11 +1667,8 @@
   "gmailBannerRegion": {
     "message": "Перевод сообщений Gmail"
   },
-  "mailBannerAccessNeeded": {
-    "message": "Для перевода писем требуется доступ к этому сайту."
-  },
   "mailBannerEnableForSite": {
-    "message": "Включить перевод писем на этом сайте"
+    "message": "Включить перевод писем"
   },
   "mailBannerPermissionDenied": {
     "message": "Для перевода писем требуется разрешение на доступ к почтовому сайту."
@@ -1799,6 +1752,18 @@
   },
   "allSitesPopupEnable": {
     "message": "Включить"
+  },
+  "popupAlwaysTranslate": {
+    "message": "Всегда переводить"
+  },
+  "popupModelMissing": {
+    "message": "Нет модели перевода."
+  },
+  "popupFolderGrant": {
+    "message": "Разрешить доступ к папке модели"
+  },
+  "popupAllSitesHelp": {
+    "message": "Узнайте подробнее в Настройках"
   },
   "ocrTierStandard": {
     "message": "Стандартный OCR",

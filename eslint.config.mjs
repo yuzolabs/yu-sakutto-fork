@@ -8,6 +8,7 @@ export default tseslint.config(
   {
     ignores: [
       '.output/**',
+      // Unpacked extension copies for manual checks (minified build output); see .gitignore.
       'var/**',
       '.wxt/**',
       '.orchestrator/**',
@@ -21,7 +22,6 @@ export default tseslint.config(
       'bench/.cache/**',
       'launch-video/**',
       'video/**',
-      'site/**',
     ],
   },
   js.configs.recommended,

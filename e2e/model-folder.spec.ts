@@ -6,6 +6,7 @@ import { launchExtension, loadExtension, type LoadedExtension } from './extensio
 import { DEFAULT_MODEL_ID, getModel } from '../src/engine/model/catalog';
 import { DEFAULT_OCR_TIER, OCR_TIER_CATALOG } from '../src/engine/ocr/catalog';
 import { formatByteSize } from '../src/ui/format';
+import { plantOpfsOfficial } from './folder-model-helpers';
 import { FIXTURE_ORIGIN } from './page';
 
 // Onboarding shows two lines while downloading: PLaMo's own byte progress and the OCR
@@ -458,6 +459,68 @@ test.describe('shared model folder', () => {
     }
   });
 
+  test('onboarding keeps downloading when its first status check answers after the start click', async () => {
+    const extension = await loadExtension('en-US');
+    await interceptGguf(extension, 'hang');
+    try {
+      const page = await extension.context.newPage();
+      // Onboarding asks for the PLaMo and OCR status once when it opens. Hold those two answers,
+      // taken before any download, until after the start click, as a slow first status check
+      // does when the start button is pressed right away.
+      await page.addInitScript(() => {
+        const runtime = (
+          globalThis as unknown as {
+            chrome: { runtime: { sendMessage: (message: unknown) => Promise<unknown> } };
+          }
+        ).chrome.runtime;
+        const send = runtime.sendMessage.bind(runtime);
+        const held: Array<() => Promise<void>> = [];
+        const probe = globalThis as unknown as {
+          __heldStatusChecks: number;
+          __releaseStatusChecks: () => Promise<void>;
+        };
+        probe.__heldStatusChecks = 0;
+        probe.__releaseStatusChecks = async () => {
+          await Promise.all(held.splice(0).map((deliver) => deliver()));
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        };
+        runtime.sendMessage = (message) => {
+          const type = (message as { type?: unknown } | null)?.type;
+          if (
+            probe.__heldStatusChecks < 2 &&
+            (type === 'model:inspect' || type === 'ocr:inspect')
+          ) {
+            probe.__heldStatusChecks += 1;
+            const answer = send(message);
+            return new Promise((resolve, reject) => {
+              held.push(() => answer.then(resolve, reject));
+            });
+          }
+          return send(message);
+        };
+      });
+      await page.goto(`chrome-extension://${extension.extensionId}/onboarding.html`);
+      await page.waitForFunction(
+        () => (globalThis as unknown as { __heldStatusChecks: number }).__heldStatusChecks === 2,
+      );
+      await page.getByRole('radio', { name: BROWSER_RADIO }).check();
+      await page.getByRole('button', { name: 'Agree to the license and start' }).click();
+      await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 30_000 });
+
+      await page.evaluate(() =>
+        (
+          globalThis as unknown as { __releaseStatusChecks: () => Promise<void> }
+        ).__releaseStatusChecks(),
+      );
+      await expect(page.getByText('The download is paused')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+      await expect(page.getByText(ONBOARDING_DOWNLOADING)).toBeVisible({ timeout: 30_000 });
+      await page.close();
+    } finally {
+      await extension.close();
+    }
+  });
+
   test('options stays put and repeats the picker steps when cancelled', async () => {
     const extension = await loadExtension('en-US');
     try {
@@ -574,13 +637,15 @@ test.describe('shared model folder', () => {
 
       const popup = await extension.context.newPage();
       await popup.goto(`chrome-extension://${extension.extensionId}/popup.html`);
-      await expect(popup.getByRole('button', { name: 'Translate this page' })).toBeVisible();
+      // The popup opened as a tab inspects itself, which is not a translatable page.
+      await expect(popup.getByRole('status').filter({ hasText: 'Not translatable' })).toBeVisible();
       await expectNoPopupMovePrompt(popup);
       await popup.close();
 
       const again = await extension.context.newPage();
       await again.goto(`chrome-extension://${extension.extensionId}/popup.html`);
-      await expect(again.getByRole('button', { name: 'Translate this page' })).toBeVisible();
+      // The popup opened as a tab inspects itself, which is not a translatable page.
+      await expect(again.getByRole('status').filter({ hasText: 'Not translatable' })).toBeVisible();
       await expectNoPopupMovePrompt(again);
       await again.close();
     } finally {
@@ -664,7 +729,8 @@ test.describe('shared model folder', () => {
 
       const popup = await extension.context.newPage();
       await popup.goto(`chrome-extension://${extension.extensionId}/popup.html`);
-      await expect(popup.getByRole('button', { name: 'Translate this page' })).toBeVisible();
+      // The popup opened as a tab inspects itself, which is not a translatable page.
+      await expect(popup.getByRole('status').filter({ hasText: 'Not translatable' })).toBeVisible();
       await expectNoPopupMovePrompt(popup);
       await popup.reload();
       await expectNoPopupMovePrompt(popup);
@@ -686,7 +752,7 @@ test.describe('shared model folder', () => {
     try {
       const page = await extension.context.newPage();
       await page.goto(`chrome-extension://${extension.extensionId}/popup.html`);
-      await expect(page.getByRole('button', { name: 'Translate this page' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Download' })).toBeVisible();
       await expectNoPopupMovePrompt(page);
       await page.close();
     } finally {
@@ -1020,37 +1086,6 @@ async function reloadFolder(page: Page): Promise<void> {
     ).chrome;
     await chrome.runtime.sendMessage({ type: 'model-folder:reload' });
   });
-}
-
-async function plantOpfsOfficial(page: Page): Promise<void> {
-  const entry = getModel(DEFAULT_MODEL_ID);
-  const planted = await page.evaluate(async (payload) => {
-    const root = await navigator.storage.getDirectory();
-    const sakutto = await root.getDirectoryHandle('sakutto', { create: true });
-    const models = await sakutto.getDirectoryHandle('models', { create: true });
-    const modelDir = await models.getDirectoryHandle(payload.id, { create: true });
-    const file = await modelDir.getFileHandle('model.gguf', { create: true });
-    const writable = await file.createWritable();
-    if (payload.size > 0) {
-      await writable.seek(payload.size - 1);
-      await writable.write(new Uint8Array([0]));
-    }
-    await writable.close();
-    const manifest = await modelDir.getFileHandle('model.json', { create: true });
-    const manifestWriter = await manifest.createWritable();
-    await manifestWriter.write(
-      JSON.stringify({
-        id: payload.id,
-        sha256: payload.sha256,
-        size: payload.size,
-        commit: payload.commit,
-        verifiedAt: Date.now(),
-      }),
-    );
-    await manifestWriter.close();
-    return (await file.getFile()).size;
-  }, entry);
-  expect(planted).toBe(entry.size);
 }
 
 async function plantVerifiedSharedModel(page: Page, folderName = 'e2e-shared'): Promise<void> {

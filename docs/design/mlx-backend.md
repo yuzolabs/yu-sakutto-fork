@@ -1,8 +1,9 @@
 # Local server backend (MLX / LM Studio)
 
 Research and design for adding Apple Silicon MLX as a selectable translation backend
-([#59](https://github.com/yuzolabs/yu-sakutto-fork/issues/59)), sharing one OpenAI-compatible localhost
-path with LM Studio ([#56](https://github.com/yuzolabs/yu-sakutto-fork/issues/56)).
+([jammaru/sakutto#59](https://github.com/jammaru/sakutto/issues/59)), sharing one OpenAI-compatible
+localhost path with LM Studio
+([jammaru/sakutto#56](https://github.com/jammaru/sakutto/issues/56)).
 
 This note names no issue authors. Default remains the built-in wllama engine. The local-server
 path is an **experimental opt-in** with **no accuracy guarantee**. A Mac evaluation found that

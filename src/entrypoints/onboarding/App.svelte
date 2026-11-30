@@ -700,6 +700,11 @@
       .catch(() => undefined)
       .then(() => Promise.all([requestModelInspect(DEFAULT_MODEL_ID), requestOcrInspect(ocrTier)]))
       .then(([status, ocrStatus]) => {
+        // These answers describe the files before any download. Once start was pressed, the
+        // start flow inspects the model itself and the downloads report live progress; an
+        // older "absent" applied after that would read as a stopped download and leave the
+        // card on "paused" for good.
+        if (startRequested) return;
         if (status) applyStatus(status);
         if (ocrStatus) applyOcrStatus(ocrStatus);
         updateCombinedProgress();
@@ -1143,6 +1148,7 @@
 
   .progress p {
     margin: 0;
+    white-space: pre-line;
   }
 
   .actions {

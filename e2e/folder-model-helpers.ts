@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { DEFAULT_MODEL_ID, getModel } from '../src/engine/model/catalog';
+import type { LoadedExtension } from './extension';
 
 export async function plantLicenseConsent(page: Page): Promise<void> {
   await page.evaluate(async () => {
@@ -162,4 +163,44 @@ export async function readSharedFolder(
       permission: response?.sharedFolder?.permission,
     };
   });
+}
+
+/** Plants a full-size sparse official model in OPFS so the popup counts PLaMo as installed. */
+export async function plantOpfsOfficial(page: Page): Promise<void> {
+  const entry = getModel(DEFAULT_MODEL_ID);
+  const planted = await page.evaluate(async (payload) => {
+    const root = await navigator.storage.getDirectory();
+    const sakutto = await root.getDirectoryHandle('sakutto', { create: true });
+    const models = await sakutto.getDirectoryHandle('models', { create: true });
+    const modelDir = await models.getDirectoryHandle(payload.id, { create: true });
+    const file = await modelDir.getFileHandle('model.gguf', { create: true });
+    const writable = await file.createWritable();
+    if (payload.size > 0) {
+      await writable.seek(payload.size - 1);
+      await writable.write(new Uint8Array([0]));
+    }
+    await writable.close();
+    const manifest = await modelDir.getFileHandle('model.json', { create: true });
+    const manifestWriter = await manifest.createWritable();
+    await manifestWriter.write(
+      JSON.stringify({
+        id: payload.id,
+        sha256: payload.sha256,
+        size: payload.size,
+        commit: payload.commit,
+        verifiedAt: Date.now(),
+      }),
+    );
+    await manifestWriter.close();
+    return (await file.getFile()).size;
+  }, entry);
+  expect(planted).toBe(entry.size);
+}
+
+/** The popup shows only the download gate without a model, so popup tests install one first. */
+export async function installOfficialModel(extension: LoadedExtension): Promise<void> {
+  const planter = await extension.context.newPage();
+  await planter.goto(`chrome-extension://${extension.extensionId}/sample.html`);
+  await plantOpfsOfficial(planter);
+  await planter.close();
 }

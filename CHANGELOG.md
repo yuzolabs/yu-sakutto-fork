@@ -51,6 +51,48 @@ Release sections are added by `pnpm release`. Each section lists commit subjects
 - PDF リーダー向けに pdf.js を 4.10 から 6.5 へ更新し、開発用依存関係も更新しました。(#2, #13)
 - テストおよびベンチマーク用のビルド出力先を `.output/fixture` に変更し、`.output/chrome-mv3` から非パッケージ拡張機能として読み込んだリリースビルドを上書きしないようにしました。(#7)
 
+## [1.11.0] - 2026-11-29
+
+### Features
+
+- **Redesigned extension popup.** The popup is now a compact 340px single column built around one large main button that shows translation progress on the button itself. Keyboard shortcuts fold behind one row and expand on demand. The layout fits every supported language without scrolling, and starting translation no longer reverts on an accidental double-click. (#197, building on the layout work in #185; thanks @sabopura and @RateteDev)
+
+### Bug Fixes
+
+- **PDF: multi-digit chemical subscripts restored.** (#182, thanks @Seyamalam)
+- **PDF: keep the prose row when an orphan script line attaches downward.** (#175, thanks @Seyamalam)
+- **PDF: figure and table references are no longer misclassified as captions; overlong captions are split.** (#178, thanks @kiyoka)
+- **PDF: inline-math line splits, display-math fragment overwrites, and footnote joining fixed.** (#179, thanks @kiyoka)
+- **PDF: Easy Japanese pieces joined without a space.** (#108, thanks @KuljeetSinghXDA)
+- **Captions: no space beside CJK punctuation when joining cues.** (#104, thanks @KuljeetSinghXDA)
+- **PDF: short CJK paragraphs treated as prose without touching layout.** (#105, thanks @KuljeetSinghXDA)
+
+### Docs
+
+- Official site and contributor list updates only; no extension behavior change. (#173, #176, #177, #195)
+
+### Thanks
+
+- @sabopura — popup one-column redesign (#197)
+- @RateteDev — popup layout rework (#185)
+- @Seyamalam — PDF subscripts and orphan script line (#182, #175)
+- @kiyoka — PDF captions and math/footnotes (#178, #179)
+- @KuljeetSinghXDA — PDF Easy Japanese spacing and CJK caption/p paragraph fixes (#108, #104, #105)
+
+### 日本語
+
+- **拡張機能のポップアップを再設計しました。** ポップアップは幅340pxの1列にまとまり、大きなメインボタンに翻訳の進捗を表示します。キーボードショートカットは1行に折りたたんで、必要なときに展開できます。すべての対応言語でスクロールせずに収まり、誤ってダブルクリックしても翻訳が元に戻らなくなりました。(#197、#185 のレイアウト実装をもとにしています。@sabopura さんと @RateteDev さんの貢献)
+- **PDF: 複数桁の化学式の下付き文字を復元しました。** (#182、@Seyamalam さんの貢献)
+- **PDF: 下に続く孤立したスクリプト行がある場合でも本文の行を保持します。** (#175、@Seyamalam さんの貢献)
+- **PDF: 図や表への参照をキャプションと誤判定しないようにし、長すぎるキャプションを分割します。** (#178、@kiyoka さんの貢献)
+- **PDF: インライン数式の行分割、ディスプレイ数式の断片による上書き、脚注の結合を修正しました。** (#179、@kiyoka さんの貢献)
+- **PDF: やさしい日本語の断片をスペースなしでつなぎます。** (#108、@KuljeetSinghXDA さんの貢献)
+- **字幕: CJK の句読点の隣でつなぐときにスペースを入れません。** (#104、@KuljeetSinghXDA さんの貢献)
+- **PDF: 短い CJK の段落はレイアウトを変えずに本文として扱います。** (#105、@KuljeetSinghXDA さんの貢献)
+- 公式サイトとコントリビューター一覧の更新のみで、拡張機能の動作変更はありません。(#173、#176、#177、#195)
+
+- 謝辞: このリリースに貢献してくださった @sabopura さん（#197）、@RateteDev さん（#185）、@Seyamalam さん（#182、#175）、@kiyoka さん（#178、#179）、@KuljeetSinghXDA さん（#108、#104、#105）、ありがとうございました。
+
 ## [1.10.1] - 2026-11-26
 
 ### Bug Fixes

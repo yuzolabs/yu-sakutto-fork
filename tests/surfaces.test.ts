@@ -251,6 +251,19 @@ describe('X post translation surfaces', () => {
     expect(popup).toContain("t('xBodyPausedHint')");
   });
 
+  it('puts the X post scope and stop hints with the page notes, which hold a suggestion back', () => {
+    // The popup is one column that must fit 600px, so a note and a suggestion never show together.
+    expect(popup).toMatch(/let hasNotes = \$derived\([^;]*\bxBodyMode\b[^;]*\);/);
+    expect(popup).toMatch(/let hasAlert = \$derived\(\s*hasNotes \|\|/);
+    const notes = popup.slice(popup.indexOf('<div class="notes">'));
+    const block = notes.slice(0, notes.indexOf('</div>'));
+    expect(block).toMatch(
+      /\{#if xBodyMode\}[\s\S]*data-sakutto="x-body-hint"[\s\S]*t\('xBodyScopeHint'\)/,
+    );
+    expect(block).toMatch(/\{#if view\?\.stopped\}[\s\S]*data-sakutto="x-body-stopped"/);
+    expect(block).toContain("t('xBodyPausedHint')");
+  });
+
   it('runs only on x.com in the Chrome build and only once Sakutto can translate', () => {
     expect(content).toContain('eligible: xBodySupported() && isXBodyPageUrl(location.href)');
     expect(content).toMatch(/settingOn: liveSettings\.translateXBody/);
@@ -394,11 +407,9 @@ describe('shortcut settings', () => {
   });
 
   it('omits the redundant change control whenever the unset notice is shown', () => {
-    for (const surface of [shortcuts, popup]) {
-      expect(surface).toContain('showShortcutUnsetNotice');
-      expect(surface).toContain('let showShortcutChange = $derived');
-      expect(surface).toMatch(/\{#if showShortcutChange\}[\s\S]{0,250}t\('shortcutChange'\)/u);
-    }
+    expect(shortcuts).toContain('showShortcutUnsetNotice');
+    expect(shortcuts).toContain('let showShortcutChange = $derived');
+    expect(shortcuts).toMatch(/\{#if showShortcutChange\}[\s\S]{0,250}t\('shortcutChange'\)/u);
   });
 
   it('is on the settings page', () => {
@@ -417,14 +428,17 @@ describe('shortcut settings', () => {
 });
 
 describe('popup shortcut hints', () => {
-  it('names live bindings and includes the same unset notice as options', () => {
-    expect(popup).toContain('ShortcutUnsetNotice');
+  it('names live bindings and says why a command has no key', () => {
+    // Every row stays; a command without a key names "Not set" or "Off" in its place.
+    expect(popup).not.toContain('ShortcutUnsetNotice');
+    expect(popup).toContain("t('shortcutUnset')");
+    expect(popup).toContain("t('shortcutOff')");
+    expect(popup).toMatch(/onclick=\{changeShortcuts\}[\s\S]{0,80}t\('shortcutChange'\)/u);
     expect(popup).toContain('requestShortcutSnapshot');
     expect(popup).toContain('defaultShortcuts');
     expect(popup).not.toContain('usesInPageFallback');
     expect(popup).not.toContain('shortcutFallbackNote');
     expect(popup).not.toContain("'Alt+A'");
-    expect(shortcutNotice).toContain('showShortcutUnsetNotice');
   });
 });
 

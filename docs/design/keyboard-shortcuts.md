@@ -94,10 +94,15 @@ content script can be injected, so an assigned PDF command calls `runGatedPdfCom
 ## Unset notice and current-key display
 
 Popup and options read `commands.getAll()` when opened and again after focus or visibility changes.
-When Chromium explicitly reports `translate-page` as empty, both surfaces show a small localized
+When Chromium explicitly reports `translate-page` as empty, the options page shows a small localized
 **Shortcuts are not set / ショートカットが未設定です** notice. Its button calls `tabs.create()` for
 `chrome://extensions/shortcuts`; this requires no additional permission. The notice is not
 persistently dismissible and disappears automatically once a key is assigned.
+
+The popup has no separate notice. Its shortcut list, one press away behind the **Keyboard
+shortcuts / キーボードショートカット** row, keeps a row for every page command and shows
+**Not set / 未設定** in place of an empty key, or **Off / オフ** when that in-page shortcut is turned
+off. Its **Change shortcuts / ショートカットキーを変更** button opens the same editor.
 
 The settings rows continue to display the current key for every command. Once a snapshot is
 available, an empty or missing command displays **Not set / 未設定**, never a misleading default

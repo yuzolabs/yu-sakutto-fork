@@ -11,9 +11,6 @@
     "message": "本地 LLM 可翻譯您裝置上的頁面。免費，無需帳號。",
     "description": "Extension description."
   },
-  "tagline": {
-    "message": "在您的裝置上執行的頁面翻譯"
-  },
   "settingsLabel": {
     "message": "設定"
   },
@@ -341,9 +338,6 @@
   "restoreThisPage": {
     "message": "還原原始檔案"
   },
-  "pageStartBlocked": {
-    "message": "頁面翻譯將等待 PLaMo 模型完成下載並載入。開啟上手培訓以查看進度。"
-  },
   "pageTranslating": {
     "message": "翻譯…"
   },
@@ -438,9 +432,6 @@
   "xBodyPausedHint": {
     "message": "此分頁中的 X 貼文翻譯已停止。Grok 的翻譯仍會切換回原文。重新載入頁面後會重新開始。"
   },
-  "displaySiteHint": {
-    "message": "此選項將記錄在網站中。"
-  },
   "displayNowBilingual": {
     "message": "本網站已開啟雙語瀏覽。"
   },
@@ -482,30 +473,6 @@
   },
   "shortcutOff": {
     "message": "關閉"
-  },
-  "shortcutTranslate": {
-    "message": "$KEY$ 可轉換頁面或還原原始頁面。",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutBilingual": {
-    "message": "$KEY$ 可在替換視圖與雙語視圖之間切換，並記憶此網站的選擇。",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutSelection": {
-    "message": "$KEY$ 會轉換所選文字。",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "runtimePreparing": {
     "message": "準備 $PERCENT$%",
@@ -1111,9 +1078,6 @@
   "openPdf": {
     "message": "翻譯此 PDF"
   },
-  "openPdfHint": {
-    "message": "在 Sakutto 中開啟該 PDF，並在原位翻譯，保留頁面版面。"
-  },
   "contextTranslatePdf": {
     "message": "用 Sakutto 翻譯此 PDF"
   },
@@ -1236,14 +1200,6 @@
   },
   "contextTranslateCompose": {
     "message": "翻譯正在輸入的內容"
-  },
-  "shortcutCompose": {
-    "message": "按 $KEY$ 翻譯目前輸入欄中的文字。",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "onboardingReadyCompose": {
     "message": "在訊息欄輸入時按 $KEY$，即可預覽譯文並選擇是否取代。",
@@ -1711,11 +1667,8 @@
   "gmailBannerRegion": {
     "message": "Gmail 郵件翻譯"
   },
-  "mailBannerAccessNeeded": {
-    "message": "在此網站上使用郵件翻譯需要存取權限。"
-  },
   "mailBannerEnableForSite": {
-    "message": "在此網站上啟用郵件翻譯"
+    "message": "啟用郵件翻譯"
   },
   "mailBannerPermissionDenied": {
     "message": "郵件翻譯需要存取郵件網站的權限。"
@@ -1799,6 +1752,18 @@
   },
   "allSitesPopupEnable": {
     "message": "開啟"
+  },
+  "popupAlwaysTranslate": {
+    "message": "始終翻譯"
+  },
+  "popupModelMissing": {
+    "message": "無翻譯模型。"
+  },
+  "popupFolderGrant": {
+    "message": "允許存取模型資料夾"
+  },
+  "popupAllSitesHelp": {
+    "message": "在「設定」中了解更多資訊"
   },
   "ocrTierStandard": {
     "message": "標準 OCR",

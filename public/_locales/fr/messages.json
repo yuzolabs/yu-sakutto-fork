@@ -11,9 +11,6 @@
     "message": "Un LLM local traduit les pages sur votre appareil. Gratuit, sans compte.",
     "description": "Extension description."
   },
-  "tagline": {
-    "message": "Traduction de page qui s'exécute sur votre appareil"
-  },
   "settingsLabel": {
     "message": "Paramètres"
   },
@@ -341,9 +338,6 @@
   "restoreThisPage": {
     "message": "Restaurer l'original"
   },
-  "pageStartBlocked": {
-    "message": "La traduction de la page attend que le modèle PLaMo termine le téléchargement et le chargement. Ouvrez l'onboarding pour voir l'avancement."
-  },
   "pageTranslating": {
     "message": "Traduction…"
   },
@@ -438,9 +432,6 @@
   "xBodyPausedHint": {
     "message": "La traduction des publications X est arrêtée dans cet onglet. Les traductions de Grok sont toujours remplacées par l’original. Elle reprend quand vous rechargez la page."
   },
-  "displaySiteHint": {
-    "message": "Ce choix est mémorisé pour le site."
-  },
   "displayNowBilingual": {
     "message": "La vue bilingue est activée pour ce site."
   },
@@ -482,30 +473,6 @@
   },
   "shortcutOff": {
     "message": "Désactivé"
-  },
-  "shortcutTranslate": {
-    "message": "$KEY$ traduit la page ou rétablit l’original.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutBilingual": {
-    "message": "$KEY$ alterne entre la vue de remplacement et la vue bilingue, et conserve le choix pour ce site.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutSelection": {
-    "message": "$KEY$ traduit le texte sélectionné.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "runtimePreparing": {
     "message": "Préparation $PERCENT$%",
@@ -1111,9 +1078,6 @@
   "openPdf": {
     "message": "Traduire ce PDF"
   },
-  "openPdfHint": {
-    "message": "Ouvre le PDF dans Sakutto et le traduit sur place, en conservant la mise en page."
-  },
   "contextTranslatePdf": {
     "message": "Traduire ce PDF avec Sakutto"
   },
@@ -1236,14 +1200,6 @@
   },
   "contextTranslateCompose": {
     "message": "Traduire ce que vous écrivez"
-  },
-  "shortcutCompose": {
-    "message": "$KEY$ traduit le texte du champ dans lequel vous tapez.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "onboardingReadyCompose": {
     "message": "Appuyez sur $KEY$ dans un champ de message pour prévisualiser une traduction que vous pouvez appliquer.",
@@ -1711,11 +1667,8 @@
   "gmailBannerRegion": {
     "message": "Traduction des messages Gmail"
   },
-  "mailBannerAccessNeeded": {
-    "message": "La traduction des e-mails nécessite l'accès à ce site."
-  },
   "mailBannerEnableForSite": {
-    "message": "Activer la traduction des e-mails sur ce site"
+    "message": "Activer la traduction des courriers"
   },
   "mailBannerPermissionDenied": {
     "message": "La traduction des e-mails nécessite l'autorisation d'accéder au site de messagerie."
@@ -1799,6 +1752,18 @@
   },
   "allSitesPopupEnable": {
     "message": "Activer"
+  },
+  "popupAlwaysTranslate": {
+    "message": "Traduire toujours"
+  },
+  "popupModelMissing": {
+    "message": "Pas de modèle de traduction."
+  },
+  "popupFolderGrant": {
+    "message": "Permettre l'accès au dossier du modèle"
+  },
+  "popupAllSitesHelp": {
+    "message": "En savoir plus dans Paramètres"
   },
   "ocrTierStandard": {
     "message": "OCR standard",

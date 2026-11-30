@@ -11,9 +11,6 @@
     "message": "로컬 LLM이 기기에서 페이지를 번역합니다. 무료이며 계정이 필요하지 않습니다.",
     "description": "Extension description."
   },
-  "tagline": {
-    "message": "기기에서 실행되는 페이지 번역"
-  },
   "settingsLabel": {
     "message": "설정"
   },
@@ -341,9 +338,6 @@
   "restoreThisPage": {
     "message": "원본 복원"
   },
-  "pageStartBlocked": {
-    "message": "페이지 번역은 PLaMo 모델의 다운로드 및 로드가 완료될 때까지 대기합니다. 오픈 온보딩을 열어 진행 상황을 확인하세요."
-  },
   "pageTranslating": {
     "message": "번역 중…"
   },
@@ -438,9 +432,6 @@
   "xBodyPausedHint": {
     "message": "이 탭에서는 X 게시글 번역이 중단되었습니다. Grok 번역은 계속 원문으로 전환됩니다. 페이지를 새로 고치면 다시 시작됩니다."
   },
-  "displaySiteHint": {
-    "message": "이 선택 사항은 사이트에 기억됩니다."
-  },
   "displayNowBilingual": {
     "message": "이 사이트는 이중 언어 보기가 활성화되어 있습니다."
   },
@@ -482,30 +473,6 @@
   },
   "shortcutOff": {
     "message": "끄기"
-  },
-  "shortcutTranslate": {
-    "message": "$KEY$를 누르면 페이지가 변환되거나 원본으로 복원됩니다.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutBilingual": {
-    "message": "$KEY$는 대체 보기와 이중 언어 보기를 전환하며, 이 사이트에서 선택한 내용을 저장합니다.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutSelection": {
-    "message": "$KEY$를 누르면 선택한 텍스트가 변환됩니다.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "runtimePreparing": {
     "message": "$PERCENT$% 준비",
@@ -1111,9 +1078,6 @@
   "openPdf": {
     "message": "이 PDF 번역"
   },
-  "openPdfHint": {
-    "message": "PDF를 Sakutto에서 열고 페이지 레이아웃을 유지한 채 그 자리에서 번역합니다."
-  },
   "contextTranslatePdf": {
     "message": "이 PDF를 Sakutto로 번역"
   },
@@ -1236,14 +1200,6 @@
   },
   "contextTranslateCompose": {
     "message": "작성 중인 텍스트 번역"
-  },
-  "shortcutCompose": {
-    "message": "$KEY$ 키로 입력 중인 필드의 텍스트를 번역합니다.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "onboardingReadyCompose": {
     "message": "메시지 입력란에서 $KEY$ 를 누르면 작성 중인 글의 번역을 미리 보고 적용할 수 있습니다.",
@@ -1711,11 +1667,8 @@
   "gmailBannerRegion": {
     "message": "Gmail 메일 번역"
   },
-  "mailBannerAccessNeeded": {
-    "message": "이 사이트에서 메일 번역을 사용하려면 접근 권한이 필요합니다."
-  },
   "mailBannerEnableForSite": {
-    "message": "이 사이트에서 메일 번역 사용"
+    "message": "메일 번역 활성화"
   },
   "mailBannerPermissionDenied": {
     "message": "메일 번역에는 메일 사이트 접근 권한이 필요합니다."
@@ -1799,6 +1752,18 @@
   },
   "allSitesPopupEnable": {
     "message": "켜기"
+  },
+  "popupAlwaysTranslate": {
+    "message": "항상 번역"
+  },
+  "popupModelMissing": {
+    "message": "번역 모델 없음."
+  },
+  "popupFolderGrant": {
+    "message": "모델 폴더 접근 권한 허용"
+  },
+  "popupAllSitesHelp": {
+    "message": "설정에서 자세히 알아보기"
   },
   "ocrTierStandard": {
     "message": "표준 OCR",

@@ -10,6 +10,7 @@ import {
 } from '@playwright/test';
 import type { FakePace } from '../src/dom/fake-engine';
 import { loadExtension } from './extension';
+import { installOfficialModel } from './folder-model-helpers';
 import { commandPage, openExtensionShadowRoots, resetExtensionStorage, tabIdForPage } from './page';
 
 const FIXTURE_DIR = join(import.meta.dirname, 'fixtures');
@@ -196,6 +197,35 @@ async function waitTranslated(page: Page): Promise<void> {
   await expect(page.locator('html')).toHaveAttribute('data-sakutto-state', /translated|partial/);
 }
 
+/**
+ * Opens the toolbar popup as a tab. Such a tab would ask about itself when it looks for the
+ * active tab, so that question is answered with the x.com page under test.
+ */
+async function openPopupFor(
+  extension: Awaited<ReturnType<typeof loadExtension>>,
+  page: Page,
+): Promise<Page> {
+  const tabId = await tabIdForPage(extension.worker, page);
+  const popup = await extension.context.newPage();
+  await popup.addInitScript(
+    ({ id, url }) => {
+      const api = (
+        globalThis as unknown as {
+          chrome: { tabs: { query: (q: Record<string, unknown>) => Promise<unknown[]> } };
+        }
+      ).chrome;
+      const original = api.tabs.query.bind(api.tabs);
+      api.tabs.query = (q) =>
+        q.active === true && q.currentWindow === true
+          ? Promise.resolve([{ id, url, active: true }])
+          : original(q);
+    },
+    { id: tabId, url: page.url() },
+  );
+  await popup.goto(`chrome-extension://${extension.extensionId}/popup.html`);
+  return popup;
+}
+
 async function openTimeline(
   context: BrowserContext,
   worker: Worker,
@@ -350,6 +380,53 @@ test.describe('X post translation', () => {
       await page.reload();
       await waitTranslated(page);
       await expect(postText(page, '#post-grok')).toContainText(MARK);
+    } finally {
+      await extension.close();
+    }
+  });
+
+  test('stops and resumes from the popup, which says what it translates on x.com', async () => {
+    const extension = await loadExtension('en-US');
+    try {
+      const page = await openTimeline(extension.context, extension.worker, {
+        translateXBody: true,
+      });
+      // Without a model the popup shows only the download gate.
+      await installOfficialModel(extension);
+      await waitTranslated(page);
+      const popup = await openPopupFor(extension, page);
+
+      const stop = popup.getByRole('button', { name: 'Stop X post translation' });
+      await expect(stop).toBeEnabled();
+      const scope = popup.locator('[data-sakutto="x-body-hint"]');
+      await expect(scope).toHaveText(
+        'On x.com, only post text, Community Notes, and Articles are translated, not the whole page.',
+      );
+      const paused = popup.locator('[data-sakutto="x-body-stopped"]');
+      await expect(paused).toHaveCount(0);
+
+      // Past the guard that keeps a double click from undoing a start.
+      await popup.waitForTimeout(500);
+      await stop.click();
+      await expect.poll(async () => (await pageState(extension.worker, page)).stopped).toBe(true);
+      await expect(postText(page, '#post-grok')).toHaveText(
+        'The original post is written in English.',
+      );
+      const resume = popup.getByRole('button', { name: 'Resume X post translation' });
+      await expect(resume).toBeEnabled();
+      await expect(paused).toBeVisible();
+      await expect(scope).toBeVisible();
+      // Both notes at once still fit the 600px a popup may be tall.
+      const height = await popup
+        .locator('main.popup')
+        .evaluate((main) => main.getBoundingClientRect().height);
+      expect(height).toBeLessThanOrEqual(600);
+
+      await resume.click();
+      await expect.poll(async () => (await pageState(extension.worker, page)).active).toBe(true);
+      await expect(postText(page, '#post-grok')).toContainText(MARK);
+      await expect(stop).toBeVisible();
+      await expect(paused).toHaveCount(0);
     } finally {
       await extension.close();
     }
