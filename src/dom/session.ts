@@ -707,9 +707,12 @@ export class PageSession {
     this.onPointerOver = (event) => this.showHover(event);
     this.onPointerOut = (event) => this.hideHover(event);
     this.onPointerMove = (event) => {
-      // Only a line-by-line block's tooltip changes inside its block. The caret hit test lays
-      // the page out, so it runs at most once a frame, with the newest position.
+      // Only a line-by-line block's tooltip follows the pointer, and only while the pointer is
+      // over that block: the tooltip of a focused link stays where it was shown as long as the
+      // pointer is elsewhere. The caret hit test lays the page out, so it runs at most once a
+      // frame, with the newest position.
       if (!this.hoverLine || !(event instanceof PointerEvent)) return;
+      if (blockFromEvent(event) !== this.hoverLine.block) return;
       this.hoverMovePoint = { x: event.clientX, y: event.clientY };
       if (this.hoverMoveQueued) return;
       this.hoverMoveQueued = true;

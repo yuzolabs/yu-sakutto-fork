@@ -7417,10 +7417,21 @@ describe('hover original of line-by-line blocks', () => {
   });
 
   it('shows the line of a focused link in the post', async () => {
-    await translatedPost();
+    const post = await translatedPost();
 
     document.querySelector('#tag')?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     expect(tipText()).toBe('#release');
+    const anchored = tipTop();
+
+    // The pointer elsewhere on the page neither moves the tooltip nor swaps it for the post.
+    point('pointermove', document.body, 99);
+    expect(tipText()).toBe('#release');
+    expect(tipTop()).toBe(anchored);
+
+    // Once the pointer is over the post, the tooltip follows it as after a pointerover.
+    stubCaretRows({ 10: () => caretIn(post, 'Shipping') });
+    point('pointermove', document.querySelector('#lines'), 10);
+    expect(tipText()).toBe('Shipping today.');
   });
 
   it('stays hidden after a scroll or a press until the pointer comes back over the post', async () => {
