@@ -10,12 +10,44 @@ upstream（`jammaru/sakutto`）の変更をこのフォーク（`yuzolabs/yu-sak
   - `origin`: `https://github.com/yuzolabs/yu-sakutto-fork`
   - `upstream`: `https://github.com/jammaru/sakutto`（push 無効化）
   - upstream のリリースは `vX.Y.Z` タグで管理されています。
-- **マージ方法**:
-  - upstream のタグまたはコミットを**通常のマージコミット**で取り込みます。
-  - その PR を `main` へ取り込む際も、スカッシュではなく**マージコミット（merge commit）**を使用します。
-  - **理由**: PR #14 で upstream をスカッシュマージした結果、`main` には変更内容だけがあり upstream のコミット履歴が含まれず、Git が共通祖先を見つけられなくなりました。そのため、次のマージで適切なマージベースを確保するために `-s ours`（ファイル変更なし）の別マージで upstream コミット `8893525` をマージ済みとして記録する必要がありました。
-- **取り込み後の対応**:
-  - マージ後は下記の「取り込み後の確認」を実行し、復活した項目があれば専用のコミットで削除します（削除理由をコミットメッセージに明記してください）。
+- **マージ方法と理由**:
+  - `yuzolabs/yu-sakutto-fork` の GitHub 設定はスカッシュマージのみ許可されています（マージコミット・リベースマージは無効）。PR を `main` へ取り込む際も必ずスカッシュマージを使用します。
+  - このフォークは upstream（`v1.9.1`）のコードをコピーして開始されたため、`main` は upstream と共通のコミットを持たず、同期 PR をスカッシュマージする運用でも upstream のコミット履歴は `main` に入りません。そのため、`main` から切ったブランチでそのまま `git merge <upstream タグ>` や `git merge -s ours <コミット>` を実行すると `fatal: refusing to merge unrelated histories` で停止します。
+  - 先に前回の同期地点を `git merge -s ours --no-ff --allow-unrelated-histories <前回のタグかコミット>` で記録すると、ファイル内容を一切変えずにそのコミットをマージベースにできるため、続く `git merge <新しいタグ>` では前回の同期以降に双方が変更した箇所だけがコンフリクトします。
+  - **履歴の例**: PR #14 は upstream のコミット `8893525` までを取り込んだため、`v1.11.0` の同期では最初に `8893525` をこの方法で記録してから `v1.11.0` をマージしました。その次の同期では `v1.11.0` の記録から始めます。
+- **手順**:
+  1. upstream のタグを取得します。
+
+     ```sh
+     git fetch upstream --tags
+     ```
+
+  2. `origin/main` から作業ブランチを作成します（例: `feat/merge-upstream-vX.Y.Z`）。
+  3. 前回の同期で完全に取り込んだ upstream のタグまたはコミットを確認します（`main` 上の前回同期のスカッシュコミットタイトルに記載されています）。
+
+     ```sh
+     git log origin/main --format='%h %s' --grep='jammaru/sakutto'
+     ```
+
+  4. ファイルを変更せずに前回の同期地点を記録し、差分がないこととマージベースが設定されたことを確認します。
+
+     ```sh
+     git merge -s ours --no-ff --allow-unrelated-histories -m "chore: record jammaru/sakutto <前回のタグ> as already merged into the fork" <前回のタグかコミット>
+     git diff --quiet HEAD^1 HEAD && echo ok
+     git merge-base HEAD <前回のタグかコミット>
+     ```
+
+     - `--allow-unrelated-histories` はこの手順でのみ使用し、次の本マージでは絶対に使わないでください（本マージで使うと共通の基点がないまま比較されるため、双方で内容が異なるファイルがすべて add/add コンフリクトになります）。
+     - 記録してよいのは、`main` に変更内容がすべて含まれている upstream コミットのみです。それより新しいコミットは記録しないでください。
+
+  5. 通常のマージ（`--allow-unrelated-histories` なし）で新しいタグを取り込みます。
+
+     ```sh
+     git merge <新しいタグ>
+     ```
+
+  6. 下記の各セクションに従ってコンフリクトを解消し、一覧にある不要項目が復活していれば専用のコミットで削除したうえで、「取り込み後の確認」を実行します。
+  7. PR タイトルに取り込んだ upstream のタグまたはコミットを明記して PR を作成し（例: `Merge jammaru/sakutto vX.Y.Z into the fork`）、スカッシュマージします。`main` 上のスカッシュコミットタイトルは次の同期の手順 3 で参照されるため、正確なタグまたはコミット名を必ず含めてください。
 
 ## 追加しない・取り込んだら削除するもの
 
