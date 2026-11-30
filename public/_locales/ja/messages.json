@@ -11,9 +11,6 @@
     "message": "ローカルLLMが、この端末の中でページを翻訳します。アカウント不要の無料拡張機能です。",
     "description": "拡張機能の説明。"
   },
-  "tagline": {
-    "message": "端末内で動くページ翻訳"
-  },
   "settingsLabel": {
     "message": "設定"
   },
@@ -166,7 +163,7 @@
     "message": "設定を開く"
   },
   "unofficialNotice": {
-    "message": "非公式。Preferred Networks とは無関係です。Built with PLaMo。"
+    "message": "Built with PLaMo\nPLaMo の開発元 Preferred Networks とは関係のない非公式の拡張機能です。"
   },
   "optionsTitle": {
     "message": "設定"
@@ -321,13 +318,13 @@
     "message": "閉じる"
   },
   "commandTranslate": {
-    "message": "このページを翻訳します。または原文に戻します。"
+    "message": "翻訳と原文の切り替え"
   },
   "commandBilingual": {
-    "message": "対訳で翻訳を始めるか、表示中の訳し方を切り替えます。"
+    "message": "置換表示と対訳表示の切り替え"
   },
   "commandSelection": {
-    "message": "選択したテキストを翻訳します。"
+    "message": "選択したテキストの翻訳"
   },
   "contextTranslatePage": {
     "message": "このページを翻訳"
@@ -340,9 +337,6 @@
   },
   "restoreThisPage": {
     "message": "原文に戻す"
-  },
-  "pageStartBlocked": {
-    "message": "PLaMo のモデルのダウンロードと読み込みが終わるまで、ページ翻訳は始められません。進行状況はオンボーディングで確認できます。"
   },
   "pageTranslating": {
     "message": "翻訳しています…"
@@ -438,9 +432,6 @@
   "xBodyPausedHint": {
     "message": "このタブでは X本文翻訳を停止しています。Grok翻訳の解除は続けます。ページを再読み込みすると再開します。"
   },
-  "displaySiteHint": {
-    "message": "この選択は、このサイトに記憶されます。"
-  },
   "displayNowBilingual": {
     "message": "このサイトの表示を対訳にしました。"
   },
@@ -483,30 +474,6 @@
   "shortcutOff": {
     "message": "オフ"
   },
-  "shortcutTranslate": {
-    "message": "「$KEY$」で翻訳と原文を切り替えます",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutBilingual": {
-    "message": "「$KEY$」で置換表示と対訳表示を切り替え、このサイトの設定として記憶します。",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutSelection": {
-    "message": "「$KEY$」で選択したテキストを翻訳します",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
   "runtimePreparing": {
     "message": "準備中 $PERCENT$%",
     "placeholders": {
@@ -516,7 +483,7 @@
     }
   },
   "runtimeDownloading": {
-    "message": "ダウンロード中 $PERCENT$%（$RECEIVED$ / $TOTAL$）",
+    "message": "ダウンロード中 $PERCENT$%\n$RECEIVED$ / $TOTAL$",
     "placeholders": {
       "percent": {
         "content": "$1"
@@ -536,25 +503,25 @@
     "message": "モデルを読み込んでいます。"
   },
   "runtimePlamoGpu": {
-    "message": "PLaMo · WebGPU"
+    "message": "PLaMo · WebGPU で動作中"
   },
   "runtimePlamoCpu": {
-    "message": "PLaMo · CPU"
+    "message": "PLaMo · CPU で動作中"
   },
   "runtimePlamoGpuFallback": {
-    "message": "PLaMo · CPU（WebGPU でモデルを読み込めませんでした）"
+    "message": "PLaMo · CPU で動作中\nWebGPU でモデルを読み込めませんでした"
   },
   "runtimePlamoGpuFallbackOutput": {
-    "message": "PLaMo · CPU（WebGPU の出力が壊れていました）"
+    "message": "PLaMo · CPU で動作中\nWebGPU の出力が壊れていました"
   },
   "runtimePlamoGpuFallbackDevice": {
-    "message": "PLaMo · CPU（WebGPU デバイスでエラーが発生しました）"
+    "message": "PLaMo · CPU で動作中\nWebGPU デバイスでエラーが発生しました"
   },
   "runtimePlamoGpuFallbackAdapter": {
-    "message": "PLaMo · CPU（WebGPU アダプターを利用できません — Chrome を再起動してください）"
+    "message": "PLaMo · CPU で動作中\nWebGPU アダプターを利用できません — Chrome を再起動してください"
   },
   "runtimeChrome": {
-    "message": "Chrome 内蔵の翻訳"
+    "message": "Chrome の端末内翻訳で動作中"
   },
   "runtimeWaiting": {
     "message": "モデルの準備を待っています"
@@ -883,7 +850,7 @@
     "message": "ブラウザのデータを消してもファイルは残る。同じフォルダを選べば再ダウンロード不要"
   },
   "highQualityOffer": {
-    "message": "高精度モデル（2B・約1.81GB）を試せます。速度は端末によって異なります。"
+    "message": "高精度モデル（2B・約1.81GB）を試せます。"
   },
   "useHighQuality": {
     "message": "使う"
@@ -988,7 +955,7 @@
     "message": "、"
   },
   "openTyped": {
-    "message": "テキストを翻訳"
+    "message": "テキスト翻訳ページを開く"
   },
   "typedLead": {
     "message": "テキストを入力または貼り付けて、ページ翻訳と同じ PLaMo で翻訳します。端末の外へは送りません。"
@@ -1111,9 +1078,6 @@
   "openPdf": {
     "message": "この PDF を翻訳",
     "description": "現在のタブが表示している PDF を拡張機能のリーダーで開くボタン。"
-  },
-  "openPdfHint": {
-    "message": "PDF を Sakutto で開き、ページのレイアウトを保ったまま翻訳します。"
   },
   "contextTranslatePdf": {
     "message": "この PDF を Sakutto で翻訳",
@@ -1240,18 +1204,10 @@
     "message": "原文を表示"
   },
   "commandCompose": {
-    "message": "入力中のテキストを翻訳します"
+    "message": "入力中のテキストの翻訳"
   },
   "contextTranslateCompose": {
     "message": "入力中のテキストを翻訳"
-  },
-  "shortcutCompose": {
-    "message": "$KEY$ で、入力中の欄のテキストを翻訳します。",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "onboardingReadyCompose": {
     "message": "メッセージ欄で $KEY$ を押すと、入力中の文の訳がプレビューされ、置き換えるかどうかを選べます。",
@@ -1420,7 +1376,7 @@
     "message": "CPU（1スレッド）"
   },
   "runtimeLocalServer": {
-    "message": "ローカルサーバー（実験的）"
+    "message": "ローカルサーバーで動作中\n実験的"
   },
   "engineSourceLabel": {
     "message": "翻訳エンジン"
@@ -1719,11 +1675,8 @@
   "gmailBannerRegion": {
     "message": "メールの翻訳"
   },
-  "mailBannerAccessNeeded": {
-    "message": "このサイトでメール翻訳を使うにはアクセス許可が必要です。"
-  },
   "mailBannerEnableForSite": {
-    "message": "このサイトでメール翻訳を有効にする"
+    "message": "メール翻訳を有効にする"
   },
   "mailBannerPermissionDenied": {
     "message": "メール翻訳にはメールサイトへのアクセス許可が必要です。"
@@ -1806,12 +1759,24 @@
     "description": "Shown when the browser prompt for all-sites access is denied."
   },
   "allSitesPopupHint": {
-    "message": "すべてのサイトへのアクセスをオンにすると、このポップアップを開かなくても毎回、選択翻訳ボタンとショートカットが使えます。",
+    "message": "文字を選ぶだけで翻訳ボタンが出るようにしますか？",
     "description": "One-line suggestion in the toolbar popup while all-sites access is off."
   },
   "allSitesPopupEnable": {
     "message": "オンにする",
     "description": "Button in the toolbar popup that turns on all-sites access."
+  },
+  "popupAlwaysTranslate": {
+    "message": "常に翻訳する"
+  },
+  "popupModelMissing": {
+    "message": "翻訳モデルがありません。"
+  },
+  "popupFolderGrant": {
+    "message": "モデルフォルダへのアクセスを許可する"
+  },
+  "popupAllSitesHelp": {
+    "message": "設定で詳しく見る"
   },
   "ocrTierStandard": {
     "message": "標準OCR",

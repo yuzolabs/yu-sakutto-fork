@@ -11,9 +11,6 @@
     "message": "Um LLM local traduz páginas no seu dispositivo. Grátis, sem conta.",
     "description": "Extension description."
   },
-  "tagline": {
-    "message": "Tradução de páginas no seu dispositivo"
-  },
   "settingsLabel": {
     "message": "Configurações"
   },
@@ -341,9 +338,6 @@
   "restoreThisPage": {
     "message": "Restaurar o original"
   },
-  "pageStartBlocked": {
-    "message": "A tradução da página espera o modelo PLaMo terminar de baixar e carregar. Abra a introdução para ver o progresso."
-  },
   "pageTranslating": {
     "message": "Traduzindo…"
   },
@@ -438,9 +432,6 @@
   "xBodyPausedHint": {
     "message": "A tradução de posts do X está parada nesta aba. As traduções do Grok continuam sendo trocadas pelo original. Ela volta a funcionar quando você recarregar a página."
   },
-  "displaySiteHint": {
-    "message": "Esta escolha é lembrada para o site."
-  },
   "displayNowBilingual": {
     "message": "A vista bilíngue está ativada para este site."
   },
@@ -482,30 +473,6 @@
   },
   "shortcutOff": {
     "message": "Desativado"
-  },
-  "shortcutTranslate": {
-    "message": "$KEY$ traduz a página ou restaura o original.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutBilingual": {
-    "message": "$KEY$ alterna entre substituição e vista bilíngue, e lembra a escolha para este site.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutSelection": {
-    "message": "$KEY$ traduz o texto selecionado.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "runtimePreparing": {
     "message": "Preparando $PERCENT$%",
@@ -1111,9 +1078,6 @@
   "openPdf": {
     "message": "Traduzir este PDF"
   },
-  "openPdfHint": {
-    "message": "Abre o PDF no Sakutto e o traduz no próprio lugar, mantendo o layout da página."
-  },
   "contextTranslatePdf": {
     "message": "Traduzir este PDF com o Sakutto"
   },
@@ -1236,14 +1200,6 @@
   },
   "contextTranslateCompose": {
     "message": "Traduzir o que você está escrevendo"
-  },
-  "shortcutCompose": {
-    "message": "$KEY$ traduz o texto do campo em que você está digitando.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "onboardingReadyCompose": {
     "message": "Pressione $KEY$ ao escrever em uma caixa de mensagem para ver uma tradução que você pode aplicar.",
@@ -1711,9 +1667,6 @@
   "gmailBannerRegion": {
     "message": "Tradução de mensagens do Gmail"
   },
-  "mailBannerAccessNeeded": {
-    "message": "A tradução de e-mails precisa de acesso a este site."
-  },
   "mailBannerEnableForSite": {
     "message": "Ativar tradução de e-mails neste site"
   },
@@ -1799,6 +1752,18 @@
   },
   "allSitesPopupEnable": {
     "message": "Ativar"
+  },
+  "popupAlwaysTranslate": {
+    "message": "Sempre traduzir"
+  },
+  "popupModelMissing": {
+    "message": "Nenhum modelo de tradução."
+  },
+  "popupFolderGrant": {
+    "message": "Permitir acesso à pasta do modelo"
+  },
+  "popupAllSitesHelp": {
+    "message": "Saiba mais nas Configurações"
   },
   "ocrTierStandard": {
     "message": "OCR padrão",

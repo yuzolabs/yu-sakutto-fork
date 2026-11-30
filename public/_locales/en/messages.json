@@ -11,9 +11,6 @@
     "message": "A local LLM translates pages on your device. Free, no account.",
     "description": "Extension description."
   },
-  "tagline": {
-    "message": "Page translation that runs on your device"
-  },
   "settingsLabel": {
     "message": "Settings"
   },
@@ -341,9 +338,6 @@
   "restoreThisPage": {
     "message": "Restore the original"
   },
-  "pageStartBlocked": {
-    "message": "Page translation waits until the PLaMo model finishes downloading and loads. Open onboarding to see the progress."
-  },
   "pageTranslating": {
     "message": "Translating…"
   },
@@ -438,9 +432,6 @@
   "xBodyPausedHint": {
     "message": "X post translation is stopped in this tab. Grok translations are still switched to the original. It starts again when you reload the page."
   },
-  "displaySiteHint": {
-    "message": "This choice is remembered for the site."
-  },
   "displayNowBilingual": {
     "message": "Bilingual view is on for this site."
   },
@@ -482,30 +473,6 @@
   },
   "shortcutOff": {
     "message": "Off"
-  },
-  "shortcutTranslate": {
-    "message": "$KEY$ translates the page or restores the original.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutBilingual": {
-    "message": "$KEY$ switches between replacement and bilingual view, and remembers the choice for this site.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutSelection": {
-    "message": "$KEY$ translates the selected text.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "runtimePreparing": {
     "message": "Preparing $PERCENT$%",
@@ -1112,9 +1079,6 @@
     "message": "Translate this PDF",
     "description": "Button that opens the PDF the current tab shows in the extension's reader."
   },
-  "openPdfHint": {
-    "message": "Opens the PDF in Sakutto and translates it in place, keeping the page layout."
-  },
   "contextTranslatePdf": {
     "message": "Translate this PDF with Sakutto",
     "description": "Right-click menu item on a PDF tab."
@@ -1244,14 +1208,6 @@
   },
   "contextTranslateCompose": {
     "message": "Translate what you are writing"
-  },
-  "shortcutCompose": {
-    "message": "$KEY$ translates the text in the field you are typing in.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "onboardingReadyCompose": {
     "message": "Press $KEY$ while typing in a message box to preview a translation you can apply.",
@@ -1720,11 +1676,8 @@
   "gmailBannerRegion": {
     "message": "Email message translation"
   },
-  "mailBannerAccessNeeded": {
-    "message": "Mail translation needs access to this site."
-  },
   "mailBannerEnableForSite": {
-    "message": "Enable mail translation on this site"
+    "message": "Enable mail translation"
   },
   "mailBannerPermissionDenied": {
     "message": "Mail translation needs permission to access the mail site."
@@ -1813,6 +1766,18 @@
   "allSitesPopupEnable": {
     "message": "Turn on",
     "description": "Button in the toolbar popup that turns on all-sites access."
+  },
+  "popupAlwaysTranslate": {
+    "message": "Always translate"
+  },
+  "popupModelMissing": {
+    "message": "No translation model."
+  },
+  "popupFolderGrant": {
+    "message": "Allow access to the model folder"
+  },
+  "popupAllSitesHelp": {
+    "message": "Learn more in Settings"
   },
   "ocrTierStandard": {
     "message": "Standard OCR",

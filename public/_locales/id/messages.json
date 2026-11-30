@@ -11,9 +11,6 @@
     "message": "LLM lokal menerjemahkan halaman di perangkat Anda. Gratis, tanpa akun.",
     "description": "Extension description."
   },
-  "tagline": {
-    "message": "Terjemahan halaman yang berjalan di perangkat Anda"
-  },
   "settingsLabel": {
     "message": "Pengaturan"
   },
@@ -341,9 +338,6 @@
   "restoreThisPage": {
     "message": "Pulihkan aslinya"
   },
-  "pageStartBlocked": {
-    "message": "Terjemahan halaman menunggu hingga model PLaMo selesai mengunduh dan dimuat. Buka onboarding untuk melihat kemajuannya."
-  },
   "pageTranslating": {
     "message": "Menerjemahkan…"
   },
@@ -438,9 +432,6 @@
   "xBodyPausedHint": {
     "message": "Terjemahan postingan X dihentikan di tab ini. Terjemahan Grok tetap dialihkan ke teks aslinya. Terjemahan dimulai lagi saat Anda memuat ulang halaman."
   },
-  "displaySiteHint": {
-    "message": "Pilihan ini diingat untuk situs tersebut."
-  },
   "displayNowBilingual": {
     "message": "Tampilan bilingual aktif untuk situs ini."
   },
@@ -482,30 +473,6 @@
   },
   "shortcutOff": {
     "message": "Nonaktif"
-  },
-  "shortcutTranslate": {
-    "message": "$KEY$ menerjemahkan halaman atau mengembalikan versi aslinya.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutBilingual": {
-    "message": "$KEY$ beralih antara tampilan pengganti dan tampilan bilingual, serta mengingat pilihan untuk situs ini.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutSelection": {
-    "message": "$KEY$ menerjemahkan teks yang dipilih.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "runtimePreparing": {
     "message": "Penyiapan $PERCENT$%",
@@ -1111,9 +1078,6 @@
   "openPdf": {
     "message": "Terjemahkan PDF ini"
   },
-  "openPdfHint": {
-    "message": "Membuka PDF di Sakutto dan menerjemahkannya di tempat, dengan tata letak halaman tetap."
-  },
   "contextTranslatePdf": {
     "message": "Terjemahkan PDF ini dengan Sakutto"
   },
@@ -1236,14 +1200,6 @@
   },
   "contextTranslateCompose": {
     "message": "Terjemahkan yang sedang Anda tulis"
-  },
-  "shortcutCompose": {
-    "message": "$KEY$ menerjemahkan teks di kolom tempat Anda mengetik.",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "onboardingReadyCompose": {
     "message": "Tekan $KEY$ saat mengetik di kotak pesan untuk melihat terjemahan yang dapat Anda terapkan.",
@@ -1711,11 +1667,8 @@
   "gmailBannerRegion": {
     "message": "Terjemahan pesan Gmail"
   },
-  "mailBannerAccessNeeded": {
-    "message": "Terjemahan email memerlukan akses ke situs ini."
-  },
   "mailBannerEnableForSite": {
-    "message": "Aktifkan terjemahan email di situs ini"
+    "message": "Aktifkan penerjemahan email"
   },
   "mailBannerPermissionDenied": {
     "message": "Terjemahan email memerlukan izin untuk mengakses situs email."
@@ -1799,6 +1752,18 @@
   },
   "allSitesPopupEnable": {
     "message": "Aktifkan"
+  },
+  "popupAlwaysTranslate": {
+    "message": "Selalu terjemahkan"
+  },
+  "popupModelMissing": {
+    "message": "Tidak ada model penerjemahan."
+  },
+  "popupFolderGrant": {
+    "message": "Izinkan akses ke folder model"
+  },
+  "popupAllSitesHelp": {
+    "message": "Pelajari lebih lanjut di Pengaturan"
   },
   "ocrTierStandard": {
     "message": "OCR standar",

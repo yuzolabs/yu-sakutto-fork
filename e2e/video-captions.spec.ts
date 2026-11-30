@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { loadExtension } from './extension';
+import { installOfficialModel } from './folder-model-helpers';
 import {
   FIXTURE_ORIGIN,
   MARKER,
@@ -693,6 +694,7 @@ test.describe('video captions', () => {
     const extension = await loadExtension('en-US');
     try {
       await resetExtensionStorage(extension.worker);
+      await installOfficialModel(extension);
       const page = await extension.context.newPage();
       await page.goto(`${FIXTURE_ORIGIN}/youtube-captions.html`);
       await prepareVideo(page);
@@ -725,6 +727,7 @@ test.describe('video captions', () => {
     const extension = await loadExtension('en-US');
     try {
       await resetExtensionStorage(extension.worker);
+      await installOfficialModel(extension);
       const page = await extension.context.newPage();
       await page.goto(`${FIXTURE_ORIGIN}/video-captions.html`);
       await prepareVideo(page);
@@ -864,6 +867,7 @@ test.describe('video captions', () => {
     const extension = await loadExtension('en-US');
     try {
       await resetExtensionStorage(extension.worker);
+      await installOfficialModel(extension);
       const page = await extension.context.newPage();
       await page.goto(`${FIXTURE_ORIGIN}/video-captions.html`);
       await prepareVideo(page);

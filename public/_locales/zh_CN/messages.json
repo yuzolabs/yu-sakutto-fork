@@ -11,9 +11,6 @@
     "message": "本地 LLM 可翻译您设备上的页面。免费，无需账号。",
     "description": "Extension description."
   },
-  "tagline": {
-    "message": "在您的设备上运行的页面翻译"
-  },
   "settingsLabel": {
     "message": "设置"
   },
@@ -341,9 +338,6 @@
   "restoreThisPage": {
     "message": "还原原件"
   },
-  "pageStartBlocked": {
-    "message": "页面翻译将等待 PLaMo 模型完成下载并加载。打开上手引导以查看进度。"
-  },
   "pageTranslating": {
     "message": "翻译…"
   },
@@ -438,9 +432,6 @@
   "xBodyPausedHint": {
     "message": "此标签页中的 X 帖子翻译已停止。Grok 的翻译仍会切换回原文。重新加载页面后会重新开始。"
   },
-  "displaySiteHint": {
-    "message": "此选项将被记住。"
-  },
   "displayNowBilingual": {
     "message": "本站已开启双语视图。"
   },
@@ -482,30 +473,6 @@
   },
   "shortcutOff": {
     "message": "关闭"
-  },
-  "shortcutTranslate": {
-    "message": "$KEY$ 可转换页面或还原原件。",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutBilingual": {
-    "message": "$KEY$ 可在替换视图和双语视图之间切换，并记住本站的选择。",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
-  },
-  "shortcutSelection": {
-    "message": "$KEY$ 可转换所选文本。",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "runtimePreparing": {
     "message": "准备 $PERCENT$%",
@@ -1111,9 +1078,6 @@
   "openPdf": {
     "message": "翻译此 PDF"
   },
-  "openPdfHint": {
-    "message": "在 Sakutto 中打开该 PDF，并在原位翻译，保留页面版式。"
-  },
   "contextTranslatePdf": {
     "message": "用 Sakutto 翻译此 PDF"
   },
@@ -1236,14 +1200,6 @@
   },
   "contextTranslateCompose": {
     "message": "翻译正在输入的内容"
-  },
-  "shortcutCompose": {
-    "message": "按 $KEY$ 翻译当前输入框中的文本。",
-    "placeholders": {
-      "key": {
-        "content": "$1"
-      }
-    }
   },
   "onboardingReadyCompose": {
     "message": "在消息框中输入时按 $KEY$，即可预览译文并选择是否替换。",
@@ -1711,11 +1667,8 @@
   "gmailBannerRegion": {
     "message": "Gmail 邮件翻译"
   },
-  "mailBannerAccessNeeded": {
-    "message": "在此网站上使用邮件翻译需要访问权限。"
-  },
   "mailBannerEnableForSite": {
-    "message": "在此网站上启用邮件翻译"
+    "message": "启用邮件翻译"
   },
   "mailBannerPermissionDenied": {
     "message": "邮件翻译需要访问邮件网站的权限。"
@@ -1799,6 +1752,18 @@
   },
   "allSitesPopupEnable": {
     "message": "开启"
+  },
+  "popupAlwaysTranslate": {
+    "message": "始终翻译"
+  },
+  "popupModelMissing": {
+    "message": "无翻译模型。"
+  },
+  "popupFolderGrant": {
+    "message": "允许访问模型文件夹"
+  },
+  "popupAllSitesHelp": {
+    "message": "在“设置”中了解更多信息"
   },
   "ocrTierStandard": {
     "message": "标准 OCR",

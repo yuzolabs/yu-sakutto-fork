@@ -16,6 +16,7 @@ body {
   font-size: 13px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  word-break: auto-phrase;
 }
 
 h1,

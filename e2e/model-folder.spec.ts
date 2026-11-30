@@ -6,6 +6,7 @@ import { launchExtension, loadExtension, type LoadedExtension } from './extensio
 import { DEFAULT_MODEL_ID, getModel } from '../src/engine/model/catalog';
 import { DEFAULT_OCR_TIER, OCR_TIER_CATALOG } from '../src/engine/ocr/catalog';
 import { formatByteSize } from '../src/ui/format';
+import { plantOpfsOfficial } from './folder-model-helpers';
 import { FIXTURE_ORIGIN } from './page';
 
 // Onboarding shows two lines while downloading: PLaMo's own byte progress and the OCR
@@ -574,13 +575,15 @@ test.describe('shared model folder', () => {
 
       const popup = await extension.context.newPage();
       await popup.goto(`chrome-extension://${extension.extensionId}/popup.html`);
-      await expect(popup.getByRole('button', { name: 'Translate this page' })).toBeVisible();
+      // The popup opened as a tab inspects itself, which is not a translatable page.
+      await expect(popup.getByRole('status').filter({ hasText: 'Not translatable' })).toBeVisible();
       await expectNoPopupMovePrompt(popup);
       await popup.close();
 
       const again = await extension.context.newPage();
       await again.goto(`chrome-extension://${extension.extensionId}/popup.html`);
-      await expect(again.getByRole('button', { name: 'Translate this page' })).toBeVisible();
+      // The popup opened as a tab inspects itself, which is not a translatable page.
+      await expect(again.getByRole('status').filter({ hasText: 'Not translatable' })).toBeVisible();
       await expectNoPopupMovePrompt(again);
       await again.close();
     } finally {
@@ -664,7 +667,8 @@ test.describe('shared model folder', () => {
 
       const popup = await extension.context.newPage();
       await popup.goto(`chrome-extension://${extension.extensionId}/popup.html`);
-      await expect(popup.getByRole('button', { name: 'Translate this page' })).toBeVisible();
+      // The popup opened as a tab inspects itself, which is not a translatable page.
+      await expect(popup.getByRole('status').filter({ hasText: 'Not translatable' })).toBeVisible();
       await expectNoPopupMovePrompt(popup);
       await popup.reload();
       await expectNoPopupMovePrompt(popup);
@@ -686,7 +690,7 @@ test.describe('shared model folder', () => {
     try {
       const page = await extension.context.newPage();
       await page.goto(`chrome-extension://${extension.extensionId}/popup.html`);
-      await expect(page.getByRole('button', { name: 'Translate this page' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Download' })).toBeVisible();
       await expectNoPopupMovePrompt(page);
       await page.close();
     } finally {
@@ -1020,37 +1024,6 @@ async function reloadFolder(page: Page): Promise<void> {
     ).chrome;
     await chrome.runtime.sendMessage({ type: 'model-folder:reload' });
   });
-}
-
-async function plantOpfsOfficial(page: Page): Promise<void> {
-  const entry = getModel(DEFAULT_MODEL_ID);
-  const planted = await page.evaluate(async (payload) => {
-    const root = await navigator.storage.getDirectory();
-    const sakutto = await root.getDirectoryHandle('sakutto', { create: true });
-    const models = await sakutto.getDirectoryHandle('models', { create: true });
-    const modelDir = await models.getDirectoryHandle(payload.id, { create: true });
-    const file = await modelDir.getFileHandle('model.gguf', { create: true });
-    const writable = await file.createWritable();
-    if (payload.size > 0) {
-      await writable.seek(payload.size - 1);
-      await writable.write(new Uint8Array([0]));
-    }
-    await writable.close();
-    const manifest = await modelDir.getFileHandle('model.json', { create: true });
-    const manifestWriter = await manifest.createWritable();
-    await manifestWriter.write(
-      JSON.stringify({
-        id: payload.id,
-        sha256: payload.sha256,
-        size: payload.size,
-        commit: payload.commit,
-        verifiedAt: Date.now(),
-      }),
-    );
-    await manifestWriter.close();
-    return (await file.getFile()).size;
-  }, entry);
-  expect(planted).toBe(entry.size);
 }
 
 async function plantVerifiedSharedModel(page: Page, folderName = 'e2e-shared'): Promise<void> {

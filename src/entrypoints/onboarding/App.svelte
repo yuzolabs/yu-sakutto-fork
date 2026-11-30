@@ -1143,6 +1143,7 @@
 
   .progress p {
     margin: 0;
+    white-space: pre-line;
   }
 
   .actions {

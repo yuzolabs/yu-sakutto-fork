@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { browser } from 'wxt/browser';
   import { SHARED_FOLDER_CHANGED_EVENT } from '@/engine/model/folder-offer';
   import { shouldHintBuiltInFallback } from '@/engine/model/suggestion';
@@ -118,6 +118,14 @@
     }
   }
 
+  /** A link such as the popup's `#all-sites` lands on its setting once the fields render. */
+  async function scrollToLocationHash() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (id.length === 0) return;
+    await tick();
+    document.getElementById(id)?.scrollIntoView();
+  }
+
   async function loadRules() {
     rules = await loadSiteRules();
   }
@@ -221,7 +229,7 @@
     void settleCaptionEnableIntent().then((settled) => {
       if (settled.applied) void loadStoredSettings();
     });
-    void loadStoredSettings();
+    void loadStoredSettings().then(scrollToLocationHash);
     void loadRules();
     const refreshEngine = () => {
       void requestEngineStatus().then((status) => {
@@ -480,7 +488,7 @@
       <dl class="diag">
         <div>
           <dt>{t('diagRuntime')}</dt>
-          <dd>{engineLine}</dd>
+          <dd class="runtime">{engineLine}</dd>
         </div>
         <div>
           <dt>{t('diagBackend')}</dt>
@@ -715,6 +723,10 @@
     margin: 0;
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+
+  .diag .runtime {
+    white-space: pre-line;
   }
 
   .sites {

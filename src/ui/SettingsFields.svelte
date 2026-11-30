@@ -370,7 +370,7 @@
   </label>
   <p class="muted help">{t('composePlacementSettingHelp')}</p>
 
-  <label class="check">
+  <label class="check" id="all-sites">
     <input
       type="checkbox"
       data-sakutto="all-sites"
