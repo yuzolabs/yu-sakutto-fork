@@ -8,6 +8,8 @@ launch-video/
 *.mkv
 .repro/
 .output/
+# Unpacked extension copies kept for manual checks in a browser, so a rebuild into .output does
+# not change the copy the browser has loaded. The minified files must never be staged.
 var/
 artifacts/
 .wxt/
