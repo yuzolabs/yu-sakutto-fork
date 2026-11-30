@@ -199,7 +199,11 @@ function crashNextCompletion(error: unknown, after: Promise<unknown> = Promise.r
   });
 }
 
-/** The worker exception that used to move the reported X article from WebGPU to the CPU. */
+/**
+ * The JS exception a failed wllama action raised in the worker before patch `0018`: the worker
+ * read the response length from the protocol's magic number. It names no wasm abort and no GPU
+ * device, so it must not count as a lost GPU or move the backend from WebGPU to the CPU.
+ */
 function workerException(): Error {
   return runtimeError('Invalid typed array length: 1163217991');
 }
