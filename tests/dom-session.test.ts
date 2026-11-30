@@ -20,7 +20,9 @@ import {
   capturePageSelection,
   type PageEngine,
   type SessionPreferences,
+  type SessionScope,
 } from '@/dom/session';
+import { xBodyScope } from '@/dom/x-body/locate';
 import { CAPTION_PLAYHEAD_PRIORITY } from '@/captions/engine';
 import { CaptionOverlay } from '@/captions/overlay';
 import { abortError, modelChangedError } from '@/engine/errors';
@@ -7240,6 +7242,276 @@ describe('X logged-in pre-wrap bodies', () => {
     expect(document.querySelector('#logged')?.textContent).toBe(
       'Translated 1.\n\nTranslated 2.\n\nTranslated 3.',
     );
+  });
+});
+
+describe('hover original of line-by-line blocks', () => {
+  /** Echoes each text run of a request with a mark, keeping its placeholder tags. */
+  const marked = immediate((text) =>
+    text
+      .split(/(<\/?i\d+>)/u)
+      .map((part, index) => (index % 2 === 1 || part.length === 0 ? part : `訳:${part}`))
+      .join(''),
+  );
+
+  /** A logged-in X post: one span holds the lines and their newlines, the hashtag is a link. */
+  const X_POST =
+    '<article><div id="post" data-testid="tweetText" lang="en" class="r-whitespace-pre-wrap">' +
+    '<span id="lines">Shipping today.\n\nThanks to all testers.\n</span>' +
+    '<a id="tag" href="/hashtag/release">#release</a></div></article>';
+
+  /** The session X post translation runs on x.com, limited to X text. */
+  function startOnX(engine: PageEngine, scope: SessionScope = xBodyScope()): PageSession {
+    const session = new PageSession(document, {
+      engine,
+      labels,
+      preferences: preferences({ auto: 'always' }),
+      scheduleFrame: (callback) => callback(),
+      debounceMs: 20,
+      scope,
+    });
+    sessions.push(session);
+    return session;
+  }
+
+  function tipText(): string | null {
+    const tip = document.querySelector('sakutto-tip');
+    if (!(tip instanceof HTMLElement) || tip.hidden) return null;
+    return uiShadow(tip)?.querySelector('.body')?.textContent ?? null;
+  }
+
+  function tipTop(): string {
+    const tip = document.querySelector('sakutto-tip');
+    return tip instanceof HTMLElement ? tip.style.top : '';
+  }
+
+  /** The caret a click would put just inside `needle` in the block's painted text. */
+  function caretIn(block: Element, needle: string): { offsetNode: Node; offset: number } {
+    for (const node of textNodes(block)) {
+      const index = node.data.indexOf(needle);
+      if (index >= 0) return { offsetNode: node, offset: index + 1 };
+    }
+    throw new Error(`missing painted text ${needle}`);
+  }
+
+  /**
+   * happy-dom lays nothing out and has no caret hit test. Stands in for
+   * `caretPositionFromPoint`, answering for each viewport y the caret the page puts there.
+   */
+  function stubCaretRows(rows: Record<number, () => { offsetNode: Node; offset: number }>): void {
+    Object.defineProperty(document, 'caretPositionFromPoint', {
+      configurable: true,
+      value: (_x: number, y: number) => rows[y]?.() ?? null,
+    });
+  }
+
+  function point(type: string, target: Element | null, clientY: number): void {
+    target?.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: 24, clientY }));
+  }
+
+  async function translatedPost(): Promise<Element> {
+    document.documentElement.lang = 'ja';
+    document.body.innerHTML = X_POST;
+    const session = startOnX(marked);
+    await session.translate();
+    await session.whenIdle();
+    const post = document.querySelector('#post');
+    if (!post) throw new Error('missing post');
+    // One request per line, painted back on the line it came from.
+    expect(post.textContent).toBe('訳:Shipping today.\n\n訳:Thanks to all testers.\n訳:#release');
+    return post;
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'caretPositionFromPoint');
+  });
+
+  it('shows only the line under the pointer and follows it to another line', async () => {
+    const post = await translatedPost();
+    stubCaretRows({
+      10: () => caretIn(post, 'Shipping'),
+      // The blank line between the paragraphs: the caret right after the first newline.
+      15: () => {
+        const { offsetNode } = caretIn(post, 'Shipping');
+        return { offsetNode, offset: (offsetNode.textContent ?? '').indexOf('\n') + 1 };
+      },
+      20: () => caretIn(post, 'Thanks'),
+      22: () => caretIn(post, 'testers'),
+      30: () => caretIn(post, '#release'),
+    });
+    const lines = document.querySelector('#lines');
+
+    point('pointerover', lines, 20);
+    expect(tipText()).toBe('Thanks to all testers.');
+    const second = tipTop();
+
+    // X keeps both lines in the span's one text node: only pointermove tells them apart.
+    point('pointermove', lines, 10);
+    expect(tipText()).toBe('Shipping today.');
+    expect(tipTop()).not.toBe(second);
+
+    // The blank line under the pointer belongs to the line after it.
+    point('pointermove', lines, 15);
+    expect(tipText()).toBe('Thanks to all testers.');
+
+    // Moving along the same line leaves the tooltip where it is.
+    point('pointermove', lines, 22);
+    const third = tipTop();
+    point('pointermove', lines, 20);
+    expect(tipText()).toBe('Thanks to all testers.');
+    expect(tipTop()).toBe(third);
+
+    point('pointerover', document.querySelector('#tag'), 30);
+    expect(tipText()).toBe('#release');
+  });
+
+  it('pairs the lines past hashtag lines that X splits with a newline-only span', async () => {
+    document.documentElement.lang = 'ja';
+    document.body.innerHTML =
+      '<article><div id="post" data-testid="tweetText" lang="en" class="r-whitespace-pre-wrap">' +
+      '<span>Launch notes are out.\n\nRead them before Friday.\n\n</span>' +
+      '<a id="one" href="/hashtag/one">#one</a><span>\n</span><a id="two" href="/hashtag/two">#two</a>' +
+      '</div></article>';
+    const session = startOnX(marked);
+    await session.translate();
+    await session.whenIdle();
+    const post = document.querySelector('#post');
+    if (!post) throw new Error('missing post');
+    // The newline-only span keeps painting its break between the two hashtag lines.
+    expect(post.textContent).toBe(
+      '訳:Launch notes are out.\n\n訳:Read them before Friday.\n\n訳:#one\n訳:#two',
+    );
+    stubCaretRows({
+      10: () => caretIn(post, 'Read'),
+      20: () => caretIn(post, '#two'),
+    });
+
+    point('pointerover', post, 10);
+    expect(tipText()).toBe('Read them before Friday.');
+    // The newline-only span is not in the source, so both hashtags make one source line.
+    point('pointerover', document.querySelector('#two'), 20);
+    expect(tipText()).toBe('#one#two');
+  });
+
+  it('shows the lines of the whole post after Show more swaps its text in', async () => {
+    const post = await translatedPost();
+    // X's "Show more" draws the expanded post as a new span in place of the truncated one.
+    const expanded = document.createElement('span');
+    expanded.id = 'lines';
+    expanded.textContent = 'Shipping today.\n\nThanks to all testers.\nSee you next week.\n';
+    document.querySelector('#lines')?.replaceWith(expanded);
+    await vi.waitFor(() => {
+      expect(post.textContent).toBe(
+        '訳:Shipping today.\n\n訳:Thanks to all testers.\n訳:See you next week.\n訳:#release',
+      );
+    });
+    stubCaretRows({
+      10: () => caretIn(post, 'Thanks'),
+      20: () => caretIn(post, 'See you'),
+    });
+
+    point('pointerover', expanded, 10);
+    expect(tipText()).toBe('Thanks to all testers.');
+    point('pointermove', expanded, 20);
+    expect(tipText()).toBe('See you next week.');
+  });
+
+  it('shows the line of a focused link in the post', async () => {
+    const post = await translatedPost();
+
+    document.querySelector('#tag')?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(tipText()).toBe('#release');
+    const anchored = tipTop();
+
+    // The pointer elsewhere on the page neither moves the tooltip nor swaps it for the post.
+    point('pointermove', document.body, 99);
+    expect(tipText()).toBe('#release');
+    expect(tipTop()).toBe(anchored);
+
+    // Once the pointer is over the post, the tooltip follows it as after a pointerover.
+    stubCaretRows({ 10: () => caretIn(post, 'Shipping') });
+    point('pointermove', document.querySelector('#lines'), 10);
+    expect(tipText()).toBe('Shipping today.');
+  });
+
+  it('stays hidden after a scroll or a press until the pointer comes back over the post', async () => {
+    const post = await translatedPost();
+    stubCaretRows({
+      10: () => caretIn(post, 'Shipping'),
+      20: () => caretIn(post, 'Thanks'),
+    });
+    const lines = document.querySelector('#lines');
+
+    point('pointerover', lines, 20);
+    expect(tipText()).toBe('Thanks to all testers.');
+    document.defaultView?.dispatchEvent(new Event('scroll'));
+    expect(tipText()).toBeNull();
+    point('pointermove', lines, 10);
+    expect(tipText()).toBeNull();
+
+    point('pointerover', lines, 10);
+    expect(tipText()).toBe('Shipping today.');
+    lines?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+    expect(tipText()).toBeNull();
+    point('pointermove', lines, 20);
+    expect(tipText()).toBeNull();
+  });
+
+  it('shows the line under the pointer in a prose pre too', async () => {
+    // A whole page counts a bare `<pre>` as interface text and shows no tooltip for it.
+    // Inside a scope every block is body copy, so the comment body gets a tooltip there.
+    document.documentElement.lang = 'ko';
+    const lines = ['첫 번째 줄입니다.', '두 번째 줄입니다.', '세 번째 줄입니다.'];
+    document.body.innerHTML = `<div class="message"><div class="text"><pre id="comment">${lines.join('\n')}</pre></div></div>`;
+    const session = startOnX(marked, {
+      name: 'comments',
+      roots: (container) => container.querySelectorAll('.message'),
+      touches: () => true,
+    });
+    await session.translate();
+    await session.whenIdle();
+    const comment = document.querySelector('#comment');
+    if (!comment) throw new Error('missing comment');
+    expect(comment.textContent).toBe(lines.map((line) => `訳:${line}`).join('\n'));
+    stubCaretRows({
+      10: () => caretIn(comment, '두'),
+      20: () => caretIn(comment, '세'),
+    });
+
+    point('pointerover', comment, 10);
+    expect(tipText()).toBe(lines[1]);
+    point('pointermove', comment, 20);
+    expect(tipText()).toBe(lines[2]);
+  });
+
+  it('still shows the whole paragraph of a block that is not translated line by line', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p id="lead">Shipping today.<br>Thanks to all testers.</p>';
+    const session = start(document, marked);
+    await session.translate();
+    await session.whenIdle();
+    const lead = document.querySelector('#lead');
+    if (!lead) throw new Error('missing paragraph');
+    stubCaretRows({
+      10: () => caretIn(lead, 'Shipping'),
+      20: () => caretIn(lead, 'Thanks'),
+    });
+
+    point('pointerover', lead, 20);
+    const whole = tipText();
+    expect(whole).toContain('Shipping today.');
+    expect(whole).toContain('Thanks to all testers.');
+    const top = tipTop();
+    point('pointermove', lead, 10);
+    expect(tipText()).toBe(whole);
+    expect(tipTop()).toBe(top);
+  });
+
+  it('shows the whole post where the browser has no caret hit test', async () => {
+    await translatedPost();
+
+    point('pointerover', document.querySelector('#lines'), 20);
+    expect(tipText()).toBe('Shipping today.\n\nThanks to all testers.\n#release');
   });
 });
 

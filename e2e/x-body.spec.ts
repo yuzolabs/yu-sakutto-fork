@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type BrowserContext, type Page, type Worker } from '@playwright/test';
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Locator,
+  type Page,
+  type Worker,
+} from '@playwright/test';
 import type { FakePace } from '../src/dom/fake-engine';
 import { loadExtension } from './extension';
 import { commandPage, openExtensionShadowRoots, resetExtensionStorage, tabIdForPage } from './page';
@@ -38,11 +45,27 @@ interface ViewState {
 }
 
 /**
+ * The timeline with the multi-line post drawn the way logged-in X draws it: the post text
+ * paints its own newlines (`white-space: pre-wrap`), so each line is translated on its own.
+ * Its markup holds no indentation, which that style would paint as blank lines.
+ */
+const X_BODY_PREWRAP_HTML = X_BODY_HTML.replace(
+  /(<article [^>]*id="post-multiline"[\s\S]*?)<div dir="auto" lang="en" data-testid="tweetText">[\s\S]*?<\/div>/u,
+  '$1<div dir="auto" lang="en" data-testid="tweetText" class="r-whitespace-pre-wrap" ' +
+    'style="white-space: pre-wrap"><span>Shipping today.&#10;&#10;Thanks to all testers.&#10;</span>' +
+    '<a href="/hashtag/release" dir="ltr" role="link">#release</a></div>',
+);
+
+/**
  * Serves the synthetic timeline for any x.com page and the Article for an Article path.
  * A pace makes the fake engine take a measurable time over each request, so the order the
  * page sends them in can be read while the translation runs.
  */
-async function mockX(context: BrowserContext, pace?: FakePace): Promise<void> {
+async function mockX(
+  context: BrowserContext,
+  pace?: FakePace,
+  timeline = X_BODY_HTML,
+): Promise<void> {
   const article =
     pace === undefined
       ? X_ARTICLE_HTML
@@ -55,7 +78,7 @@ async function mockX(context: BrowserContext, pace?: FakePace): Promise<void> {
     await route.fulfill({
       status: 200,
       contentType: 'text/html; charset=utf-8',
-      body: path.includes('/article/') ? article : X_BODY_HTML,
+      body: path.includes('/article/') ? article : timeline,
     });
   });
 }
@@ -132,6 +155,34 @@ function postText(page: Page, selector: string) {
 const ALL_PRESSES = { 'post-grok:post': 1, 'post-note:post': 1, 'post-note:note': 1 };
 
 /**
+ * Waits until an element stays put. A translation fades and glides in as it is shown, a post
+ * above that is translated again pushes the ones below it, and a scroll is reported a frame
+ * after it happens. Any of them under a resting pointer moves the text away from it or hides
+ * the hover tooltip. At rest means no animation running and the same place for ten frames;
+ * a paused animation that holds a block's height never finishes and moves nothing.
+ */
+async function waitAtRest(target: Locator): Promise<void> {
+  await target.evaluate(
+    (element) =>
+      new Promise<void>((resolve) => {
+        let last = Number.NaN;
+        let still = 0;
+        const step = (): void => {
+          const top = element.getBoundingClientRect().top;
+          const moving = document
+            .getAnimations()
+            .some((animation) => animation.playState === 'running');
+          still = !moving && top === last ? still + 1 : 0;
+          last = top;
+          if (still >= 10) resolve();
+          else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }),
+  );
+}
+
+/**
  * Scrolls the post with a Community Note into view. Grok translations are only turned off
  * near the screen, and this post sits below the first screen of the timeline.
  */
@@ -148,10 +199,13 @@ async function waitTranslated(page: Page): Promise<void> {
 async function openTimeline(
   context: BrowserContext,
   worker: Worker,
-  options: { translateXBody: boolean },
+  options: { translateXBody: boolean; timeline?: string },
 ): Promise<Page> {
-  await mockX(context);
-  await resetExtensionStorage(worker, { targetLanguage: 'ja', ...options });
+  await mockX(context, undefined, options.timeline);
+  await resetExtensionStorage(worker, {
+    targetLanguage: 'ja',
+    translateXBody: options.translateXBody,
+  });
   const page = await context.newPage();
   await page.goto('https://x.com/home');
   return page;
@@ -372,6 +426,84 @@ test.describe('X post translation', () => {
       const originalLines = await paintedLines();
       expect(originalLines).toBeGreaterThanOrEqual(3);
       expect(translatedLines).toBe(originalLines);
+    } finally {
+      await extension.close();
+    }
+  });
+
+  test('shows the original of the line under the pointer in a multi-line post', async () => {
+    const extension = await loadExtension('ja');
+    try {
+      const page = await openTimeline(extension.context, extension.worker, {
+        translateXBody: false,
+        timeline: X_BODY_PREWRAP_HTML,
+      });
+      // The tooltip lives in a closed shadow root; open it for this test before the content
+      // script arrives, which it does once the setting turns on.
+      await openExtensionShadowRoots(extension.worker, page);
+      await setXBodySetting(extension.worker, true);
+      await waitTranslated(page);
+      // Every Grok translation on the way down is turned off and translated again first: each
+      // one changes the height of a post above and moves the multi-line post.
+      await revealNotePost(page);
+      // The multi-line post is the last one on the timeline. Room below it lets it scroll to
+      // the middle of the screen, so its last line is not cut off at the bottom edge.
+      await page.addStyleTag({ content: 'main { padding-bottom: 100vh; }' });
+      await page
+        .locator('#post-multiline')
+        .evaluate((element) => element.scrollIntoView({ block: 'center' }));
+      const post = postText(page, '#post-multiline');
+      // One request per line, each painted back on its own line.
+      await expect
+        .poll(() => post.innerText())
+        .toBe(`${MARK}Shipping today.\n\n${MARK}Thanks to all testers.\n${MARK}#release`);
+      await waitTranslated(page);
+      await waitAtRest(post);
+
+      // The middle of a piece of painted text, where the reader's pointer would be.
+      const pointAt = (needle: string) =>
+        post.evaluate((element, needle) => {
+          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const index = (node.nodeValue ?? '').indexOf(needle);
+            if (index < 0) continue;
+            const range = document.createRange();
+            range.setStart(node, index);
+            range.setEnd(node, index + needle.length);
+            const rect = range.getClientRects()[0];
+            if (!rect) break;
+            return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+          }
+          throw new Error(`missing painted text ${needle}`);
+        }, needle);
+      const tip = page.locator('sakutto-tip');
+      const original = tip.locator('.body');
+
+      const second = await pointAt('Thanks to all testers.');
+      await page.mouse.move(second.x, second.y);
+      await expect(original).toHaveText('Thanks to all testers.');
+      const secondTop = (await tip.boundingBox())?.y;
+
+      // Both lines are in one text node, so only the pointer's moves tell them apart. The
+      // tooltip follows the pointer to the line above.
+      const first = await pointAt('Shipping today.');
+      await page.mouse.move(first.x, first.y);
+      await expect(original).toHaveText('Shipping today.');
+      expect((await tip.boundingBox())?.y).toBeLessThan(secondTop ?? 0);
+
+      const tag = await pointAt('#release');
+      await page.mouse.move(tag.x, tag.y);
+      await expect(original).toHaveText('#release');
+
+      // Off the post, the tooltip goes away.
+      const viewport = page.viewportSize();
+      await page.mouse.move((viewport?.width ?? 1280) - 4, (viewport?.height ?? 720) - 4);
+      await expect(tip).toBeHidden();
+
+      // A keyboard reader on the hashtag link gets the line of that link.
+      await post.locator('a[href="/hashtag/release"]').focus();
+      await expect(original).toHaveText('#release');
+      await expect(tip).toBeVisible();
     } finally {
       await extension.close();
     }

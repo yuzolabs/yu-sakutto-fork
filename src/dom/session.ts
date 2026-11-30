@@ -26,7 +26,6 @@ import {
 } from '@/engine/errors';
 import type { EngineKind, GlossaryEntry, TranslateOptions, TranslationChunk } from '@/engine/types';
 import { glossaryKey, mergeGlossary } from '@/shared/glossary';
-import { segmentSourceText } from '@/shared/source-break-marks';
 import {
   chooseTargetLanguage,
   effectivePageTarget,
@@ -65,6 +64,18 @@ import {
   isTranslationExcluded,
   isTypedTextSelection,
 } from './blocks';
+import {
+  caretAtViewportPoint,
+  caretInFocusedElement,
+  chooseHoverOriginal,
+  hoverOriginalLines,
+  paintedTextNodes,
+  splitSourceRequestLines,
+  translatedLineAtCaret,
+  translatesLineByLine,
+  type HoverCaret,
+  type HoverOriginalChoice,
+} from './hover-original';
 import type { OverlayLabels } from './overlay';
 import { PageOverlay, PAGE_STYLE_ELEMENT_ID } from './overlay';
 import { assessTranslation, stripPlaceholderTokens } from './placeholders';
@@ -507,6 +518,15 @@ export class PageSession {
   private selectionTimer: ReturnType<typeof setTimeout> | null = null;
   private pointerDown = false;
   private pointerReleasedAt = 0;
+  /**
+   * The line-by-line block whose original the hover tooltip shows, and the line it shows
+   * (null: the whole text). Set only while the tooltip is up, so moving the pointer inside
+   * the block can follow it from line to line.
+   */
+  private hoverLine: { block: Element; line: number | null } | null = null;
+  /** The newest pointer position over that block, read once on the next frame. */
+  private hoverMovePoint: { x: number; y: number } | null = null;
+  private hoverMoveQueued = false;
   private navigating = false;
   private targetAdjusted = false;
   private observers: MutationObserver[] = [];
@@ -574,6 +594,7 @@ export class PageSession {
   private readonly onPopState: () => void;
   private readonly onPointerOver: (event: Event) => void;
   private readonly onPointerOut: (event: Event) => void;
+  private readonly onPointerMove: (event: Event) => void;
   private readonly onPointerDown: (event: Event) => void;
   private readonly onKeyDown: (event: Event) => void;
   private readonly onFocusIn: (event: Event) => void;
@@ -660,7 +681,7 @@ export class PageSession {
       if (this.active) this.pump();
     };
     this.onScroll = () => {
-      this.overlay.hideOriginal();
+      this.hideHoverOriginal();
       this.followSelection();
       const top = this.doc.defaultView?.scrollY ?? 0;
       const next = top >= this.lastScroll ? 'down' : 'up';
@@ -685,13 +706,28 @@ export class PageSession {
     };
     this.onPointerOver = (event) => this.showHover(event);
     this.onPointerOut = (event) => this.hideHover(event);
+    this.onPointerMove = (event) => {
+      // Only a line-by-line block's tooltip follows the pointer, and only while the pointer is
+      // over that block: the tooltip of a focused link stays where it was shown as long as the
+      // pointer is elsewhere. The caret hit test lays the page out, so it runs at most once a
+      // frame, with the newest position.
+      if (!this.hoverLine || !(event instanceof PointerEvent)) return;
+      if (blockFromEvent(event) !== this.hoverLine.block) return;
+      this.hoverMovePoint = { x: event.clientX, y: event.clientY };
+      if (this.hoverMoveQueued) return;
+      this.hoverMoveQueued = true;
+      this.scheduleFrame(() => {
+        this.hoverMoveQueued = false;
+        this.followHoverLine();
+      });
+    };
     this.onPointerDown = (event) => {
       if (event instanceof MouseEvent && event.button !== 0) return;
       const target = event.target;
       if (target instanceof Node && this.overlay.contains(target)) return;
       this.pointerDown = true;
       this.clearSelectionOffer();
-      this.overlay.hideOriginal();
+      this.hideHoverOriginal();
       this.dismissSelection();
     };
     this.onPointerUp = () => {
@@ -711,7 +747,7 @@ export class PageSession {
     this.onKeyDown = (event) => {
       if (!(event instanceof KeyboardEvent) || event.repeat || event.isComposing) return;
       if (event.key === 'Escape') {
-        this.overlay.hideOriginal();
+        this.hideHoverOriginal();
         if (!this.selection && !this.overlay.selectionIconVisible()) return;
         event.preventDefault();
         event.stopPropagation();
@@ -1016,7 +1052,7 @@ export class PageSession {
     this.selectionShown = false;
     this.pointerDown = false;
     this.clearSelectionOffer();
-    this.overlay.hideOriginal();
+    this.hideHoverOriginal();
     this.overlay.hideSelection();
     this.overlay.hideSelectionIcon();
     this.overlay.hideBar();
@@ -1029,7 +1065,7 @@ export class PageSession {
   }
 
   async toggleDisplay(): Promise<void> {
-    this.overlay.hideOriginal();
+    this.hideHoverOriginal();
     if (!this.active) {
       if (this.prefs.display !== 'bilingual') {
         this.prefs = { ...this.prefs, display: 'bilingual' };
@@ -1057,7 +1093,7 @@ export class PageSession {
     const source = plainTextSelectionSource(text, mode);
     if (source.length === 0) return;
     this.navigating = false;
-    this.overlay.hideOriginal();
+    this.hideHoverOriginal();
     const anchor = rect ?? new DOMRect(16, 16, 0, 0);
     const current = this.selection;
     if (
@@ -1280,7 +1316,7 @@ export class PageSession {
     this.clearSelectionOffer();
     this.overlay.hideSelection();
     this.overlay.hideSelectionIcon();
-    this.overlay.hideOriginal();
+    this.hideHoverOriginal();
     this.publishState();
   }
 
@@ -1579,7 +1615,7 @@ export class PageSession {
     this.clearSelectionOffer();
     this.overlay.hideSelection();
     this.overlay.hideSelectionIcon();
-    this.overlay.hideOriginal();
+    this.hideHoverOriginal();
     this.abortBatches(() => true, false);
   }
 
@@ -3319,12 +3355,27 @@ export class PageSession {
   private showHover(event: Event): void {
     const block = blockFromEvent(event);
     if (!block) return;
-    const item = this.liveByBlock.get(block);
-    if (!item?.translation || item.kind === 'chrome') return;
-    if (this.prefs.display === 'bilingual' && this.keepsOriginalVisible(item)) return;
+    const item = this.hoverableItem(block);
+    if (!item) return;
     const point =
       event instanceof PointerEvent ? { x: event.clientX, y: event.clientY } : undefined;
-    this.overlay.showOriginal(block, item.plain, item.engine, point);
+    if (!item.model || !translatesLineByLine(block, item.source)) {
+      this.hoverLine = null;
+      this.overlay.showOriginal(block, item.plain, item.engine, point);
+      return;
+    }
+    // A line-by-line block (X post copy, a prose `<pre>`) shows the line under the pointer,
+    // or the line of the focused link, the way a paragraph shows its own text elsewhere.
+    const shown = this.hoverOriginalAt(item, (nodes) => {
+      if (event.type === 'focusin') {
+        const focused = typeof event.composedPath === 'function' ? event.composedPath()[0] : null;
+        if (!(focused instanceof Element) || focused === block) return null;
+        return caretInFocusedElement(focused, nodes);
+      }
+      return point ? caretAtViewportPoint(block, point.x, point.y) : null;
+    });
+    this.hoverLine = { block, line: shown.line };
+    this.overlay.showOriginal(block, shown.text, item.engine, point);
   }
 
   private hideHover(event: Event): void {
@@ -3332,7 +3383,64 @@ export class PageSession {
     const next =
       event instanceof PointerEvent || event instanceof FocusEvent ? event.relatedTarget : null;
     if (block && next instanceof Node && block.contains(next)) return;
+    this.hideHoverOriginal();
+  }
+
+  /** Hides the hover tooltip and forgets the line-by-line block it was following. */
+  private hideHoverOriginal(): void {
+    this.hoverLine = null;
+    this.hoverMovePoint = null;
     this.overlay.hideOriginal();
+  }
+
+  /** The block's live item when its original may be shown on hover, otherwise null. */
+  private hoverableItem(block: Element): Live | null {
+    const item = this.liveByBlock.get(block);
+    if (!item?.translation || item.kind === 'chrome') return null;
+    if (this.prefs.display === 'bilingual' && this.keepsOriginalVisible(item)) return null;
+    return item;
+  }
+
+  /**
+   * Moves the tooltip of a line-by-line block to the line the pointer moved to. X keeps the
+   * lines of a post in one text node, so no `pointerover` fires between them. Nothing
+   * changes while the pointer stays on the same line.
+   */
+  private followHoverLine(): void {
+    const hover = this.hoverLine;
+    const point = this.hoverMovePoint;
+    this.hoverMovePoint = null;
+    if (!hover || !point) return;
+    const item = this.hoverableItem(hover.block);
+    if (!item) return;
+    const shown = this.hoverOriginalAt(item, () =>
+      caretAtViewportPoint(hover.block, point.x, point.y),
+    );
+    if (shown.line === hover.line) return;
+    this.hoverLine = { block: hover.block, line: shown.line };
+    this.overlay.showOriginal(hover.block, shown.text, item.engine, point);
+  }
+
+  /**
+   * The original of the line at a caret, or the block's whole original when the line cannot
+   * be told. `caretAt` gets the text nodes the translation is painted in (the segment's
+   * slots and the nodes the paint created), in document order; it is not called when the
+   * page has taken one of them out of the block.
+   */
+  private hoverOriginalAt(
+    item: Live,
+    caretAt: (nodes: readonly Text[]) => HoverCaret | null,
+  ): HoverOriginalChoice {
+    const model = item.model;
+    const nodes = model
+      ? paintedTextNodes(model.block, [
+          ...allSlots(model).map((slot) => slot.node),
+          ...item.created,
+        ])
+      : null;
+    const caret = nodes ? caretAt(nodes) : null;
+    const hit = model && nodes && caret ? translatedLineAtCaret(model.block, nodes, caret) : null;
+    return chooseHoverOriginal(hoverOriginalLines(item.source), hit, item.plain);
   }
 
   /** True when a mutation record can matter to the scope; always true for a whole page. */
@@ -3703,6 +3811,7 @@ export class PageSession {
     if (this.pointerRoots.has(root)) return;
     root.addEventListener('pointerover', this.onPointerOver);
     root.addEventListener('pointerout', this.onPointerOut);
+    root.addEventListener('pointermove', this.onPointerMove, { passive: true });
     root.addEventListener('pointerdown', this.onPointerDown);
     root.addEventListener('pointerup', this.onPointerUp);
     root.addEventListener('pointercancel', this.onPointerUp);
@@ -3716,6 +3825,7 @@ export class PageSession {
     for (const root of this.pointerRoots) {
       root.removeEventListener('pointerover', this.onPointerOver);
       root.removeEventListener('pointerout', this.onPointerOut);
+      root.removeEventListener('pointermove', this.onPointerMove);
       root.removeEventListener('pointerdown', this.onPointerDown);
       root.removeEventListener('pointerup', this.onPointerUp);
       root.removeEventListener('pointercancel', this.onPointerUp);
@@ -3960,26 +4070,12 @@ function openPlaceholderCount(source: string): number {
 
 function expandSource(item: Live): { id: string; text: string }[] {
   const source = item.flatten ? stripPlaceholderTokens(item.source) : item.source;
-  if (item.model && shouldPreserveNewlines(item.model.block) && source.includes('\n')) {
+  if (item.model && translatesLineByLine(item.model.block, source)) {
     // X paints paragraph breaks as raw newlines under pre-wrap. Ask for one answer per
     // line so the model cannot glue the lines into a single paragraph.
-    const lines = segmentSourceText(source);
-    const pieces: { id: string; text: string }[] = [];
-    const breaks: { lineBreak: string }[] = [];
-    for (const line of lines) {
-      if (line.text.trim().length === 0) {
-        // A blank line is not a request: its bytes stay with the break of the line before
-        // it. Attaching them to the next line's break instead moves the empty row and,
-        // in replace mode, glues the first two translated lines together.
-        const previous = breaks.at(-1);
-        if (previous) previous.lineBreak += line.lineBreak;
-        continue;
-      }
-      breaks.push({ lineBreak: line.lineBreak });
-      pieces.push({ id: `${item.id}#${String(pieces.length)}`, text: line.text });
-    }
-    item.linePieces = breaks;
-    return pieces;
+    const lines = splitSourceRequestLines(source);
+    item.linePieces = lines.map((line) => ({ lineBreak: line.lineBreak }));
+    return lines.map((line, index) => ({ id: `${item.id}#${String(index)}`, text: line.text }));
   }
   delete item.linePieces;
   const pieces = chunkForTranslation(source);
