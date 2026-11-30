@@ -26,7 +26,6 @@ import {
 } from '@/engine/errors';
 import type { EngineKind, GlossaryEntry, TranslateOptions, TranslationChunk } from '@/engine/types';
 import { glossaryKey, mergeGlossary } from '@/shared/glossary';
-import { segmentSourceText } from '@/shared/source-break-marks';
 import {
   chooseTargetLanguage,
   effectivePageTarget,
@@ -65,6 +64,7 @@ import {
   isTranslationExcluded,
   isTypedTextSelection,
 } from './blocks';
+import { splitSourceRequestLines, translatesLineByLine } from './hover-original';
 import type { OverlayLabels } from './overlay';
 import { PageOverlay, PAGE_STYLE_ELEMENT_ID } from './overlay';
 import { assessTranslation, stripPlaceholderTokens } from './placeholders';
@@ -3960,26 +3960,12 @@ function openPlaceholderCount(source: string): number {
 
 function expandSource(item: Live): { id: string; text: string }[] {
   const source = item.flatten ? stripPlaceholderTokens(item.source) : item.source;
-  if (item.model && shouldPreserveNewlines(item.model.block) && source.includes('\n')) {
+  if (item.model && translatesLineByLine(item.model.block, source)) {
     // X paints paragraph breaks as raw newlines under pre-wrap. Ask for one answer per
     // line so the model cannot glue the lines into a single paragraph.
-    const lines = segmentSourceText(source);
-    const pieces: { id: string; text: string }[] = [];
-    const breaks: { lineBreak: string }[] = [];
-    for (const line of lines) {
-      if (line.text.trim().length === 0) {
-        // A blank line is not a request: its bytes stay with the break of the line before
-        // it. Attaching them to the next line's break instead moves the empty row and,
-        // in replace mode, glues the first two translated lines together.
-        const previous = breaks.at(-1);
-        if (previous) previous.lineBreak += line.lineBreak;
-        continue;
-      }
-      breaks.push({ lineBreak: line.lineBreak });
-      pieces.push({ id: `${item.id}#${String(pieces.length)}`, text: line.text });
-    }
-    item.linePieces = breaks;
-    return pieces;
+    const lines = splitSourceRequestLines(source);
+    item.linePieces = lines.map((line) => ({ lineBreak: line.lineBreak }));
+    return lines.map((line, index) => ({ id: `${item.id}#${String(index)}`, text: line.text }));
   }
   delete item.linePieces;
   const pieces = chunkForTranslation(source);
