@@ -25,12 +25,12 @@ They are goals, not gates.
 node scripts/ci-stats.ts yuzolabs/yu-sakutto-fork 200
 ```
 
-Measured before `checks` was split (GitHub-hosted `ubuntu-latest`). The miss is the first PR run after the `wllama-v2-` key; the hit is the next push with the same wasm inputs. The last column is the former serial job; the split static/unit/e2e jobs now replace that wall clock with parallel work.
+Measured in upstream jammaru/sakutto before `checks` was split (GitHub-hosted `ubuntu-latest`). The miss is the first PR run after the `wllama-v2-` key; the hit is the next push with the same wasm inputs. The last column is the former serial job; the split static/unit/e2e jobs now replace that wall clock with parallel work.
 
-| Path                                                                    | CI run                                                                              | Wall clock | `wllama` | Package chrome | Package firefox | Legacy `checks` |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ---------: | -------: | -------------: | --------------: | --------------: |
-| miss (before: chrome 12m21s + firefox 17m09s in parallel, wall ~18 min) | [43009192000](https://github.com/yuzolabs/yu-sakutto-fork/actions/runs/43009192000) |    11m 55s |  10m 18s |            52s |          1m 21s |          1m 59s |
-| hit (log: `Cache hit for: wllama-v2-0fa4b43e…`)                         | [43013048966](https://github.com/yuzolabs/yu-sakutto-fork/actions/runs/43013048966) |     2m 07s |       9s |         1m 18s |          1m 14s |          1m 55s |
+| Path                                                                    | CI run                                                                     | Wall clock | `wllama` | Package chrome | Package firefox | Legacy `checks` |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------: | -------: | -------------: | --------------: | --------------: |
+| miss (before: chrome 12m21s + firefox 17m09s in parallel, wall ~18 min) | [43009192000](https://github.com/jammaru/sakutto/actions/runs/43009192000) |    11m 55s |  10m 18s |            52s |          1m 21s |          1m 59s |
+| hit (log: `Cache hit for: wllama-v2-0fa4b43e…`)                         | [43013048966](https://github.com/jammaru/sakutto/actions/runs/43013048966) |     2m 07s |       9s |         1m 18s |          1m 14s |          1m 55s |
 
 ## Workflows
 
