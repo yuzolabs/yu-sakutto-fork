@@ -19,7 +19,7 @@
   },
   "packageManager": "pnpm@12.15.0",
   "scripts": {
-    "dev": "node scripts/sync-ocr-runtime.mjs && node scripts/sync-pdfjs.mjs && node scripts/sync-export-font.mjs && node scripts/sync-licenses.mjs && wxt",
+    "dev": "node scripts/sync-ocr-runtime.mjs && node scripts/verify-wllama.mjs && node scripts/sync-pdfjs.mjs && node scripts/sync-export-font.mjs && node scripts/sync-licenses.mjs && wxt",
     "build": "node scripts/sync-ocr-runtime.mjs && node scripts/verify-wllama.mjs && node scripts/sync-pdfjs.mjs && node scripts/sync-export-font.mjs && node scripts/sync-licenses.mjs && wxt build",
     "build:firefox": "node scripts/sync-ocr-runtime.mjs && node scripts/verify-wllama.mjs && node scripts/sync-pdfjs.mjs && node scripts/sync-export-font.mjs && node scripts/sync-licenses.mjs && wxt build -b firefox",
     "zip": "node scripts/sync-ocr-runtime.mjs && node scripts/verify-wllama.mjs && node scripts/sync-pdfjs.mjs && node scripts/sync-export-font.mjs && node scripts/sync-licenses.mjs && wxt zip && node scripts/verify-package.ts",

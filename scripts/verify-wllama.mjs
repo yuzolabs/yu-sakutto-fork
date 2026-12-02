@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { readFile, readdir } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { copyFile, mkdir, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -17,6 +17,94 @@ function fail(message) {
 
 function sha256(contents) {
   return createHash('sha256').update(contents).digest('hex');
+}
+
+async function isRegularFile(path) {
+  try {
+    return (await stat(path)).isFile();
+  } catch {
+    return false;
+  }
+}
+
+async function readFileIfExists(path) {
+  try {
+    return await readFile(path);
+  } catch {
+    return null;
+  }
+}
+
+async function copyRegularFiles(sourceDir, targetDir) {
+  await rm(targetDir, { recursive: true, force: true });
+  await mkdir(targetDir, { recursive: true });
+  const entries = await readdir(sourceDir, { withFileTypes: true });
+  const names = entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
+  // Copy wllama-build.json last so an interrupted copy leaves the target recognizably incomplete.
+  const ordered = names.filter((name) => name !== 'wllama-build.json');
+  if (names.includes('wllama-build.json')) {
+    ordered.push('wllama-build.json');
+  }
+  for (const name of ordered) {
+    await copyFile(join(sourceDir, name), join(targetDir, name));
+  }
+}
+
+async function resolveMainWorktreeRoot(worktreeRoot) {
+  const dotGitPath = join(worktreeRoot, '.git');
+  if (!(await isRegularFile(dotGitPath))) {
+    return null;
+  }
+
+  let dotGitRaw;
+  try {
+    dotGitRaw = await readFile(dotGitPath, 'utf8');
+  } catch {
+    return null;
+  }
+
+  const match = dotGitRaw.replaceAll('\r\n', '\n').match(/^gitdir:\s*(.+)$/m);
+  if (!match?.[1]) {
+    return null;
+  }
+
+  const gitDir = resolve(worktreeRoot, match[1].trim());
+  let commonRaw;
+  try {
+    commonRaw = await readFile(join(gitDir, 'commondir'), 'utf8');
+  } catch {
+    return null;
+  }
+
+  const commonPath = commonRaw.trim();
+  if (!commonPath) {
+    return null;
+  }
+
+  const commonGitDir = resolve(gitDir, commonPath);
+  return basename(commonGitDir) === '.git' ? dirname(commonGitDir) : null;
+}
+
+async function syncFromMainWorktreeIfMissing() {
+  if (!(await isRegularFile(manifestPath))) {
+    const mainRoot = await resolveMainWorktreeRoot(root);
+    if (mainRoot && mainRoot !== root) {
+      const mainDistDirectory = join(mainRoot, 'vendor', 'wllama', 'dist');
+      if (await isRegularFile(join(mainDistDirectory, 'wllama-build.json'))) {
+        await copyRegularFiles(mainDistDirectory, distDirectory);
+      }
+    }
+  }
+
+  const distManifest = await readFileIfExists(manifestPath);
+  if (distManifest === null) {
+    return;
+  }
+
+  const publicManifest = await readFileIfExists(join(publicDirectory, 'wllama-build.json'));
+  if (publicManifest === null || !distManifest.equals(publicManifest)) {
+    await copyRegularFiles(distDirectory, publicDirectory);
+  }
 }
 
 async function readManifest() {
@@ -160,6 +248,7 @@ async function verifyWorkerBootstrap(directory) {
 }
 
 async function main() {
+  await syncFromMainWorktreeIfMissing();
   const manifest = await readManifest();
   const files = manifest.files;
 
