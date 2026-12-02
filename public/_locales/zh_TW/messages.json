@@ -415,9 +415,6 @@
   "xBodyProgressLabel": {
     "message": "X 貼文翻譯進度"
   },
-  "xBodyDone": {
-    "message": "螢幕上的 X 貼文已翻譯。"
-  },
   "xBodyPartial": {
     "message": "有 $BLOCKS$ 則 X 貼文無法翻譯。",
     "placeholders": {

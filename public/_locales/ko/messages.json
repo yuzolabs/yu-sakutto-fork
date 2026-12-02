@@ -415,9 +415,6 @@
   "xBodyProgressLabel": {
     "message": "X 게시글 번역 진행 상황"
   },
-  "xBodyDone": {
-    "message": "화면에 표시된 X 게시글을 번역했습니다."
-  },
   "xBodyPartial": {
     "message": "X 게시글 $BLOCKS$개를 번역하지 못했습니다.",
     "placeholders": {

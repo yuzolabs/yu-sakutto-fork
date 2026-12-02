@@ -415,9 +415,6 @@
   "xBodyProgressLabel": {
     "message": "Progresso da tradução de posts do X"
   },
-  "xBodyDone": {
-    "message": "Os posts do X na tela foram traduzidos."
-  },
   "xBodyPartial": {
     "message": "Não foi possível traduzir $BLOCKS$ posts do X.",
     "placeholders": {

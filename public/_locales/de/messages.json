@@ -415,9 +415,6 @@
   "xBodyProgressLabel": {
     "message": "Fortschritt der X-Post-Übersetzung"
   },
-  "xBodyDone": {
-    "message": "Die X-Posts auf dem Bildschirm sind übersetzt."
-  },
   "xBodyPartial": {
     "message": "$BLOCKS$ X-Posts konnten nicht übersetzt werden.",
     "placeholders": {

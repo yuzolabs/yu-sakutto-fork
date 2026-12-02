@@ -415,9 +415,6 @@
   "xBodyProgressLabel": {
     "message": "Progression de la traduction des publications X"
   },
-  "xBodyDone": {
-    "message": "Les publications X à l’écran sont traduites."
-  },
   "xBodyPartial": {
     "message": "$BLOCKS$ publications X n’ont pas pu être traduites.",
     "placeholders": {

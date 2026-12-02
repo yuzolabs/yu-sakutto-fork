@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
-import { uiShadow, type OverlayLabels } from '@/dom/overlay';
+import { type OverlayLabels } from '@/dom/overlay';
 import { PageSession, type PageEngine, type SessionPreferences } from '@/dom/session';
 import { XBodyController, type XBodyConditions } from '@/dom/x-body/controller';
 import { fixturePresses, loadXFixture } from './support/x-fixture';
@@ -83,30 +83,20 @@ function text(selector: string): string {
   return (document.querySelector(selector)?.textContent ?? '').replace(/\s+/gu, ' ').trim();
 }
 
-/** The bar's two buttons, in order: restore (stop here) and "always translate this site". */
-function barButton(name: 'original' | 'always'): HTMLButtonElement | null {
-  const buttons = uiShadow(document.querySelector('sakutto-bar'))?.querySelectorAll(
-    '.actions button',
-  );
-  return (buttons?.[name === 'original' ? 0 : 1] as HTMLButtonElement | undefined) ?? null;
-}
-
 function setup(options: { eligible?: boolean; now?: () => number } = {}) {
   cleanup = loadXFixture('x-body.html', document);
   // A Grok-translated post as X first draws it, to add "newly loaded" posts later.
   const grokPost = document.querySelector('#post-grok')?.outerHTML ?? '';
   const modes: boolean[] = [];
   let starts = 0;
-  let controller: XBodyController | null = null;
   const session = new PageSession(document, {
     engine,
     labels,
     preferences: preferences(),
     scheduleFrame: (callback) => callback(),
     debounceMs: 10,
-    onBarOriginal: () => controller?.stop(),
   });
-  controller = new XBodyController(document, session, {
+  const controller = new XBodyController(document, session, {
     eligible: options.eligible ?? true,
     onModeChange: (on) => modes.push(on),
     onStart: () => {
@@ -237,20 +227,19 @@ describe('X post translation in one tab', () => {
     expect(text('#post-new [data-testid="tweetText"]')).toContain('[ja]');
   });
 
-  it('turns the bar restore control into stop and hides "always translate this site"', async () => {
-    const { session, controller, update } = setup();
+  it('switches the session to the pill surface on x.com and back to the bar when disabled', async () => {
+    const { session, update } = setup();
     update();
     await settle(session);
 
-    expect(barButton('always')?.hidden).toBe(true);
-    expect(barButton('always')?.style.display).toBe('none');
-    barButton('original')?.click();
-    expect(controller.stopped).toBe(true);
-    expect(session.state().active).toBe(false);
-    // Stopping is per tab: the controller is still on and a resume starts again.
-    await controller.resume();
+    expect(document.querySelector<HTMLElement>('sakutto-bar')?.hidden).toBe(true);
+    expect(document.documentElement.style.paddingTop).toBe('');
+
+    update({ settingOn: false });
+    await session.translate();
     await settle(session);
-    expect(session.state().active).toBe(true);
+    expect(document.querySelector<HTMLElement>('sakutto-bar')?.hidden).toBe(false);
+    expect(document.documentElement.style.paddingTop).toBe('40px');
   });
 
   it('puts Sakutto translations back when the setting turns off but keeps X originals', async () => {
