@@ -67,19 +67,21 @@ async function mockX(
   pace?: FakePace,
   timeline = X_BODY_HTML,
 ): Promise<void> {
-  const article =
+  const withPace = (html: string): string =>
     pace === undefined
-      ? X_ARTICLE_HTML
-      : X_ARTICLE_HTML.replace(
+      ? html
+      : html.replace(
           '<html lang="ja">',
           `<html lang="ja" data-bench-pace='${JSON.stringify(pace)}'>`,
         );
+  const article = withPace(X_ARTICLE_HTML);
+  const home = withPace(timeline);
   await context.route('https://x.com/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     await route.fulfill({
       status: 200,
       contentType: 'text/html; charset=utf-8',
-      body: path.includes('/article/') ? article : timeline,
+      body: path.includes('/article/') ? article : home,
     });
   });
 }
@@ -229,9 +231,9 @@ async function openPopupFor(
 async function openTimeline(
   context: BrowserContext,
   worker: Worker,
-  options: { translateXBody: boolean; timeline?: string },
+  options: { translateXBody: boolean; timeline?: string; pace?: FakePace },
 ): Promise<Page> {
-  await mockX(context, undefined, options.timeline);
+  await mockX(context, options.pace, options.timeline);
   await resetExtensionStorage(worker, {
     targetLanguage: 'ja',
     translateXBody: options.translateXBody,
@@ -287,8 +289,9 @@ test.describe('X post translation', () => {
       const state = await pageState(extension.worker, page);
       expect(state.scope).toBe('x-body');
       expect(state.active).toBe(true);
-      // The bar says it is X post translation, not a whole-page translation.
-      await expect(page.locator('sakutto-bar')).toHaveAttribute(
+      await expect(page.locator('sakutto-bar')).toBeHidden();
+      expect(await page.evaluate(() => document.documentElement.style.paddingTop)).toBe('');
+      await expect(page.locator('sakutto-status')).toHaveAttribute(
         'aria-label',
         'X本文翻訳の進み具合',
       );
@@ -350,36 +353,36 @@ test.describe('X post translation', () => {
     }
   });
 
-  test('stops from the bar, which offers no "always translate this site"', async () => {
+  test('shows a transient rate pill during slow X runs and reports rate in the popup', async () => {
     const extension = await loadExtension('ja');
     try {
+      await installOfficialModel(extension);
       const page = await openTimeline(extension.context, extension.worker, {
-        translateXBody: false,
+        translateXBody: true,
+        pace: { ttfbMs: 350, msPerChar: 8, deltas: 2 },
       });
-      // The bar lives in a closed shadow root; open it for this test before the content
-      // script arrives, which it does once the setting turns on.
-      await openExtensionShadowRoots(extension.worker, page);
-      await setXBodySetting(extension.worker, true);
-      await waitTranslated(page);
 
-      const bar = page.locator('sakutto-bar');
-      await expect(bar.getByText('表示中のX本文を翻訳しました。')).toBeVisible();
-      const always = bar.locator('button', { hasText: 'このサイトを常に翻訳します' });
-      await expect(always).toHaveCount(1);
-      await expect(always).toBeHidden();
-      const stop = bar.getByRole('button', { name: 'X本文翻訳を停止' });
-      await expect(stop).toBeVisible();
-      await stop.click();
+      await expect(page.locator('sakutto-bar')).toBeHidden();
+      expect(await page.evaluate(() => document.documentElement.style.paddingTop)).toBe('');
 
-      await expect.poll(async () => (await pageState(extension.worker, page)).stopped).toBe(true);
-      await expect(postText(page, '#post-grok')).toHaveText(
-        'The original post is written in English.',
-      );
-      await expect(bar).toBeHidden();
-      // A reload starts it again as the setting says.
-      await page.reload();
+      const status = page.locator('sakutto-status');
+      await expect(status).toBeVisible({ timeout: 5000 });
+      await expect(status).toContainText('翻訳中');
+      expect(await status.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+
       await waitTranslated(page);
-      await expect(postText(page, '#post-grok')).toContainText(MARK);
+      await expect(status).toContainText('tok/s');
+      await expect(status).not.toContainText('翻訳しました');
+      await expect(status).toBeHidden({ timeout: 5000 });
+
+      const popup = await openPopupFor(extension, page);
+      const rate = popup.locator('[data-sakutto="page-rate"]');
+      await expect(rate).toBeVisible();
+      await expect(rate).toContainText('tok/s');
+      const height = await popup
+        .locator('main.popup')
+        .evaluate((main) => main.getBoundingClientRect().height);
+      expect(height).toBeLessThanOrEqual(600);
     } finally {
       await extension.close();
     }
@@ -441,8 +444,9 @@ test.describe('X post translation', () => {
       await waitTranslated(page);
       await revealNotePost(page);
       await expect(postText(page, '#post-grok')).toContainText(MARK);
-      // English UI: the bar names X post translation in English.
-      await expect(page.locator('sakutto-bar')).toHaveAttribute(
+      await expect(page.locator('sakutto-bar')).toBeHidden();
+      expect(await page.evaluate(() => document.documentElement.style.paddingTop)).toBe('');
+      await expect(page.locator('sakutto-status')).toHaveAttribute(
         'aria-label',
         'X post translation progress',
       );

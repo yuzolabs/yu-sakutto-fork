@@ -251,6 +251,8 @@ export interface PageViewState {
   sameLanguage: boolean;
   tokensPerSecond: number | null;
   segmentsPerSecond: number | null;
+  lastTokensPerSecond?: number | null;
+  lastSegmentsPerSecond?: number | null;
   /** Visible prose the page had when translation started that never got a translation. */
   skipped: number;
   /** `page` for a whole-page run, otherwise the name of the scope the session is limited to. */
@@ -959,6 +961,8 @@ export class PageSession {
         pageLanguage === canonicalPageLanguage(this.prefs.targetLanguage),
       tokensPerSecond: rates.tokensPerSecond,
       segmentsPerSecond: rates.segmentsPerSecond,
+      lastTokensPerSecond: this.active ? this.heldRates.tokensPerSecond : null,
+      lastSegmentsPerSecond: this.active ? this.heldRates.segmentsPerSecond : null,
       skipped: this.active ? this.skippedProse() : 0,
       scope: this.scopeName(),
     };

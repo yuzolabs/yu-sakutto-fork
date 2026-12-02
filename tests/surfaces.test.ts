@@ -247,6 +247,8 @@ describe('X post translation surfaces', () => {
       /xBodyMode\s*\?\s*translated\s*\?\s*t\('xBodyStop'\)\s*:\s*t\('xBodyResume'\)/,
     );
     expect(popup).toContain("t(xBodyMode ? 'xBodyProgress' : 'pageProgress'");
+    expect(popup).toContain('data-sakutto="page-rate"');
+    expect(popup).toContain("t('pageRate'");
     expect(popup).toContain("t('xBodyScopeHint')");
     expect(popup).toContain("t('xBodyPausedHint')");
   });
