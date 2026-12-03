@@ -95,7 +95,7 @@ For PLaMo's 53 languages, every translated line comes from PLaMo. On Chrome, Chr
   <tr>
     <td colspan="2" valign="top">
       <h3>X post translation</h3>
-      <p>On <code>x.com</code> (Chrome only), Sakutto automatically translates post text (including replies, quoted posts, and "Show more" text), Community Notes, X Articles, and article previews when their language differs from your target, leaving display names, trends, X's interface, polls, other link cards, and image alt text untouched. It is off until you enable it in Settings, which requests access to <code>https://x.com/*</code> only.</p>
+      <p>On <code>x.com</code> (Chrome only), Sakutto automatically translates post text (including replies, quoted posts, and "Show more" text), Community Notes, X Articles, and article previews when their language differs from your target, leaving display names, trends, X's interface, polls, other link cards, and image alt text untouched. It is off until you enable it on the setup ready screen or in Settings, which requests access to <code>https://x.com/*</code> only.</p>
       <p>When X displays a Grok translation instead of the original text, Sakutto clicks X's own "Show original" control once per item near the screen (when X's interface is in Japanese or English) and translates the original with PLaMo, without calling X APIs or changing account settings. You can stop and resume it for the current tab from the popup or the page shortcut. Reloading the page starts it again.</p>
     </td>
   </tr>
