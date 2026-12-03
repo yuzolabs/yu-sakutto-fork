@@ -391,6 +391,27 @@ describe('page view state contract', () => {
     expect(isPageViewState({ ...base, skipped: 0, stopped: 'yes' })).toBe(false);
   });
 
+  it('accepts optional lastTokensPerSecond and lastSegmentsPerSecond session rates', () => {
+    expect(
+      isPageViewState({
+        ...base,
+        skipped: 0,
+        lastTokensPerSecond: 14.2,
+        lastSegmentsPerSecond: 1.8,
+      }),
+    ).toBe(true);
+    expect(
+      isPageViewState({
+        ...base,
+        skipped: 0,
+        lastTokensPerSecond: null,
+        lastSegmentsPerSecond: null,
+      }),
+    ).toBe(true);
+    expect(isPageViewState({ ...base, skipped: 0, lastTokensPerSecond: '14.2' })).toBe(false);
+    expect(isPageViewState({ ...base, skipped: 0, lastSegmentsPerSecond: true })).toBe(false);
+  });
+
   it('rejects a state that is missing a required field', () => {
     const { total, ...missing } = base;
     expect(total).toBe(3);

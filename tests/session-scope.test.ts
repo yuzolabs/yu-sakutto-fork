@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { uiShadow } from '@/dom/overlay';
 import {
   MAX_REBUILT_REPAINTS,
@@ -267,10 +267,12 @@ describe('scoped page session', () => {
   });
 });
 
-/** The bar's two buttons, in order: restore and "always translate this site". */
-function barButtons(): HTMLButtonElement[] {
-  const shadow = uiShadow(document.querySelector('sakutto-bar'));
-  return [...(shadow?.querySelectorAll<HTMLButtonElement>('.actions button') ?? [])];
+function statusPill(): HTMLElement | null {
+  return document.querySelector('sakutto-status');
+}
+
+function topBar(): HTMLElement | null {
+  return document.querySelector('sakutto-bar');
 }
 
 function barText(): string {
@@ -279,11 +281,116 @@ function barText(): string {
   );
 }
 
-describe('page bar for a caller that owns the restore control', () => {
-  it('hands the restore control to the caller instead of restoring', async () => {
+describe('compact progress pill surface', () => {
+  it('hides the top bar, skips paddingTop, and stays hidden for runs under 500ms', async () => {
+    vi.useFakeTimers();
+    try {
+      document.documentElement.lang = 'ja';
+      document.body.innerHTML = '<p data-scope lang="en">This post is written in English.</p>';
+      const session = new PageSession(document, {
+        engine,
+        labels,
+        preferences: preferences(),
+        scheduleFrame: (callback) => callback(),
+        debounceMs: 10,
+        scope,
+        progressSurface: 'pill',
+      });
+      sessions.push(session);
+
+      await session.translate();
+      await vi.advanceTimersByTimeAsync(50);
+      await session.whenIdle();
+
+      expect(topBar()?.hidden).toBe(true);
+      expect(document.documentElement.style.paddingTop).toBe('');
+      expect(statusPill()?.hidden).toBe(true);
+      expect(statusPill()?.textContent).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows progress with rate after 500ms, settles with rate only for 1800ms, then hides', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'Date'],
+    });
+    try {
+      document.documentElement.lang = 'ja';
+      document.body.innerHTML = `
+        <p data-scope lang="en">First English post in the timeline.</p>
+        <p data-scope lang="en">Second English post in the timeline.</p>`;
+      const wait = (ms: number, signal: AbortSignal) =>
+        new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, ms);
+          signal.addEventListener(
+            'abort',
+            () => {
+              clearTimeout(timer);
+              resolve();
+            },
+            { once: true },
+          );
+        });
+      const startedAt = performance.now();
+      let calls = 0;
+      const slowEngine: PageEngine = {
+        async *translate(segments, options) {
+          for (const segment of segments) {
+            const targetOffsetMs = calls === 0 ? 450 : 700;
+            calls += 1;
+            const remaining = targetOffsetMs - (performance.now() - startedAt);
+            if (remaining > 0) await wait(remaining, options.signal);
+            if (options.signal.aborted) return;
+            yield {
+              id: segment.id,
+              final: `訳:${segment.text}`,
+              engine: 'plamo' as const,
+            };
+          }
+        },
+      };
+      const session = new PageSession(document, {
+        engine: slowEngine,
+        labels,
+        preferences: preferences({ pace: 'fast' }),
+        scheduleFrame: (callback) => callback(),
+        debounceMs: 10,
+        scope,
+        progressSurface: 'pill',
+      });
+      sessions.push(session);
+
+      const translating = session.translate();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(topBar()?.hidden).toBe(true);
+      expect(document.documentElement.style.paddingTop).toBe('');
+      expect(statusPill()?.hidden).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(400);
+      expect(statusPill()?.hidden).toBe(false);
+      expect(statusPill()?.textContent).toContain('翻訳中');
+      expect(statusPill()?.textContent).toContain('tok/s');
+
+      await vi.advanceTimersByTimeAsync(300);
+      await translating;
+      await session.whenIdle();
+
+      expect(statusPill()?.hidden).toBe(false);
+      expect(statusPill()?.textContent).toContain('tok/s');
+      expect(statusPill()?.textContent).not.toContain('翻訳中');
+      expect(statusPill()?.textContent).not.toContain(labels.barDone);
+
+      await vi.advanceTimersByTimeAsync(1_900);
+      expect(statusPill()?.hidden).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('updates the pill aria-label when labels change and restores the bar when switched back', async () => {
     document.documentElement.lang = 'ja';
     document.body.innerHTML = '<p data-scope lang="en">This post is written in English.</p>';
-    let pressed = 0;
     const session = new PageSession(document, {
       engine,
       labels,
@@ -291,56 +398,19 @@ describe('page bar for a caller that owns the restore control', () => {
       scheduleFrame: (callback) => callback(),
       debounceMs: 10,
       scope,
-      onBarOriginal: () => {
-        pressed += 1;
-      },
+      progressSurface: 'pill',
     });
     sessions.push(session);
     await session.translate();
     await settle(session);
-    expect(session.isActive()).toBe(true);
 
-    barButtons()[0]?.click();
-    expect(pressed).toBe(1);
-    // The caller decides; the session did not restore on its own.
-    expect(session.isActive()).toBe(true);
-  });
+    expect(statusPill()?.getAttribute('aria-label')).toBe(labels.barLabel);
+    session.setLabels({ ...labels, barLabel: 'X本文翻訳の進み具合' });
+    expect(statusPill()?.getAttribute('aria-label')).toBe('X本文翻訳の進み具合');
 
-  it('hides "always translate this site" when asked and shows it again', async () => {
-    document.documentElement.lang = 'ja';
-    document.body.innerHTML = '<p data-scope lang="en">This post is written in English.</p>';
-    const session = new PageSession(document, {
-      engine,
-      labels,
-      preferences: preferences(),
-      scheduleFrame: (callback) => callback(),
-      debounceMs: 10,
-      scope,
-      barAlwaysShown: false,
-    });
-    sessions.push(session);
-    await session.translate();
-    await settle(session);
-    const always = barButtons()[1];
-    expect(always?.hidden).toBe(true);
-    expect(always?.style.display).toBe('none');
-
-    session.setBarAlwaysShown(true);
-    expect(always?.hidden).toBe(false);
-    expect(always?.style.display).toBe('');
-  });
-
-  it('rewords a running bar as soon as the labels change', async () => {
-    document.documentElement.lang = 'ja';
-    document.body.innerHTML = '<p data-scope lang="en">This post is written in English.</p>';
-    const session = start();
-    await session.translate();
-    await settle(session);
+    session.setProgressSurface('bar');
+    expect(topBar()?.hidden).toBe(false);
     expect(barText()).toBe(labels.barDone);
-
-    session.setLabels({ ...labels, barDone: '表示中のX本文を翻訳しました。', barOriginal: '停止' });
-    expect(barText()).toBe('表示中のX本文を翻訳しました。');
-    expect(barButtons()[0]?.textContent).toBe('停止');
   });
 });
 

@@ -78,6 +78,14 @@ import {
 } from './hover-original';
 import type { OverlayLabels } from './overlay';
 import { PageOverlay, PAGE_STYLE_ELEMENT_ID } from './overlay';
+import {
+  INITIAL_PROGRESS_PILL_STATE,
+  progressPillText,
+  progressPillWakeDelayMs,
+  stepProgressPill,
+  type PageProgressSurface,
+  type ProgressPillState,
+} from './progress-pill';
 import { assessTranslation, stripPlaceholderTokens } from './placeholders';
 import {
   bandForRect,
@@ -243,6 +251,8 @@ export interface PageViewState {
   sameLanguage: boolean;
   tokensPerSecond: number | null;
   segmentsPerSecond: number | null;
+  lastTokensPerSecond?: number | null;
+  lastSegmentsPerSecond?: number | null;
   /** Visible prose the page had when translation started that never got a translation. */
   skipped: number;
   /** `page` for a whole-page run, otherwise the name of the scope the session is limited to. */
@@ -428,13 +438,7 @@ export interface PageSessionOptions {
   onFolderEnable?: () => void;
   /** Limits page translation to part of the page. Missing or null translates the whole page. */
   scope?: SessionScope | null;
-  /**
-   * Replaces what the bar's "restore" control does. Without it the control restores the
-   * page; a caller that treats it as "stop for this tab" records that and restores itself.
-   */
-  onBarOriginal?: () => void;
-  /** False hides the bar's "always translate this site" control. Defaults to shown. */
-  barAlwaysShown?: boolean;
+  progressSurface?: PageProgressSurface;
 }
 
 export function preferencesFor(
@@ -499,7 +503,9 @@ export class PageSession {
   private prefs: SessionPreferences;
   private labels: OverlayLabels;
   private scope: SessionScope | null;
-  private barAlwaysShown: boolean;
+  private progressSurface: PageProgressSurface;
+  private pillState: ProgressPillState = INITIAL_PROGRESS_PILL_STATE;
+  private pillTimer: ReturnType<typeof setTimeout> | null = null;
   private detectedLanguage: string | null = null;
   private active = false;
   private paused = false;
@@ -623,7 +629,7 @@ export class PageSession {
     this.folderGrantUiActive = options.folderGrantUiActive === true;
     this.onFolderEnable = options.onFolderEnable;
     this.scope = options.scope ?? null;
-    this.barAlwaysShown = options.barAlwaysShown !== false;
+    this.progressSurface = options.progressSurface ?? 'bar';
     this.scheduleFrame =
       options.scheduleFrame ??
       ((callback) => {
@@ -655,11 +661,9 @@ export class PageSession {
     });
     this.overlay.setOnClose(() => this.dismissSelection());
     this.overlay.setOnSelectionIcon(() => this.activateSelectionIcon());
-    const onBarOriginal = options.onBarOriginal;
     this.overlay.setBarActions({
       onOriginal: () => {
-        if (onBarOriginal) onBarOriginal();
-        else this.restore();
+        this.restore();
       },
       onAlways: () => {
         void this.rememberAlways();
@@ -824,11 +828,24 @@ export class PageSession {
     return this.active;
   }
 
-  /** Shows or hides the bar's "always translate this site" control. */
-  setBarAlwaysShown(shown: boolean): void {
-    if (this.barAlwaysShown === shown) return;
-    this.barAlwaysShown = shown;
-    this.publishState();
+  setProgressSurface(surface: PageProgressSurface): void {
+    if (this.progressSurface === surface) return;
+    this.progressSurface = surface;
+    this.resetPill();
+    this.overlay.hideBar();
+    if (this.active) this.publishState();
+  }
+
+  private resetPill(): void {
+    this.clearPillTimer();
+    this.pillState = INITIAL_PROGRESS_PILL_STATE;
+    this.overlay.hidePill();
+  }
+
+  private clearPillTimer(): void {
+    if (this.pillTimer === null) return;
+    (this.doc.defaultView ?? globalThis).clearTimeout(this.pillTimer);
+    this.pillTimer = null;
   }
 
   /**
@@ -944,6 +961,8 @@ export class PageSession {
         pageLanguage === canonicalPageLanguage(this.prefs.targetLanguage),
       tokensPerSecond: rates.tokensPerSecond,
       segmentsPerSecond: rates.segmentsPerSecond,
+      lastTokensPerSecond: this.active ? this.heldRates.tokensPerSecond : null,
+      lastSegmentsPerSecond: this.active ? this.heldRates.segmentsPerSecond : null,
       skipped: this.active ? this.skippedProse() : 0,
       scope: this.scopeName(),
     };
@@ -1055,6 +1074,7 @@ export class PageSession {
     this.hideHoverOriginal();
     this.overlay.hideSelection();
     this.overlay.hideSelectionIcon();
+    this.resetPill();
     this.overlay.hideBar();
     this.perf?.remove();
     this.perf = null;
@@ -3322,6 +3342,7 @@ export class PageSession {
   private publishState(): void {
     const root = this.doc.documentElement;
     if (!this.active) {
+      this.resetPill();
       delete root.dataset.sakuttoState;
       delete root.dataset.sakuttoProgress;
       this.overlay.hideBar();
@@ -3343,12 +3364,58 @@ export class PageSession {
     } else {
       delete root.dataset.sakuttoRate;
     }
+    if (this.progressSurface === 'pill') {
+      this.overlay.hideBar();
+      if (this.folderPermissionFault && view.pending === 0 && !this.overlay.folderEnableVisible()) {
+        this.beginFolderGrantWait();
+      }
+      if (this.overlay.folderEnableVisible()) {
+        this.resetPill();
+        return;
+      }
+      const nowMs = performance.now();
+      const progressText = this.labels.barProgress(view.done, view.total);
+      const formattedRate =
+        view.tokensPerSecond !== null && view.segmentsPerSecond !== null
+          ? this.labels.barRate(
+              formatRate(view.tokensPerSecond),
+              formatRate(view.segmentsPerSecond),
+            )
+          : '';
+      const rateText = formattedRate.length > 0 ? formattedRate : null;
+      const faultText = this.modelMissingFault
+        ? (this.labels.modelMissing ?? this.labels.barLabel)
+        : this.serverFault && this.labels.engineFailed && view.pending === 0
+          ? this.labels.engineFailed
+          : view.pending === 0 && view.skipped > 0
+            ? this.labels.barPartial(view.skipped)
+            : null;
+      this.pillState = stepProgressPill(this.pillState, {
+        active: this.active,
+        nowMs,
+        pending: view.pending,
+        progressText,
+        rateText,
+        faultText,
+      });
+      const text = progressPillText(this.pillState, { progressText, rateText });
+      if (text !== null) this.overlay.showPill(text);
+      else this.overlay.hidePill();
+      this.clearPillTimer();
+      const wakeDelayMs = progressPillWakeDelayMs(this.pillState, nowMs);
+      if (wakeDelayMs !== null) {
+        this.pillTimer = (this.doc.defaultView ?? globalThis).setTimeout(() => {
+          this.pillTimer = null;
+          if (this.active && this.progressSurface === 'pill') this.publishState();
+        }, wakeDelayMs);
+      }
+      return;
+    }
     this.overlay.showBar({
       text: this.barText(view),
       original: this.labels.barOriginal,
       always: view.auto === 'always' ? this.labels.barAlwaysOn : this.labels.barAlways,
       alwaysEnabled: view.auto !== 'always',
-      alwaysShown: this.barAlwaysShown,
     });
   }
 
