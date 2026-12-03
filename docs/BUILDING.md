@@ -923,6 +923,9 @@ the extension run.
 `llama.cpp/src/llama-vocab.cpp`. It is CPU work while the model loads, so it does not depend on
 the GPU.
 
+The patch comes from upstream Sakutto v1.12.0, where it is `0017`. It is `0019` here because
+`0017` and `0018` are this fork's patches; its content is unchanged.
+
 The PLaMo tokenizer reads a table of the suffixes of all tokens, and `build()` makes that table
 from the vocabulary every time the model is loaded. PLaMo 3 Translate has 107520 tokens. They
 have 195676 distinct suffixes, and the table has 960789 rows. Timed by the loader's own log
@@ -967,6 +970,10 @@ surrogates, bytes that are not UTF-8).
 
 ### Measurements (2026-11-30)
 
+These are upstream's measurements. They were made on upstream's tree, which has `0001`–`0016`
+and this patch but not this fork's `0017` and `0018`, and "v1.11.0" below is upstream Sakutto
+v1.11.0. They were not repeated with this fork's patches.
+
 Core i9-14900KF and RTX 4090. About two thirds of the cores were busy with other work during all
 of this, so the times vary from run to run; each line gives the median and the range. The builds
 are this tree's patched sources with and without `0019`, compiled with the local emsdk 4.0.20 and
@@ -1010,6 +1017,7 @@ build is left out: it returned in 85 ms because the model had not been released.
   as wasm32 on its own, not inside the compat runtime.
 - Firefox.
 - A vocabulary of another model, such as the 2B model, other than the random ones above.
+- Any of the above with this fork's `0001`–`0019`.
 
 ## Compatibility builds
 
