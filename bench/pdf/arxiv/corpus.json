@@ -1,0 +1,5347 @@
+[
+  {
+    "id": "2609.18109v2",
+    "title": "Fully differentiable framework for inverse identification of geometry and material parameters with application to determining stress-free configuration of soft tissues",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2609.18183v1",
+    "title": "Van der Waals interactions in supercritical water under Earth's mantle conditions",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2609.18389v1",
+    "title": "Moment-informed force rescaling for random-batch Langevin dynamics",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2609.18403v1",
+    "title": "Constrained weak identification of Allen--Cahn free energies with surface-tension calibration",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2609.37991v1",
+    "title": "Which Attention Heads are like the Human Head? Not the Ones that Compute",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2609.38081v1",
+    "title": "Traversing the solution space of neural networks with Hessian Null Space Continuation",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2609.38437v2",
+    "title": "Embodiment-aware control by inference over the operator: a simulation study",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2609.38495v1",
+    "title": "Does Global Neuronal Workspace Theory Explain Phenomenal Consciousness? The Motivated Emotional Mind Challenge",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2609.38506v1",
+    "title": "Autoregressive Frontier Expansion: Growing Trees with Graph Machine Learning",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2609.38653v1",
+    "title": "TERRA: Terrain-Aware Reconstruction, Retargeting and Control for Musculoskeletal Locomotion",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2609.38665v1",
+    "title": "How much of fly walking is written in the wiring?",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2609.38819v1",
+    "title": "Future Video Generation Better Aligns with the Human Visual Cortex than Observed Video",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2609.38998v1",
+    "title": "Not all solutions are created equal: An analytical dissociation of functional and representational similarity in deep linear neural networks",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2609.39078v2",
+    "title": "Parameter Symmetries Determine Representational Geometry in Overparameterized Nonlinear Networks",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2609.39080v1",
+    "title": "Association profile conditioning in a set-temporal transformer for cross-session intracortical motor decoding",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2609.39248v1",
+    "title": "Null-model treatment of the sensory-motor boundary changes an evolutionary connectome comparison",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2609.39342v1",
+    "title": "Belief-Based Maximum Occupancy Principle and Active Inference",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2609.40204v1",
+    "title": "Attraction to hierarchical feature memory explains orientation bias",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2609.40292v1",
+    "title": "Disentangling Computation in Multi-Task Neural Networks with the Green's Operator",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2609.40359v1",
+    "title": "Removing Timing Shortcuts Improves Non-Invasive Brain-to-Text",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2610.00597v1",
+    "title": "Stochastic dynamics and synchronization in motif-based neuronal networks",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2610.00616v1",
+    "title": "Stochastic Dynamics of Large-Scale Motif-Embedded Spiking Neuronal Networks",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2610.00690v1",
+    "title": "Synaptic placement reflects shared input in Drosophila descending neurons",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2610.00719v1",
+    "title": "Neuromorphic Pseudo-Random Number Generators with a Low Power Hardware Implementation",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2610.00746v1",
+    "title": "MEG-Mamba: A Scalable State-Space Foundation Model for Magnetoencephalography",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2610.00753v1",
+    "title": "Increasing Width Allows Greedy Layer-wise Training to Rival End-to-End Backpropagation in Self-Supervised Learning",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2610.00866v1",
+    "title": "One Inference, Four Failure Modes: Formal Models of Why Pain Location Fails",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2610.06536v1",
+    "title": "Reading Multiple Regression from an Ellipsoid Inscribed in the Unit Hypercube",
+    "category": "math.ST"
+  },
+  {
+    "id": "2610.07114v2",
+    "title": "Sample-Optimal Estimation of the Fréchet Inception Distance",
+    "category": "math.ST"
+  },
+  {
+    "id": "2610.07190v1",
+    "title": "Poisson empirical Bayes estimation of sums of random variables via minimum-distance methods",
+    "category": "math.ST"
+  },
+  {
+    "id": "2610.07240v1",
+    "title": "Posterior Consistency under dependent errors in non-linear inverse problems with applications to time evolution equations",
+    "category": "math.ST"
+  },
+  {
+    "id": "2610.09286v1",
+    "title": "No Trace, No Claim: Two Contracts for Database Agents",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.09414v1",
+    "title": "Indexing Designs and Adaptive Data Distribution Optimization for In-Memory Databases on Hybrid DDR--CXL Memory",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.09487v1",
+    "title": "Correspondences as Decisions: JevNexus for Decision-Centric Schema Matching",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.09642v1",
+    "title": "LDPGraph: Locally Differentially Private Graph Synthesis by Exploiting Neighborhood Structure",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.09894v1",
+    "title": "QCATS: Query Context-Aware Transformer Slicing for Efficient Predictive Query Processing",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.09903v2",
+    "title": "ERP Event Logs: A Canonical Form for KPI Time-Series Extraction and Characterization",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.09913v1",
+    "title": "The Case for Synthesized Data Compression",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.10282v2",
+    "title": "Truly Sub-$3^n$ Min-Sum Subset Convolution and Join Ordering",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.10919v1",
+    "title": "Implementation Guidelines for Data Quality Metrics",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.11230v1",
+    "title": "CORAL: Cross-modal Vector Retrieval via Incremental Graph Construction at Scale",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.11285v1",
+    "title": "Soft Voting for Policy-Aware Private Data Synthesis",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.11482v2",
+    "title": "Evaluating Local Language Model Agents for Data Engineering: An Empirical Software Engineering Study of Mobility Workflows",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.11525v1",
+    "title": "Should Your Database Systems Use Hardware-Assisted Memory Safety Extensions in Production?",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.11563v1",
+    "title": "Grant: A Framework for Approximate Nearest Neighbor Search with Multi-Attribute Range Filters",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.11701v1",
+    "title": "Traveling with a Map: Reducing the Search Space of Link Traversal Queries Using RDF Shapes",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.11908v1",
+    "title": "Cost-Aware Mixture-of-Experts Coordination for Model Markets",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.12300v1",
+    "title": "Compact and Efficient Indexes for Learned Sparse Retrieval",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.12692v1",
+    "title": "Distributed Datalog at Scale with Worst-Case Optimal Joins",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.12768v1",
+    "title": "Semantic Views: Certified Reuse of LLM Labels Across Semantic Queries",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.12778v1",
+    "title": "Leakage-Resistant Evaluation of AI-Generated Database Specifications in Specification-Driven Migration",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.13249v2",
+    "title": "CALQA: Conformal Screening of Forecast-Ensemble Configurations from One Mergeable State",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.13573v1",
+    "title": "MatQuery: Execution-Grounded Natural-Language Querying over Heterogeneous Materials Databases",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.13593v1",
+    "title": "Time-Varying Favorite-Longshot Bias in Polymarket Weather Markets",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.13704v1",
+    "title": "Benchmarking Content-Defined Chunking Algorithms for Data Deduplication",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.13756v2",
+    "title": "ProvQML: Efficient Provenance Capture for Machine Learning as Recursive Aggregate SQL [Extended Version]",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.13823v1",
+    "title": "Same Query, Different Answer: Run-to-Run Variance in Semantic Query Processing",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.14103v1",
+    "title": "Vibe Coding with Google AI Studio Case Study",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.14483v1",
+    "title": "TurboProm: Low Cost and High Performance Metrics Observability at Scale",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.14777v1",
+    "title": "LYNX: Analytical Program Synthesis via Grounding and Closed-Loop Refinement",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.15006v3",
+    "title": "DisCo Algebra: Why Disintegration and Combination Are Not Inverses",
+    "category": "math.ST"
+  },
+  {
+    "id": "2610.15027v1",
+    "title": "Recurrent Barycenter Encoder: Prediction, Simulation and Applications to Time Series Analysis",
+    "category": "math.ST"
+  },
+  {
+    "id": "2610.15049v2",
+    "title": "Use Of Convolutional Neural Networks In Detection Of Branch Dieback Disease In Pequi Trees",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.15111v1",
+    "title": "Energy-Guided Learning for Heat Equation with Noisy Source: Optimal Estimation and Generalization Bounds",
+    "category": "math.ST"
+  },
+  {
+    "id": "2610.15130v1",
+    "title": "Recall-Bounded Staleness for Filtered Multi-Tenant ANN Graph Indexes under Concurrent Updates",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.15174v1",
+    "title": "Closed forms all the way up: the sample variance of four observations",
+    "category": "math.ST"
+  },
+  {
+    "id": "2610.15187v1",
+    "title": "Join Order Enumeration and Optimization for Double-Star and Helix Join Graphs",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.15229v1",
+    "title": "Data-Driven Discovery of a Hyperelastic Strain-Energy Function for Veins Using Constitutive Artificial Neural Networks",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2610.15264v1",
+    "title": "Dual deconvolution multifocal fluorescence response matrix microscopy for aberration-free high-throughput super-resolution imaging",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2610.15350v1",
+    "title": "Gugak-VocalSet: A Multi-Genre Studio-Quality Dataset of Korean Traditional Singing with Sigimsae Annotations",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.15712v1",
+    "title": "TL;QR: Querying Temporal Discursive Patterns in Textual Corpora",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.15793v3",
+    "title": "The Case for Single-Version Concurrency Control in the Cloud",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.16035v1",
+    "title": "SemReuse: Certified Reuse of Cached Natural-Language Views for Semantic Operators",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.16346v2",
+    "title": "CellChain: Benchmarking Cross-Scale Evidence Use for Perturbation Reasoning",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.16384v2",
+    "title": "Risk-aware Road-network Trajectory Synthesis under Local Differential Privacy",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.16698v1",
+    "title": "GQL Datatypes as an RDF Vocabulary",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.16919v1",
+    "title": "ML Engineering Agents - A Data Management Perspective",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.17586v1",
+    "title": "High-Throughput LLM-Based Compression and What It Takes: A Systems Study of Inference Engines and Entropy Coding Optimizations",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.17867v3",
+    "title": "RT-J: Large-Scale Pretraining of Relational Transformers for Context-Efficient Predictions",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.17887v1",
+    "title": "Path Length Existence Problems in Bounded-Treewidth Probabilistic Graphs",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.18646v1",
+    "title": "Inference for Fréchet Mean Sets",
+    "category": "math.ST"
+  },
+  {
+    "id": "2610.18660v1",
+    "title": "ARACDE: Retrofitting Databases with ABAC using External Authorization Engines",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.18717v1",
+    "title": "Sampling with collective variables: Relative error analysis for umbrella sampling under general conditions",
+    "category": "math.ST"
+  },
+  {
+    "id": "2610.18723v1",
+    "title": "Optimal Support Size Testing",
+    "category": "math.ST"
+  },
+  {
+    "id": "2610.18992v1",
+    "title": "On rigidity of infinite exchangeable sequences",
+    "category": "math.ST"
+  },
+  {
+    "id": "2610.19142v1",
+    "title": "Towards Training and Inference of Graph Neural Networks in Graph Databases",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.20527v3",
+    "title": "JetStream: Generating Verified Query Accelerators for Existing Database Systems",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.21174v1",
+    "title": "Amora: Communication-Efficient Private Approximate Nearest Neighbors Search",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.21264v1",
+    "title": "AdaBool: Sparse Boolean Matrix Processing with Adaptive Data Representation",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.21676v1",
+    "title": "ConStore: Search-Overlapped Prefetch and Co-Retrieval-Aware Content Storage for Disk-Based ANNS",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.21796v1",
+    "title": "Reflective Compositional Grounding for Natural-Language-to-SPARQL",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.22061v2",
+    "title": "FAOPs: Normal Forms and an Algebra for AI Agent Workflows",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.22442v1",
+    "title": "Efficient Dialect-Agnostic SQL Equivalence Refutation",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.22673v1",
+    "title": "The Case for TPU-Accelerated Analytical Query Processing",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.22705v1",
+    "title": "Data Provenance Aggregation and Structural Descriptors for Query-Template Identification",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.22731v2",
+    "title": "Accelerated Dataflow: scaling inference in streaming data analytics with efficiency",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.22771v2",
+    "title": "Cross-Precision Transfer, Non-Local Context, and Capacity-Readout Boundaries of Scale Calibration in Low-Bit LLMs",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.22818v1",
+    "title": "FuseRAG: Fusing Structure and Evidence into Inference for Cost-Efficient Graph-based RAG",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.22968v1",
+    "title": "NL2SQL with Iterative Self-Refinement",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.23083v1",
+    "title": "An Error Taxonomy for Property Graph Data",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.23232v1",
+    "title": "PrairieFire: Igniting High-Throughput Updates in Large-Scale Approximate Nearest Neighbor Search",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.23304v1",
+    "title": "Designing for Imperfect Prompts: A Simulation-Based Evaluation of an LLM-Based Enterprise Data Assistant Using Knowledge Graphs",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.23317v1",
+    "title": "AgentOnto: Ontology-Guided LLM Agents for Enterprise Data Analytics",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.23652v1",
+    "title": "Joining Large String Collections with Jaro-Winkler Similarity",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.24707v1",
+    "title": "Diverse Why-Provenance for Datalog Queries",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.24856v1",
+    "title": "Enumerating Small Potential Maximal Cliques with Fixed-Parameter Delay",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.25059v1",
+    "title": "HCFM: Helmholtz Component Flow Matching for Time Series Anomaly Detection",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.25108v1",
+    "title": "Which Code Changes Need Re-embedding? CIPBench and the Limits of Multi-Signal Index Maintenance",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.25131v1",
+    "title": "Data.Readme: Documenting Table Relationships for Diverse Data Tasks",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.25172v1",
+    "title": "RemoteANN: A Native Vector Search Engine for Cloud Object Storage",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.25178v1",
+    "title": "Uber-Join: Unifying Diverse Table Joins using LLMs with Precision and Cost Guarantees",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.25373v1",
+    "title": "MemDerive: A Diagnostic Benchmark for Agent Memory over Evolving Data",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.25755v1",
+    "title": "Does Tile Granularity Matter? An Empirical Study of Vector Tile Compression for Map Rendering with MapLibre Tiles",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.26960v1",
+    "title": "VS-Flash: Harnessing Vector Search with Computational Memory-Semantic Flash",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2610.38999v2",
+    "title": "A Spectral Boundary for Independence Learnability",
+    "category": "math.ST"
+  },
+  {
+    "id": "2610.40713v1",
+    "title": "The Geometry of Multitask Learning: Sharp Rates for Shared Subspace Estimation",
+    "category": "math.ST"
+  },
+  {
+    "id": "2610.40765v1",
+    "title": "SEAMLESS Survey: A Closer Look at Seven Local Volume Dwarf Galaxies in Diverse Environments",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2610.40767v1",
+    "title": "Chaos and loss: reevaluating the loss-cone formalism in the context of chaotic diving orbits in flattened potentials",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2610.40770v1",
+    "title": "When precise inference is wrong: Diagnosing model misspecification with applications to cosmic dawn and reionisation",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2610.40784v1",
+    "title": "Bridging Scales: Multi-Zone GRMHD-Informed Anisotropic AGN Feedback in Galaxies",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.00973v3",
+    "title": "The Golden Quadruple: Four Reals Whose Differences Form a Geometric Progression, Rigidity of the Golden Ratio, and a Bohr Almost Periodic Cosine Sum",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.01029v1",
+    "title": "Two-point Padé approximation and patterns in continued fractions for $(F_{n+1}/F_n)^k$",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.01066v1",
+    "title": "Uniform cubic bounds for irrational values of the dilogarithm",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.01170v1",
+    "title": "On Wagstaff primes in the $k$-Pell number sequence",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.03561v2",
+    "title": "Studentized inference in randomized experiments when a few units dominate the outcome variation",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.03830v1",
+    "title": "Bayesian Filters via the Stochastic Category",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.05327v1",
+    "title": "Remap for ALE Hydrodynamics via Direct Interpolation and Constraint Optimization",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.05365v1",
+    "title": "A wider state, not wider arithmetic, for single-precision time integration",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.05575v1",
+    "title": "Controls on the deformation and reorientation of mafic enclaves during magma mingling: A computational study",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.06477v1",
+    "title": "Towards Early Warning of Real-World Vulnerabilities: An Evidence-Aware Decoupled Method for CVSS Vector Prediction Based on Unstructured Disclosures",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.06498v1",
+    "title": "Signed but Steerable: Measuring and Closing the Text-Vector Integrity Gap in Offline Retrieval-Augmented Generation",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.06553v1",
+    "title": "Addition by Subtraction: Toward Mitigating Fragile Safety Alignment in Large Language Models",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.06585v1",
+    "title": "Signed, Sealed, Leaked: Trust Beyond Signature for MCP Toolchains",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.09930v1",
+    "title": "Specific, cumulative and reversible odour learning in a whole-brain connectome model of Drosophila",
+    "category": "q-bio.NC"
+  },
+  {
+    "id": "2611.12156v1",
+    "title": "The balance between feature learning and collapse in dynamical systems-based generative models",
+    "category": "stat.ML"
+  },
+  {
+    "id": "2611.14796v1",
+    "title": "Selecting and verifying load-bearing periodic cells for elastic-wave band gaps with numerical acceptance checks",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.14820v1",
+    "title": "Plasma simulations with adaptive mesh and algorithm refinement",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.14948v1",
+    "title": "Distilling an atomistic foundation model is all you need for large-scale molecular dynamics of semiconductor interfaces",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.14957v1",
+    "title": "Improving Nonequilibrium Thermal Conduction in CaF2 by Breaking the Phonon Bottleneck Effect",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.17506v1",
+    "title": "Correlation distribution for a class of Niho exponents via self-conjugate-reciprocal polynomials and Kloosterman sums",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.17568v1",
+    "title": "Commuting pairs in lattices of reductive Lie algebras",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.17584v1",
+    "title": "The Ulam sequence grows subexponentially",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.17685v1",
+    "title": "Semistable 1-Motives: Monodromy, Explicit Periods, and Local Duality",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.17706v1",
+    "title": "Refined random matrix conjectures for zeros of $p$-adic $L$-functions",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.17764v1",
+    "title": "Rational lines on pairs of quadrics and cubic hypersurfaces",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.17848v1",
+    "title": "Extreme central $L$-values of almost prime quadratic twists of elliptic curves II",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.17891v1",
+    "title": "Non-vanishing of central $\\rm GL_3$ L-values in the level aspect",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.17962v1",
+    "title": "Common values of linear recurrences related to Ankeny-Brauer-Chowla polynomials",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.17965v1",
+    "title": "Lower bounds on ranks of universal quadratic forms through geometry-of-numbers",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.18028v1",
+    "title": "Long rational and Gaussian integer multiplication",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.18129v1",
+    "title": "The minimal excludant of $\\ell$-regular overpartitions",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.18167v1",
+    "title": "Equidistribution of Gross lattices of supersingular elliptic curves",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.18194v1",
+    "title": "The Möbius function of factorizations with a simple prime factor",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.18218v1",
+    "title": "The Chabauty--Kim dimension inequality via noncommutative Iwasawa theory",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.18260v2",
+    "title": "Short quadratic exponential sums with primes in major arcs",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.18323v1",
+    "title": "On Borwein polynomials with multiple roots outside the unit disk",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.18374v1",
+    "title": "The $\\operatorname{Proj}$ construction for pro-graded Huber pairs",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.18508v1",
+    "title": "Restoring Consistency with Poynting's Theorem in Numerical MHD and RMHD",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.18535v1",
+    "title": "A Surrogate Boundary Condition for Improved Accuracy and Performance of Local Modeling in Radiation Transport Simulations",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.18536v1",
+    "title": "On Zhao's conjectural basis for finite multiple zeta values",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.18825v1",
+    "title": "Landau's problems through ratios of $L$-functions",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.18863v1",
+    "title": "An Analytic Two-Dimensional Benchmark for Integrated Autocorrelation Times in Branching Monte Carlo Part I: Transport Spectra and Branching Theory",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.18870v1",
+    "title": "An Analytic Two-Dimensional Benchmark for Integrated Autocorrelation Times in Branching Monte Carlo Part II: Operator Estimation from Functional Expansion Tallies",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.18927v1",
+    "title": "Irreducible Projective Polynomials",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.18961v1",
+    "title": "Accelerating Atomistic-Continuum Simulations of Multilayer 2D Materials with Functional Principal Component Analysis-Based Machine Learning",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.18969v1",
+    "title": "Intrinsic memory limits resonant control of complex cardiac spiral waves",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.19007v1",
+    "title": "On p-adic modularity of abelian threefolds with imaginary multiplication and rational p-isogeny",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.19014v1",
+    "title": "Beyond global density in a stochastic sandpile: the role of spatial signatures in the predictability of extremes",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.19103v1",
+    "title": "The first-order theory of the ring of integers of any abelian extension of $\\Q$ is undecidable",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.19128v1",
+    "title": "Efficient simulation of the generalized Langevin equation using a basis of dynamically relevant histories for memory and noise",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.19315v1",
+    "title": "An ancient diophantine problem of Brahmagupta",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.19383v1",
+    "title": "Two-Sided large oscillations of the argument of the Riemann zeta function and its iterates",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.19400v1",
+    "title": "Neural Surrogates for Tabulated Nuclear Equations of State in Core-Collapse Supernova Simulations",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.19494v1",
+    "title": "A quantitative measure of predictability for surface gravity waves",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.19508v2",
+    "title": "An asymptotic resolution of the Gao--Thangadurai conjecture on the Harborth constant",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.19547v1",
+    "title": "Affordable Analytic Gradients for G0W0-BSE Excited States for Multiple GW Variants via Back-Propagation",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.19556v1",
+    "title": "An Explicit Version of Serre's Open Image Theorem for Galois Number Fields",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.19594v1",
+    "title": "A New Record for the Katz-Tao Sum-Difference Exponent",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.19610v1",
+    "title": "On the number of elite primes",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.19619v1",
+    "title": "On the boomerang spectrum of the APN power function $x^{q+2}$ over $\\F_{q^2}$",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.19645v1",
+    "title": "Formulation of Brownian chain molecular dynamics and the path-resolved quasi-density operator",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.19675v1",
+    "title": "Equivariant homomorphisms and Mordell--Weil groups of twists of Albanese varieties of cyclic multiple planes",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.19676v1",
+    "title": "Score-Based Stochastic Closure Modeling via Offline Indirect Learning and Online Data Assimilation",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.19696v1",
+    "title": "On Minima of 3D Lennard-Jones Lattice Energy and FCC-Tetragonal-Simple Hexagonal Phase Transitions",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.19744v1",
+    "title": "On the continuity of the geometric side of the twisted trace formula",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.19749v2",
+    "title": "Gaussian mass inequalities for lattices",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.19793v1",
+    "title": "IANN: A Unified Framework for Equivariant InterAtomic Neural Networks with User-Friendly Implementation",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.19801v1",
+    "title": "Exact environment checkpointing for memory-limited DMRG and TDVP",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.19888v1",
+    "title": "Metallic or insulating magnetic phases of transition-metal oxides in light of the Slater vs Mott controversy",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.19941v1",
+    "title": "Magnetic control of hydrodynamic spin coupling between rotors: Ferrohydrodynamic effects in the two-rotor problem",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.19949v1",
+    "title": "Counting integral points of fixed degree and given height over function fields",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.19995v1",
+    "title": "Two Quintic Diophantine Equations and Fifth Powers in Fibonacci Sums at Distance Five",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20002v1",
+    "title": "Self-assembly of dipolar nanoclusters on an attractive substrate: A coarse-grained simulation approach",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.20024v1",
+    "title": "Weighted unit equations in cyclic cubic orders",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20035v1",
+    "title": "U-HamGNN: a universal model for magnetic Hamiltonians conditioned on spin and Hubbard U",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.20054v1",
+    "title": "Physics-Spawned Neural Integration of Rotating Shallow-Water Dynamics",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.20082v1",
+    "title": "Test of p-rationality of a number field--pari/gp programs",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20151v1",
+    "title": "The Estermann Problem with Almost Proportional Summands",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20161v1",
+    "title": "Joint quadratic base changes of elliptic surfaces with torsion Z/4Z and Z/2Z x Z/6Z",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20175v1",
+    "title": "Solver-consistent learned curvature for algebraic volume-of-fluid simulations of rising bubbles: symmetry-preserving networks, closed-loop data aggregation and a posteriori benchmarks",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.20240v1",
+    "title": "A Proof of Stein's Equidissection Conjecture",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20247v1",
+    "title": "Machine Learning the $GW$ Self-Energy Operator for Real Materials",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.20329v1",
+    "title": "Ternary-Valued FDTD Method for Nonlinear Optics: Third-Harmonic Generation on a Multiplier-Free Solver",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.20332v2",
+    "title": "The monogenicity of $\\boldsymbol{x^n+c\\sum_{j=0}^{n-1}a^{n-j-1}x^j}$",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20344v2",
+    "title": "Up or down at every integer: Collatz-type maps of arbitrary sets and the up-down graph",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20347v3",
+    "title": "Pair Correlation Conjecture for the Zeros of Artin $L$-functions I: Simple and Critical Zeros",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20383v1",
+    "title": "The unitary group $U_3(4)$ as a Galois group over $\\mathbb{Q}$",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20421v1",
+    "title": "Khinchin's constant along deterministic subsequences",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20426v1",
+    "title": "Efficient scheduling of particle annihilation for long-time Wigner simulations",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.20429v1",
+    "title": "FiuMD: Heterogeneous Batching for Coarse-Grained Molecular Dynamics with Neural Network Potentials",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.20548v1",
+    "title": "ECPack.wl: A Mathematica Package for Elliptic Curves over the Rationals and Finite Fields",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20551v1",
+    "title": "GranularGPT: Natural-Language-Driven End-to-End Discrete Element Method Simulations",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.20591v1",
+    "title": "GPRidge: Gaussian-process Accelerated Calculations of Minimum Energy Paths and First-order Saddle Points",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.20592v1",
+    "title": "Distribution of Primes in Galois Extensions of Global Fields with Explicit Constant Terms",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20650v1",
+    "title": "On Primitive Divisor Multiplicities of Lucas Sequences",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20656v1",
+    "title": "On the behavior of the number of $k$-full integers between successive $k$-th powers",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20668v1",
+    "title": "Local limit theorems and counting for transverse subgroups",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20681v1",
+    "title": "Haar local mixing for transverse subgroups",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20776v1",
+    "title": "Extensions of $q$-supercongruences arising from a quadratic summation of Gasper and Rahman",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20783v1",
+    "title": "On Erdős' last equation",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20789v1",
+    "title": "Detecting False Self-Consistency in Density-Functional Calculations",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.20799v1",
+    "title": "Some notes on Erdős' last equation",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20802v1",
+    "title": "Parametrised-Quadratic Interface Reconstruction and Geometric Velocity Extension in the Volume-of-Fluid Framework",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.20896v1",
+    "title": "A note on finite length for $\\mathrm{GL}_2$",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20930v1",
+    "title": "Affine pairs of minimizing units in totally real non-Galois cubic fields",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.20990v1",
+    "title": "Transferable neural-network preconditioners for Wilson--Clover propagator inversions",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.21013v1",
+    "title": "The least Carmichael numbers with $k$ prime factors",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.21039v1",
+    "title": "Multivariable $(\\varphi, N)$-modules and $(\\varphi, N_\\nabla)$-modules",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.21046v1",
+    "title": "On the invariants of L-functions of degree 2, II: twisted conductor",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.21063v1",
+    "title": "A Hierarchically Compressed Immittance Operator Formulation for Fast Statics-to-Full-Wave Electromagnetic Simulation with the Boundary Element Method",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.21081v1",
+    "title": "The random analyst",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.21117v1",
+    "title": "Explicit Tartakowsky theorem and universality criterion sets over totally real number fields",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.21121v1",
+    "title": "Néron Functions on Jacobians of Odd-Degree Hyperelliptic Curves",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.21136v1",
+    "title": "Sums of Integers with Small Prime Factors",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.21142v1",
+    "title": "Cassini ovals, translated polynomials, and the arithmetic of their discriminants and resultants",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.21147v1",
+    "title": "Large-scale Monte Carlo/Molecular Dynamics simulations with Atomic Cluster Expansion potentials in LAMMPS",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.21158v1",
+    "title": "Summary Sufficiency in Simulation-Based Inference via Mutual Information",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.21194v1",
+    "title": "Interaction Landscapes of Structurally Distorted Toroidal Classical Spin Textures",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.21201v1",
+    "title": "Möbius-Pseudorandomness for Algebraic Circuits",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.21202v1",
+    "title": "Zeta Functions of Polygonal Numbers: Analytic Continuation, Poles and Zero Scattering",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.21235v1",
+    "title": "Language-model agents' beliefs can be manipulated via truthful evidence in open channel",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.21241v1",
+    "title": "Anytime-Valid PAC-Bayes Certificates for Adaptive Test-Time Scaling",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.21250v1",
+    "title": "Stream of Belief: Eliciting Collective Intelligence through Latent Belief Dynamics",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.21251v1",
+    "title": "The Price of Choosing Examples: Context Overfitting in Adaptive In-Context Learning",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.21254v1",
+    "title": "Dimension-free spectral laws and the risk of spectral filters",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.21268v1",
+    "title": "In-Context Estimation and Prediction for Parametric ODEs",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.21295v1",
+    "title": "Deep Learning for Physicists: From Linear Regression to Reasoning Models",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.21391v1",
+    "title": "Nonparametric Instrumental Kernel Regression: The Well- and Misspecified Setting Under General Link Conditions",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.21395v1",
+    "title": "The Sample Complexity of Channel Coding",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.21418v1",
+    "title": "Sumsets modulo ideals: Baire category and descriptive complexity",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.21434v1",
+    "title": "Variational Monte Carlo for Quantum Excited States via Nested Low-Rank Approximation",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.21447v1",
+    "title": "On elliptic curves with prescribed analytic rank at least $2$",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.21466v1",
+    "title": "A spherical body in plasma simulated with adaptive mesh and algorithm refinement",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.21474v1",
+    "title": "Sharp High-Dimensional Gaussian Approximations over Rectangles without Covariance Restrictions",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.21487v1",
+    "title": "A conditional quadrature method of moments for populations of oblate spheroidal particles",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.21489v1",
+    "title": "Local topology hallucinations in universal machine-learned interatomic potentials",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.21509v1",
+    "title": "Almost Controlled: The FDR of Benjamini-Hochberg on Weighted Conformal p-Values",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.21541v1",
+    "title": "SciResearch-Eval: Evaluating Scientific Judgment in Autonomous Experimental Agents",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.21542v1",
+    "title": "The cost of enforcing long-run coverage: a phase transition in online conformal prediction",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.21551v1",
+    "title": "Complex Moments of the Derivative of the Riemann Zeta Function",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.21645v1",
+    "title": "Asking What Matters: Disagreement-Guided Ambiguity Detection for Interactive Text-to-SQL",
+    "category": "cs.DB"
+  },
+  {
+    "id": "2611.21692v1",
+    "title": "The injectivity of the Kudla--Millson lift on unitary Shimura varieties",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.21699v1",
+    "title": "The system of length sets of transfer Krull monoids over $C_3 \\oplus C_3 \\oplus C_3$",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.21790v1",
+    "title": "Multicomponent Adaptive Sampling Configuration Interaction method in openLOWDIN: positronic and quantum nuclear systems",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.21796v1",
+    "title": "Bounded functions on the character variety for quadratic extensions of $\\mathbb{Q}_p$",
+    "category": "math.NT"
+  },
+  {
+    "id": "2611.21801v1",
+    "title": "Symmetry-reduced k-point sampling and Wannier analysis with localized Gaussian orbitals",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.21863v1",
+    "title": "When Is Membership Graded? Identifiability and Resolution Limits of a Graded Gaussian Mixture Model",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.21877v2",
+    "title": "Simultaneous analysis of approximate leave-one-out cross-validation and mean-field inference II: General convex penalties",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.21991v1",
+    "title": "High-Order Regularization for Singular and Nearly Singular Laplace and Stokes Layer Potentials in Two Dimensions",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.22022v1",
+    "title": "A mechanistic characterization of missingness at random",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.22096v1",
+    "title": "COSI: A Framework for Robustly Valid Inference",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.22187v1",
+    "title": "Constitutive-fibre mechanics: mechanics-directed uncertainty in constitutive function space",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.22198v1",
+    "title": "Training Neural Networks to be Locally Adaptive",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.22393v1",
+    "title": "Development and Validation of a preCICE Based OpenMOC OpenFOAM Coupling Framework for Nuclear Reactor Analysis",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.22462v1",
+    "title": "Orbital differentiation in a rare earth ion near half filling",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.22473v1",
+    "title": "A branchless single-precision Voigt approximation for spectral synthesis",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.22477v1",
+    "title": "Anytime-valid inference for conditional hazard and survival functions with streaming data",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.22488v1",
+    "title": "Burgers vectors from Voronoi topology",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.22510v1",
+    "title": "Bivariate Renyi Tsallis Divergence",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.22522v1",
+    "title": "Coordinating integration of multidisciplinary design analysis and optimisation codes with design structure matrices",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.22600v1",
+    "title": "A variational multiscale rotational pressure-correction method for incompressible flows with open boundaries",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.22646v1",
+    "title": "The Price of Hard Coverage Constraints in Online Conformal Prediction",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.22651v1",
+    "title": "Non-Intrusive Rubin Substructuring for Geometrically Nonlinear Structures via Nonlinear Manifolds",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.22675v1",
+    "title": "Exact and Approximate Maximum Likelihood Estimation for Multivariate Diffusions under High-Frequency Sampling",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.22683v1",
+    "title": "Quadrature-Free Radial Intracule Densities: A Bessel-Harmonic Formulation for Gaussian Basis Sets",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.22730v1",
+    "title": "Covariate-Indexed Inclusion Probabilities on Unbalanced Panels",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.22786v1",
+    "title": "Quantum-classical dynamical density functional theory for solvation dynamics",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.22796v1",
+    "title": "Greedy Empirical Bayes for Density Estimation",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.22834v1",
+    "title": "Molecular energies from sparse quantum prolate diagonalization on a trapped-ion quantum processor",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.22902v1",
+    "title": "A free-energy approach for stochastic reaction-drift-diffusion lattice simulations of crowded biological systems",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.22932v1",
+    "title": "Testing the Pareto law through a Stein-Laplace characterization",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.22984v1",
+    "title": "Long-Term Quantile Treatment Effects with Combined Experimental and Observational Data",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.23027v1",
+    "title": "Right shape, wrong time: phase errors of ODE solvers in the flame problem",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.23052v1",
+    "title": "Identifiability of latent variable models with flexible latent distributions",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.23116v1",
+    "title": "Optimal Min-Entropy Estimation with High Probability",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.23135v1",
+    "title": "OpenPINN/PINO: An Extensible Open-Source Framework for Agent-Assisted Physics-Informed Neural Networks and Neural Operators",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.23214v1",
+    "title": "Asymptotics of Gibbs Posterior Measures on Infinite-Dimensional Hypothesis Spaces",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.23431v1",
+    "title": "The Spectral Distribution of Matrix Least Squares Solutions, and the Ellipsoid Fitting Problem",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.23439v1",
+    "title": "Minimax estimation for simultaneous deconvolution model in random design using wavelets",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.23473v1",
+    "title": "Reliability by Architecture: Agentic Workflows for Validated Multi-Physics Simulation from Natural Language",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.23510v1",
+    "title": "Real-space electrostatic sums through truncation error analysis",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.23547v1",
+    "title": "Bounded-Order Non-Identifiability in Latent Structure Block Models: The Fiber in Closed Form",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.23551v1",
+    "title": "Federated Differential Privacy with Batch Contamination",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.23573v1",
+    "title": "Spectral Stability and Convergence of the Unnormalized Graph Laplacian on Noisy Point Clouds",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.23643v1",
+    "title": "MAIC-2 v2.3: A Fortran program for simulating the surface temperature, atmospheric water transport and surface glaciation of the planet Mars",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.23737v1",
+    "title": "Kernel Design in Particle Mesh Ewald Methods: Splitting, Interpolation, and Upsampling",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.23775v3",
+    "title": "Anytime-valid goodness-of-fit test by $e$-spacings",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.23873v1",
+    "title": "Technical Note on Matlantis PFP v9: Extending the Element and Domain Coverage of the r2SCAN Training Data",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.23877v1",
+    "title": "Infinity-Wasserstein Distributionally Robust Principal Component Analysis: Exact Reformulation, Finite-Sample Guarantee, and Efficient Algorithm",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.23905v1",
+    "title": "Inference-Time Scaling in Agentic Hardware Verification Workflows: A Multi-Strategy Characterization Across Protocol Complexity",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.23923v1",
+    "title": "General Noise Channels and Mid-Circuit Measurements for Pre-Trajectory Sampling with Batched Execution",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.23931v1",
+    "title": "Quantifying the Intrusiveness of Retrofitting Retrieval-Augmented Generation onto Legacy Software Systems",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.23967v1",
+    "title": "Characterizing GitHub Security Actions Alerts For Web Application Tutorials",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.23979v1",
+    "title": "Optimal Deep Nonparametric Regression with Uniformly Bounded Lipschitz Constants",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.23985v1",
+    "title": "Berry Esseen bounds for fractional Vasicek type processes: continuous and high-frequency regimes",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.23990v1",
+    "title": "SCAFFOLD: Toward Warrant-Preserving Evidence Transport for Reusable LLM-Agent Skills",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.24070v1",
+    "title": "FDM+: A Framework for Constrained Control of the 2D Radiative Transport Equation",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.24146v1",
+    "title": "Assessing Vision-Language Models for Early Prediction of Unsafe Situations in Robotics",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.24181v1",
+    "title": "Rare-Tail Statistics For Learning Biased Gaussian Halfspaces with Label Noise",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.24228v1",
+    "title": "Functional Principal Component Analysis: Minimax Optimality from Sparse to Dense Designs and Beyond",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.24287v1",
+    "title": "Parameter estimation for discretely observed rough fractional interacting particle systems",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.24390v1",
+    "title": "Numerical integration of non-local master equations for renewal shot noise with drift and state-dependent amplitude",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.24392v1",
+    "title": "Mesh Sensitivity of Different Boundary Treatments in High-Order Compact Gas-Kinetic Scheme for Hypersonic Heat-Flux Prediction",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.24439v1",
+    "title": "Worst-case bias of the independence assumption for functions of two ordinal variables",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.24525v1",
+    "title": "Machine-learned potentials for iron oxides at extreme conditions",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.24555v1",
+    "title": "A Local False Discovery Rate Framework for Compound p-values",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.24592v2",
+    "title": "Gutzwiller Quantum-Classical Embedding for Dynamics Simulations of Correlated Electron Systems",
+    "category": "physics.comp-ph"
+  },
+  {
+    "id": "2611.24821v1",
+    "title": "On the Validity of Fisher Randomization Tests under the Weak Null",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.25007v1",
+    "title": "Geometry, Local Minimax Risk, and the Limits of Sample Average Approximation in Linear Stochastic Optimization",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.25063v1",
+    "title": "Functional Estimation under Local Differential Privacy: General Lower Bounds and Applications to Entropy and Power Sums",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.25136v1",
+    "title": "The Scaled Dirichlet Distribution: Lauricella Representations and Estimation",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.25144v1",
+    "title": "Detection and Recovery of Core--Periphery Structure in Random Geometric Graphs",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.25163v1",
+    "title": "The low-degree sample complexity of clustering Gaussian mixtures with more groups than dimensions",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.25170v1",
+    "title": "Before the Choice: An Evidential Framework for Studying Prospective Representations in Language Models",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.25174v1",
+    "title": "Formally Verified Semidefinite Programming",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.25196v1",
+    "title": "Ontology of Software Maintenance",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.25287v1",
+    "title": "Pointwise Minmax Representations for Total Variation Denoising on Graphs",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.25295v1",
+    "title": "Kernel Regression using Persistence Diagrams",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.25329v1",
+    "title": "Gaussian Quasi-Likelihood Estimation for Nonsynchronously Observed Lévy processes",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.25394v1",
+    "title": "Behavioral Containment: Source-to-Binary Function Matching for 1-Day Vulnerability Detection",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.25464v1",
+    "title": "Faithful Generative Modeling for Censored Time-to-Event Data: From Distributional Fidelity to Statistical Inference",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.25468v2",
+    "title": "Improved Constants in the Kautz-Singleton Construction for Probabilistic Group Testing",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.25471v1",
+    "title": "A four-level executable validation protocol for evaluating LLM-generated topology specifications of physics-based HVAC digital twins",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.25536v1",
+    "title": "Differentially Private Score Estimation with Applications to Score-Based Generative Models",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.25542v2",
+    "title": "Technology-Enabled Fuel Supply Chain Resilience: An Integrated Information System for Real-Time Monitoring and Decision Support",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.25549v1",
+    "title": "Adaptive Tests of Pricing Restrictions with Observed and Latent Factors",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.25605v1",
+    "title": "Copilot or Culprit? How AI Is Changing Open-Source Bug Reporting and Maintenance",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.25732v1",
+    "title": "Auto-Alpha: A Framework for Autonomous Factor Research",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.25760v2",
+    "title": "Characterizing and Detecting Unfaithful Work Reports by Coding Agents",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.25790v1",
+    "title": "On the Reliability of CyberGym Evaluation: Task Material Consistency and Reference-Target Identity",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.25863v1",
+    "title": "A note on the learning coefficient of exceptional singularities",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.25864v2",
+    "title": "Inference in High-Dimensional Linear Mediation Models",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.25912v1",
+    "title": "Fast Computation of Lowest Common Ancestor in Version Control Commit Graph",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.25918v1",
+    "title": "From Code Review Comments to Reuse in Production: An Industrial Study of Extracted Rules",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.25939v2",
+    "title": "Adopting Embedded AI Through an Innovation Team",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.25967v1",
+    "title": "Barriers to GenAI Integration During Large-Scale Agile Transformation: An Exploratory Case Study",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.26047v1",
+    "title": "Sharp minimax rates and adaptive estimation of latent proportions in bivariate Poisson mixtures",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.26069v1",
+    "title": "SheetAlign: Grounded Interaction and Stage-Isolated Learning for Spreadsheet Agents",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.26124v1",
+    "title": "Asymptotic efficiency comparison of explicit Dirichlet shape estimators",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.26256v1",
+    "title": "SkillBridge: Cost-Aware Diagnosis and Repair of Cross-OS Compatibility Defects in Agent Skills",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.26289v1",
+    "title": "Causal Effect Estimation Under Uncertain Statistical Surrogacy",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.26311v1",
+    "title": "SWE-Recreation: Benchmarking Coding Agents for Software Recreation",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.26312v1",
+    "title": "Static Analysis Guidance for Secure LLM Code Generation",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.26333v1",
+    "title": "OceanCoder: A Verification-Guided Large Language Model for Automated Simulation Modelling in Ocean Engineering",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.26476v1",
+    "title": "Anticipating Future Build Results with BuildPredictor",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.26480v1",
+    "title": "Held While Waiting: What LLM Agent Sessions Reserve on Serverless and Agent Runtimes",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.26487v1",
+    "title": "Local Clustering Tests and Botnet Localization in Sparse Random Geometric Networks",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.26499v2",
+    "title": "The Rate of Convergence of Empirical $(p,q)$-Gromov-Wasserstein Distances",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.26515v1",
+    "title": "Simple Private Noisy SGD is Minimax-Optimal under Population Strong Convexity",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.26525v1",
+    "title": "Backtracking Agent Applications Security Incidents",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.26536v1",
+    "title": "Anytime-valid inference for time series via self-normalization",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.26588v1",
+    "title": "Verify the Verifier: Specification-Grounded LLM Cross-Checking for Bugs That Escape UVM Scoreboards",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.26601v1",
+    "title": "SoK: Assessing the Evolution of LLM Capability in Software Vulnerability Research",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.26614v1",
+    "title": "Additive Fréchet Regression for Random Objects",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.26665v1",
+    "title": "Testing Settlement Flags after Late Evidence and Process Restart",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.26666v1",
+    "title": "Which Archived Results Survive a Rule Change? A Case Study in Revalidating Decisions",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.26668v1",
+    "title": "How developers split roles among them and a coding agent and what \"collaboration\" means",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.26761v1",
+    "title": "Pathwise Factorization and Uncertainty Quantification for Impedance Obstacles with Random Boundaries",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.26793v1",
+    "title": "A functional Breuer-Major theorem under finite variance, with application to the $R/S$ test for long memory",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.26815v1",
+    "title": "Specification-Grounded Adaptive Triage and Formal Invariant Exclusion Synthesis for Autonomous Silicon Coverage Closure",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.26886v1",
+    "title": "Estimating contextual networks via Fisher-scoring surrogate likelihood",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.26891v1",
+    "title": "Estimating conditional means under missingness-not-at-random with incomplete auxiliary variables",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.26942v1",
+    "title": "CodeReviewBench: An Automated Benchmark for Evaluating the Software Factory",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.26985v1",
+    "title": "Subspace Inference for Multilayer Latent Space Networks: Intrinsic Geometry and One-Step Estimator",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.27090v1",
+    "title": "Exercised, Rarely Recovered: What Public Reports Say About Recovery in 50 AI Agent Harnesses and Runtimes",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27094v1",
+    "title": "Separating Automation Gains from Agent Contributions in AI-Assisted Model Validation",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27095v1",
+    "title": "Epistemic Guard: Out-of-Process MCP Receipt Proxying, Post-Turn Prose Supervision, and Provenance-Gated Memory for Tool-Using Autonomous Agents",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27106v1",
+    "title": "Schema-Validated LLM Workflows: A Benchmark Protocol and Comparative Evaluation Across Six Python Implementations",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27107v1",
+    "title": "Omo: Giving Continuing AI-Agent Work a Place to Return To",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27112v1",
+    "title": "Markdown Is Not a Firewall: four coding agents, one rules file, four boundaries",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27144v1",
+    "title": "Simulation-Based Testing of RCM-Constrained Robotic Software via Task Manifolds",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27154v1",
+    "title": "Git History Is a Pangenome: Repetition in Code Training Corpora and What Deduplication Removes, Keeps and Misses",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27169v1",
+    "title": "Which Data-Center Load Models Can Be Trusted? An Evidence-Graded Review of Dynamic Modeling and Validation for Large Computational Loads",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27192v1",
+    "title": "How Much of a Calculation-Error Rate Is Not Arithmetic: Auditing the FinReason Cup 2026 Task 3 Metric with a Deterministic Rule System",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27196v1",
+    "title": "EDAGoat: An EDA-Aware Agent for Project-Level GPU Optimization",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27246v1",
+    "title": "MSRyzen: An Agentic Platform for Unified Proteomics Analysis and Evidence-Centric Visualization",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27294v1",
+    "title": "HookEvo: A Framework for Coordinated Plugin Evolution on Hook-Enabled Agent Runtimes",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27315v1",
+    "title": "Smoothed Conformal Testing with Small Calibration Sets",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.27368v1",
+    "title": "Testing for Coordination Failures in Cooperative Multi-Agent Reinforcement Learning",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27399v1",
+    "title": "Adaptive Redescending Regression with $q$-Polynomial Losses",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.27666v1",
+    "title": "Can pretrained Transformers deliver semiparametrically efficient inference?",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.27675v1",
+    "title": "From 6G Capabilities to Software-Business Value: A Multivocal Review of Characteristics, Opportunities, Challenges",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27683v1",
+    "title": "On the Role of Fisher Information, Variance and Asymptotics in Statistical Inference",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.27713v1",
+    "title": "MetaRigor: From Agentic Automation to Verifiable End-to-End Meta-Analysis Through Scientific Decision Boundaries",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27816v1",
+    "title": "BinXSight: Fast Binary Program Summarization via Hierarchical Modular Decomposition",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27829v1",
+    "title": "From Correctness to Consistency: Redefining Reliability for the Agentware Era",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27895v1",
+    "title": "TEA-Bench-BR: Can Coding Agents Turn a Branching Clinical Specification into Correct Code?",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.27947v1",
+    "title": "Perceived Differences in Activity and Experience Between Developing Software With and Without AI",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28153v1",
+    "title": "From Observation to Explanation: Mechanistic Interpretability of LLM-Generated Code for Principled Repair",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28159v1",
+    "title": "How Far Can LLMs Go in Generating Android Lint Checks from Natural Language?",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28168v1",
+    "title": "SecretSifter: A Runtime Secret-Detection Engine for Live Web Traffic",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28174v1",
+    "title": "Jailbreaks Are Global or Regional? A Controlled Study of Scale and Geolocation Effects on LLM Safety Verification",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28303v1",
+    "title": "Cross-Boundary Vulnerability Management for SDVs: A Traceability Architecture at the ISO/SAE 21434 and EU Cyber Resilience Act Interface",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28334v1",
+    "title": "The FRB Population Revisited: Rate, Energy, Evolution, and Host-DM Constraints from the Second CHIME/FRB Catalog",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.28341v1",
+    "title": "When Tools Fail, Agents Fabricate: Silent Failure and Verification-First Oversight in Tool-Using LLM Agents",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28374v1",
+    "title": "Taking the PULSE of Enterprise Workflows: Evaluating Persistent Project-State Understanding",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28376v1",
+    "title": "Modeling extraordinary relativistic jets on the scale of the cosmic web",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.28381v1",
+    "title": "The JWST Resolved Stellar Populations Early Release Science Program. X. Cross-Observatory Proper Motion Measurements with HST and JWST",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.28426v1",
+    "title": "When AI Should Not Decide: Evidence Sufficiency and Decision Stability in Automated Job Interviews",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28430v1",
+    "title": "Lean Census: A Distributional Analysis of AI-Generated Lean Code",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28441v1",
+    "title": "Human-in-the-Loop Runbook Improvement with Agentic Support Automation",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28456v1",
+    "title": "Age dependence of the radial metallicity gradient in the Galactic disc with LAMOST and Gaia",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.28469v1",
+    "title": "Automated Safety Analysis for Agentic Workflows",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28475v1",
+    "title": "Chemical structure of the solar neighbourhood with DESI DR1",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.28584v1",
+    "title": "Right Verdict, Right Reason? An Execution-Grounded Study of Whether LLM Vulnerability Detectors Understand Vulnerabilities",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28617v1",
+    "title": "VeriLadder: A Multi-Agent Specification Refinement System for Tool-Verified Verilog Datasets",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28667v1",
+    "title": "When to Test, Repair, or Regenerate: Decision-Guided Efficient RTL Generation",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28674v1",
+    "title": "Quantum nonclassicality as a marginal problem",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.28677v1",
+    "title": "Revealing the Hidden Symmetry of the Asymmetric Quantum Rabi Model",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.28700v1",
+    "title": "Phase-dependent atomicity and PPT edge states for cyclic-sign covariant qutrit maps",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.28704v1",
+    "title": "Zero-Trust Formal Methods: AI Agents Build Verified Checkers for Untrusted Solvers",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28738v1",
+    "title": "Many-Body Flux Selection in Chiral Quantum Batteries",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.28743v1",
+    "title": "Feshbach resonances of the second order in a Friedrichs model",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.28749v1",
+    "title": "Sharp Purity Based Entropy Bounds and Machine Learning Assisted Entropy Estimation",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.28798v1",
+    "title": "Dhaani: A Data-Flow-Driven Tool for Greenfield Construction and Brownfield Modernisation",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28801v1",
+    "title": "Quantum Metrology With Quantum Limit Cycles",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.28837v1",
+    "title": "Holevo-Bounded Total Information from Pair Distributions of Alternative Quantum Measurements",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.28847v1",
+    "title": "Increasing Quantum LDPC Code Distance through Explicit Extensions",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.28853v1",
+    "title": "CivilCADBench: Benchmarking Multimodal LLMs for Understanding, Reconstructing, and Designing Civil Engineering Drawing Sets",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28882v1",
+    "title": "Refined, Reliable and Reproducible: Algorithmic Analysis and Reimplementation of the Popcorn Void Finder",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28891v1",
+    "title": "A feasible point method for derivative-free linearly constrained optimization",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.28904v1",
+    "title": "The resource--invariant gap: a protected Floquet invariant need not protect Wigner negativity",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.28906v1",
+    "title": "Long-time dynamics of open quantum systems: mathematical and physical aspects",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.28936v1",
+    "title": "Robust Pair--Restricted Lipschitz Regression with Global--Local Transfer",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.28944v1",
+    "title": "Non-Abelian Twist Defects in Bivariate Bicycle Codes",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.28945v1",
+    "title": "Q-TRACE: Physics-based zero-day attack detection for decoy-state quantum key distribution",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.28957v1",
+    "title": "Micro Operational Robustness of LLMs on Code Generation",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.28958v1",
+    "title": "Systematically improvable semiclassical clustering for accurate and efficient quantum dynamics in large spin ensembles",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.28962v1",
+    "title": "On locked states for damped driven Jaynes--Cummings equations",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.28969v1",
+    "title": "Validating Gaia DR3 Astrometric Accelerations with Close Visual Binaries",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.28973v1",
+    "title": "Handed Ultrafast Dynamics in Chiral Cyanine Nanotubes",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.28984v1",
+    "title": "Perfect state transfer on trees in the normalized Laplacian quantum walk",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.28996v1",
+    "title": "\"What Should I Do?\" Guidelines for Responsibly Integrating AI in Software Engineering",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.29004v1",
+    "title": "Consumer-Time Validity in Stateful AI Runtimes: Verifying Recovered State and Deferred Authority",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.29018v1",
+    "title": "Watermark Claims Under Test: Lessons from Auditing a Production LLM",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.29019v1",
+    "title": "A Frequency-Learning Interpolation-Based Coordinate Descent Method to Optimize Parameterized Quantum Circuits on Quantum Hardware",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29031v1",
+    "title": "Parallel batch scheduling for optimizing hospital sterilization operations: arc-flow formulations, column generation and Lagrangian heuristics for flowtime minimization",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.29038v1",
+    "title": "Unruh-like effects and correlation harvesting between particle detectors in uniform motion in (2+1)-dimensional Minkowski spacetime",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29042v1",
+    "title": "An Exact Penalty Method for Large-Scale Equality-Constrained Nonlinear Optimization",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.29045v1",
+    "title": "Path Integrals on Functional Lattices",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29046v1",
+    "title": "Compact and Long-Term Stable Polarization Entangled Photon-Pair Source",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29130v1",
+    "title": "Single-Phonon-Gated Pair Charging of Quantum Batteries",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29134v1",
+    "title": "Undecidable quantum storage: no algorithm can tell from the noise rate whether a fixed circuit remembers",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29181v1",
+    "title": "Identifying Distant and Highly Reddened Star Clusters: 486 Open Clusters and Candidates in the Dusty Galactic Disk",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.29245v1",
+    "title": "Constraining Dehnen-inspired dark matter halo with S2 star's orbit",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.29258v1",
+    "title": "Where to Hide the Traps: Robust Placement in Verifiable Blind Quantum Computation",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29313v1",
+    "title": "Constraint-Preserving Quantum Circuit Compilation for Graph Independent Sets via Persistent Occupancy Encoding",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29314v1",
+    "title": "Quantum Geometric Tensor in Parameter-Dependent Quasi-Hermitian Systems",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29322v1",
+    "title": "Quantum coherence and entanglement of mixed states in relativistic settings",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29359v1",
+    "title": "Approximation of Semigroups of Random Processes on a Hilbert Space",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29384v1",
+    "title": "Optimizer or physics? Machine-learning surrogates for collision-based preparation of multipartite entangled quantum states",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29408v1",
+    "title": "Outflows and Young Stars in the Auriga-California Giant Molecular Cloud",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.29415v2",
+    "title": "The Generalized Second Law from Fluctuation Theorems in a Quantum Reference Frame",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29420v1",
+    "title": "Reconstruction and geometry of $4\\times4$ quantum Sudoku",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29427v1",
+    "title": "Bogoliubov-picture thermofield dynamics in anharmonic environments",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29430v1",
+    "title": "No-Go Theorems for Transversal and Automorphism Clifford Gates on Prime-Dimensional Qudit Stabilizer Codes",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29441v1",
+    "title": "Analytic continuation of the T- and S-matrices to unphysical sheets in a multichannel extension of the Friedrichs-Faddeev model",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29463v1",
+    "title": "Scaling of phase rigidity without eigenstate coalescence",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29464v1",
+    "title": "A single-photon quantum sensor via single-atom cavity-QED",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29474v1",
+    "title": "Modeling the chemical impacts of luminosity outbursts in protostellar envelopes",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.29488v1",
+    "title": "Unveiling the Action of Randomized Compiling on Quantum States: A Geometric Perspective",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29495v1",
+    "title": "Ground-State Manifold Curvature and Phase Transitions in the Kitaev Honeycomb Model",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29516v1",
+    "title": "Interaction-Driven Photocurrent Enhancement in a Quantum Photocell with Opposite Transient and Steady-State Responses",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29529v1",
+    "title": "On-demand frequency-entangled microwave biphotons from a transmon-resonator dimer",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29536v1",
+    "title": "Estimating Silenced Tokens in Quantized LLMs",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.29549v1",
+    "title": "CompareDR: Benchmarking Deep Research Reports from Individual Quality to Comparative Merit",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.29556v1",
+    "title": "Differentiable collision-model control for multipartite state engineering: reachability, geometry, and preparation cost",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29560v1",
+    "title": "Discovery of Two Hyperluminous Infrared Galaxies at $z\\sim6$",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.29571v1",
+    "title": "Non unitary and nonlinear quantum generative large model design and fast large-scale training without back propagation",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29583v1",
+    "title": "Feed-Forward Dimension Control for High-Dimensional Quantum Key Distribution over Time-Varying Airborne Free-Space Links",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29605v1",
+    "title": "Just another Markovian embedding for open quantum systems",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29615v1",
+    "title": "Velocity-Window Dependence of the Broad H$α$ Width-Luminosity Relation in Little Red Dots",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.29626v1",
+    "title": "Network contextuality beyond binary outcomes",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29631v1",
+    "title": "Direct quantum simulation of compressible Navier-Stokes flow via finite homotopy linearisation",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29633v1",
+    "title": "Quantum tomography of ququart states of optical vector vortices based on measurements in mutually unbiased bases",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29634v1",
+    "title": "Extraction erases the gain: cavity loss bounds dynamical-Casimir metrology at ultrastrong coupling",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29648v1",
+    "title": "Controlled Continuous-Time Quantum Walks for Power Grid Analysis under N-x Contingencies",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29650v1",
+    "title": "Improved two-way capacity upper bounds for amplitude-damping channels",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29689v1",
+    "title": "Local redundancies are necessary for long-lived memories in finite spatial dimensions",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29691v1",
+    "title": "Infrared finite scattering theory: Non-relativistic Coulomb scattering",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29699v1",
+    "title": "Bounds on entanglement fluctuations at holographic interfaces",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29702v1",
+    "title": "Unresolved binaries from Gaia XP to SPHEREx",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.29706v1",
+    "title": "Multiphase Gas in the Ram-Pressure-Stripped Elliptical Galaxy NGC 1404",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.29717v1",
+    "title": "Magic Production and the Fundamental Forces of Nature",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29725v1",
+    "title": "Continuous-Time LQR from a Single Discrete-Time Off-Policy Batch",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.29730v1",
+    "title": "What can a quantum network promise about the entangled pairs it delivers?",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29754v1",
+    "title": "Exact many-body scars of generic spin models from singlet covers",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29755v1",
+    "title": "Stopping-Time Leakage in Blind Quantum Delegation",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29767v1",
+    "title": "From Distributional to Temporal Interactions in McKean--Vlasov Games and Control",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.29768v1",
+    "title": "Estimating a Transition Point from Gibbs and Ground States",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29769v1",
+    "title": "When Simpler Beats Learned: Dual-Weighted Sampling vs. Machine Learning for the Pricing Subproblem in Graph Coloring",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.29772v1",
+    "title": "py4radiation: a framework for generating heating/cooling functions and ion fractions from custom radiation fields for astrophysical simulations",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.29787v1",
+    "title": "Joint Dynamics of Spins and Frequency-Resolved Bosonic Occupations: A Projection-Operator Approach",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29793v1",
+    "title": "When Does Fine-Tuning Beat Prompting for Qiskit-to-CUDA-Q Translation? An Execution-Verified Study",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29794v1",
+    "title": "A Tributary of Tucana III? The Sutlej Stellar Stream in DELVE DR3",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.29827v1",
+    "title": "Modulation equations and coherence dynamics in a qubit chain coupled to a circulating fluxon",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29835v1",
+    "title": "The replication-energy limit of PQG reduced-density-matrix theory from a single-fragment semidefinite program",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29845v1",
+    "title": "Quantum-Memory Forensics for Tampered Quantum Seals: Resource-Dependent Sample Gains",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29895v1",
+    "title": "The Optimal D.C. Bound Is Dominated by the Reciprocal of the Lovász Theta Number",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.29926v1",
+    "title": "Generalized Bloch Oscillations of Doublon Defect in One-dimensional Antiferromagnetic Atomic Spin Chain under Linear and Quadratic Magnetic Gradients",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29941v1",
+    "title": "First-Order Information from Noisy Comparison Oracles",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.29965v1",
+    "title": "Proposal for a cat-cluster-state machine gun",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29981v1",
+    "title": "Language models seek help despite guaranteed score losses in question answering",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.29983v1",
+    "title": "Cqlib: A High-Performance Software Stack for Quantum Computing",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.29986v1",
+    "title": "How Relations Impose Embedding-Space Structure",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.29988v1",
+    "title": "SHAKTI: Evidence-Grounded Conversational AI for Nutrition and Health",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.29997v1",
+    "title": "Multiphoton Electronic Coherences in Molecules",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.30001v1",
+    "title": "XRISM view of a featureless cluster Abell 1060: Revealing the advection of a diffuse radio source by ICM motions",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.30014v1",
+    "title": "Spin-adapted state preparation for quantum chemistry",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.30034v1",
+    "title": "STUN-Bench: Truly Unseen Tools for Evaluating Shared Tool Experience",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30044v1",
+    "title": "The response field approach to path integral control",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.30050v1",
+    "title": "PsyDrift: Healthy-Reference Latent Diffusion for Anomaly Scoring in Autism Spectrum Disorder",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.30052v1",
+    "title": "ESGPT: A Data-Centric ESG Language Model with Unified Instruction and Benchmark Resources",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30054v1",
+    "title": "Environmental dependence of the properties of H$α$ emitters in the extremely massive galaxy protoclusters BOSS1244 and BOSS1542 at $z = 2.24$",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.30062v1",
+    "title": "What Do Co-Folding Models Learn? Insights from Enhanced Transition Path Sampling",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.30064v1",
+    "title": "How Latent Transition Geometry Matters for Planning in World Models",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.30094v1",
+    "title": "Character Information in Language Models: A Prompt-Independent Word Store and a Late, Question-Driven Signal That Grows With Scale",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30100v1",
+    "title": "Silver rate is sharp for gradient descent",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.30123v1",
+    "title": "Parameter-Efficient Vocabulary Expansion via Cross-Lingual Embedding Alignment",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30130v1",
+    "title": "When Does Optical Context Compression Pay Off? A Decode-Aware Cost Analysis of Reasoning VLMs",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30141v1",
+    "title": "Reading the Tea Leaves, Again: Can Large Language Models Predict Language Model Training Runs?",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30161v1",
+    "title": "OpenViVE: New Benchmark and Dual-Stream Co-Attention Framework for Vietnamese Visual Entailment",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30168v1",
+    "title": "FiRE: Fine-grained Ranking Evaluation for Machine Translation",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30181v1",
+    "title": "Retrieval-Augmented Generation in the Agentic Era: Tradition, Present, and Prospect",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30183v1",
+    "title": "PCC: Pivotal Channel Compensation for Layer Pruning of Large Language Models",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30190v1",
+    "title": "Same Executions, Different Gaps: Judgment Rules in Web-Agent Evaluation",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30196v1",
+    "title": "Laya-IsoToken: Day-One Clinical Codebook Switching via Closed-Form Operator Compilation",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30201v1",
+    "title": "Remotest Operator Control String-Averaging Methods in Feasibility-Seeking",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.30202v1",
+    "title": "VADE: A Verifiable Agent Data Engine from Professional Sources",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30203v1",
+    "title": "ToWo-VTON: Take-Off Wear-On Virtual Try-On via Topology-aware Decoupling",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.30205v1",
+    "title": "PackLoop: Row-Packed Self-Speculative Decoding for Looped Language Models under Concurrency",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30207v1",
+    "title": "What Makes Good Data for Training Coding Agents? A Systematic Study on SWE-Gym",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30214v1",
+    "title": "Support monotonicity for quadratically regularized optimal transport",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.30215v1",
+    "title": "Benchmarking Geospatial Foundation Models under Calibrated Label Errors",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.30218v1",
+    "title": "Ontology-Compiled 2D Clinical State Fields with Bidirectional Diffusion Encoders for Zero-Training Cross-Ontology Medical Coding",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30219v1",
+    "title": "RoomTokens: Masked Diffusion over Structured Tokens for Indoor Scene Synthesis",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.30224v1",
+    "title": "EditGRN: Inversion-Free Image Editing by Source-Target Generative Synchronization",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.30244v1",
+    "title": "MASTO: Missed-thrust Aware Stochastic Trajectory Optimization",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.30247v1",
+    "title": "Software-Engineering-as-an-Artifact: From Engines to Systems That Build Themselves",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.30250v1",
+    "title": "What Field Enumeration Costs to Compile in C++26: Native Reflection, Structured-Binding Packs, Reflection Libraries and Hand-Written Serializers on GCC 16",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.30252v1",
+    "title": "StutterStigma-TR: A Novel Turkish Dataset and Target-Aware BERT Framework for Stuttering-Related Stigma Detection",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30253v1",
+    "title": "Voyag: Joint Multi-Intent Detection and Execution-Relation Classification for In-Vehicle Voice Assistants",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30259v1",
+    "title": "Attributing Security Outcomes in LLM-Agent Evaluations: The Role of Content-Free State",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30268v1",
+    "title": "Continuum Pumping Revises Metallicity in the Orion Nebula",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.30269v1",
+    "title": "CHIP: Contrastive Hardware-Image Projection. Can OpenAI CLIP Reconstruct Images from the CPU Computational Footprint?",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30270v1",
+    "title": "Revisiting Evidence of Temperature Fluctuations in H II Regions. I. Interionic temperature differences",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.30273v1",
+    "title": "DUET: Dual-MDL Unsupervised Entropy-Trie Segmentation for Low-Resource Languages",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30280v1",
+    "title": "Evaluating Persona Consistency in LLM User Simulators Without External Reference Annotations",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30292v1",
+    "title": "MirrorGuard: Defending LiDAR Perception against Passive Mirror Attacks",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30321v1",
+    "title": "Dark matter mass fraction in axion stars",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.30325v1",
+    "title": "Verifiable On-Policy Distillation",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30334v1",
+    "title": "When Does Reasoning Help Entity Disambiguation? Small LLMs In-Domain and Under Shift",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30352v1",
+    "title": "AutoClip-DPZO: Practical Private Clipping Selection for Differentially Private Zeroth-Order LLM Fine-Tuning",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30353v1",
+    "title": "PseuDRAGON: Knowledge-Guided Local LLMs for Financial-Data Pseudonymization in Closed Networks",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30360v1",
+    "title": "ArguShield: Enforcing Minimum-Necessary Disclosure in Tool-Calling LLM Agents",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30361v1",
+    "title": "LeanReviewBench: Semantic Alignment Review in Mathematical Lean Projects",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30373v1",
+    "title": "Lithium rich stars in M67: Searching for hot companions through UV observations",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.30376v1",
+    "title": "Low-Rank Tensor Representations for Efficient Multimarginal Optimal Transport",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.30383v1",
+    "title": "Bounded Autonomy: A Trust-Anchored Defense Against Resource-Exhaustion Attacks on Tool-Augmented LLM Agents",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30384v1",
+    "title": "Deep UV Spectroscopy of an Extremely Metal-Poor Galaxy at z = 5.725",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.30393v1",
+    "title": "Dynamical calibration of a metallicity-dependent stellar mass--luminosity relation from Gaia wide binaries",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.30396v1",
+    "title": "WEPWAWET-CORE: A Hardware-Resident ML-DSA Architecture with Fabric-Generated, Fabric-Sealed Keys for Post-Quantum Avionics",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30406v1",
+    "title": "TAP: Policy Interfaces for Diffusion Language Models",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30410v1",
+    "title": "Disclosure Bias in AI Reviewers",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30453v1",
+    "title": "PLATRS: A Lattice-Based Linkable Accountable Ring Signature for Permissioned Blockchains",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30457v1",
+    "title": "Interactions between the magnetised jets in the twin radio galaxy J104455+354055",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.30460v2",
+    "title": "CONCOR: Benchmarking Contrastive Decoding for Visual Hallucination Mitigation Beyond Final-Output Performance",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30483v1",
+    "title": "When an AI agent makes a mistake in a database, what decides the damage?",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30496v1",
+    "title": "Fast Gradient-Based Framework for Spatial and Length Optimization of Geothermal Borehole Fields",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.30499v1",
+    "title": "From Dependent Ciphertexts to Sharp Bounds for Polynomial Evaluation in BGV",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30507v1",
+    "title": "When Does Continual Pre-Training Help? An Empirical Study of Decoupled Knowledge and Generation Trajectories in Clinical LLMs",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30513v1",
+    "title": "Queuing for Secrets: Model-Based Remote Timing Attacks",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30533v1",
+    "title": "CyberDualEval: Measuring Dual-Use Cyber Risks in Frontier Language Models",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30550v1",
+    "title": "Body and Soul: Decoupling Robotic Brain and Policy with RoboHarness-Zero",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30563v1",
+    "title": "Proper and Optimal Scoring Rules for Risk-Averse Agents",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.30564v1",
+    "title": "Seeing Is Locating: Spatial Awareness and Geographic Bias in Decision Language Models",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30577v2",
+    "title": "Physics-Constrained Neural ODEs for Learning Traffic Dynamics and Trajectories from Road Entry/Exit Times",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.30583v1",
+    "title": "Interrogation Protocols for AI Control",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30587v1",
+    "title": "Quantizing Diffusion LLMs under Parallel Decoding: Commitment Risk and the Parallelism Tax",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30590v1",
+    "title": "POMA: Beyond Final Flags -- Process-Level Evaluation of Base LLMs in Vulnerability Exploitation",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30611v1",
+    "title": "Global Stability Analysis of an Excitable Infinite-Dimensional System",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.30615v1",
+    "title": "Bug Bounty Programs in the AI Era: How Does Platform Anti-Spam Friction Affect Vendor Profitability?",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30617v1",
+    "title": "Auxiliary Clues Aware's Geometry Problem Solving",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30621v1",
+    "title": "AgentBouncer: Defending Software Engineering Agents via Dynamic System-Call Mediation",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30623v1",
+    "title": "Does the Mixer Matter ? Paired-Seed Ablations of Tiny Bilingual Language Models",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30624v1",
+    "title": "Oops!... I Parsed It Again: Tool-Call Smuggling Against LLM Agents",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30627v1",
+    "title": "From Rewarding What Models Say to How They Think: Attention Process Reward Model for LLM Reinforcement Learning",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30639v1",
+    "title": "Uncovering the Tells: Efficient Black-Box Audits for LLM Data Contamination",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30653v1",
+    "title": "Bayesian Optimization for Inhomogeneous Functions via Locally Adaptive Kernels",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.30668v1",
+    "title": "Cold CCH and warm CH3CCH: complementary tracers in the massive star-forming complex RCW122 (NE &amp; SW)",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.30675v1",
+    "title": "Empirical Margin Sensitivity: An Interventional Neuron-Level Probe of Post-Trained Medical LLMs",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30690v1",
+    "title": "Learn the Effects, Not the Examples: Implicit ICL via Attention Patching",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30694v1",
+    "title": "Synthetic Twins: Closing the Gap Between TTS Test Sets and Real Recordings in Turkish ASR Evaluation",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30696v1",
+    "title": "The EX~Lupi Asymmetric Micro-jet Revealed with Spectro-astrometry",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.30702v2",
+    "title": "Lowering the Bar for Everyone: Hidden Validation-Seeking Goals in Empathetic RL",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30710v1",
+    "title": "Hard to Translate, Harder to Detect: Human Analysis Remains Essential in AI Meme Translation",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30719v1",
+    "title": "Learning and Dynamic Route Recommendation Under Unknown Traveler Compliance and Road Conditions",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.30727v1",
+    "title": "CocoonBench: Can Multilingual Search Agents Escape Language Information Cocoons?",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30730v1",
+    "title": "The system initial mass function of Orion OB1b from probabilistic Gaia DR3 memberships",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.30731v1",
+    "title": "Via a New LP Relaxation: Stronger Performance Guarantees for WSEPT, and an LP-Based Proof of Kawaguchi &amp; Kyan",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.30732v1",
+    "title": "Complying with Cybersecurity Legislation: NIS2 Challenges and Industry Case Study",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30745v1",
+    "title": "Intent-Conditioned Argument Mediation for Tool-Using LLM Agents: Blocking Trusted-but-Unauthorized Arguments",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30750v1",
+    "title": "SchemaCaps: When a Compatible Tool Update Silently Widens an AI Agent's Authority",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30757v1",
+    "title": "A Matrix Lee-Sidford Barrier and Faster Semidefinite Programming",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.30773v1",
+    "title": "Trallie: from Free-Form Text to Structured Data with LLMs",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30778v1",
+    "title": "What Quality Engineers Need to Know About Generative AI: Structured Data Extraction",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30786v1",
+    "title": "Closed-loop Properties of Value Iteration in Continuous Time with Approximation Errors",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.30804v1",
+    "title": "Random Feature Neural Networks for Stochastic Optimal Control",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.30805v1",
+    "title": "Nearly-Tight Oracle Complexity of Packing and Covering Linear Programs",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.30819v1",
+    "title": "Ask Again: Answer-List Instability in Generative Engines",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30824v1",
+    "title": "On convergence rate bounds for Markovian push-sum algorithms",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.30826v2",
+    "title": "Task-Dependent Linguistic Measures in Aphasia Discourse: A Comparative Analysis of Narrative, Descriptive, and Procedural Speech",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30839v1",
+    "title": "SARA: An Auditor-in-the-Loop LLM Recommender for Sustainability Reports",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30872v1",
+    "title": "Joint Flow-Matching Posteriors for Overlapping LISA Galactic Binaries",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.30873v1",
+    "title": "Semantic-aware Decoding for Diverse Text-to-SQL under Schema Ambiguity",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30913v1",
+    "title": "Demystifying Detectors Guarding Agent Skill Hubs",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30925v1",
+    "title": "PRIMEAPE: A Multilingual Benchmark for Fine-Grained Meta-Evaluation of Judge Models",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30932v1",
+    "title": "Carried-Over and Agent-Native Threats in the Supply Chain of LLM Agent Skills",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.30934v2",
+    "title": "LimeTree: Linear-Memory Graph Neural Networks over Tree-Graphs for Resource-Efficient Language Modeling and Context Extrapolation",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30965v1",
+    "title": "Beyond Self-Consistency: Recursive Self-Improvement at Test Time",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30984v1",
+    "title": "Convergence of potential-preserving annealed Sinkhorn algorithm",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.30991v1",
+    "title": "Preliminary evidence for a Universal Magnetic Field Configuration in Disk-Galaxy Halos with POSSUM",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.30993v1",
+    "title": "CART: Clustering-based Analysis of Recurring narratives for Taxonomy construction",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.30995v1",
+    "title": "Connected Lie groups with a left-invariant intrinsic chronometer",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31001v1",
+    "title": "Congestion-Aware Adaptive Routing for LLM Classification",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31002v1",
+    "title": "RoboUniverse-10K: Toward the Scaling Era of Agentic Robotics via Real-to-Sim Environments",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.31010v1",
+    "title": "Airlock: Robust Sandboxing and Governance of Rogue Agents",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31015v1",
+    "title": "Can Latent Reasoning Drive LLM Outputs Without a Trace?",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.31016v1",
+    "title": "CenShaper: Shaping Proxy Traffic for Censorship Circumvention",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31021v1",
+    "title": "Parsing Visual Latents for Multimodal Spatial Reasoning",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.31026v1",
+    "title": "Self-Supervised Learning for Soft-Constrained AC-OPF in Multiphase Distribution Systems",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31032v1",
+    "title": "Black-Box Comparator-Adaptive Network Regret",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31055v1",
+    "title": "CAST: A Deployed Speech-to-Text Cascade for Closed Captioning of Entertainment Television",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.31056v1",
+    "title": "DKnown-Jev-2: Article-Level Answer-Evidence Classification and Efficient Inference with a Pre-trained Language Model",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.31068v1",
+    "title": "UMAMI: A Multimodal Benchmark Dataset for Evidence-Grounded Dietary Decisions",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.31084v1",
+    "title": "A Unified View of Operator Splitting and Interior-Point Methods",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31094v2",
+    "title": "Unlocking the Power of Loops in Pretrained LLMs with Loop Residuals",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.31110v1",
+    "title": "Preflight: Agentic Last-Mile Verification for AI Software Supply Chains",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31112v1",
+    "title": "Look Back, Draft Ahead: Corrective Prefix Attention for Parallel Speculative Decoding",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.31113v1",
+    "title": "Attention Temperature Confounds Zero-Shot Context Extension",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.31122v1",
+    "title": "The Privacy Cost of Writing an Audit Receipt Before Its Context Is Known",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31129v1",
+    "title": "FATCAT: Fault Injection Attacks Targeting Chip-level Alignment",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31130v1",
+    "title": "The Sensitivity of Gamma-Ray Searches for Dark Matter Annihilation in Milky Way Dwarf Galaxies: the LSST Era and Beyond",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31133v1",
+    "title": "Serialization and the Character-System: Measuring Narrative Concentration in French Fiction (1800--1940)",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.31139v1",
+    "title": "Deneb-Vritra: Descriptions, Edges and Names Examined by Blocking Via Restoring Token Representations and Attention",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.31148v1",
+    "title": "On the effect of a redshift- and metallicity-dependent top-heavy IMF on high-redshift UV luminosity functions",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31166v1",
+    "title": "Precision-Aware Learning Rate Transfer Across Block Count in LLM Post-Training",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.31178v1",
+    "title": "Code-Based Message Authentication with Statistical Guarantees via Coordinate Selection and Masking",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31185v1",
+    "title": "CO-GRAFT: Attributing Reinforcement Learning Gains in Search Agents via Role-Level Policy Grafting",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.31198v1",
+    "title": "ToolSmith: An Automatic Tool-Generation Framework for Multimodal Search Agents",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.31204v1",
+    "title": "JAISP: A Joint Rubin-Euclid Foundation Model for Cross-Instrument Source Detection and Astrometry",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31208v1",
+    "title": "Matching Under Metric Privacy",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31231v1",
+    "title": "Euclid Data Release 1 (DR1). Learning machine learning: Investigating the complementarity and biases of strong gravitational lens finding networks on Euclid data",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31298v1",
+    "title": "The Defect Is in the Arithmetic Between the Files: Static Detection of Exactly-Once Violations in Payment Pipelines",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.31304v1",
+    "title": "Beyond Quantum Mechanics: From Nonlinear to Emergent and Solitonic Approaches",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.31308v1",
+    "title": "A counterexample to the Ho-Hsieh VQCS saturation conjecture",
+    "category": "quant-ph"
+  },
+  {
+    "id": "2611.31327v1",
+    "title": "Self-gravitating dust clumps: linear theory sets the threshold, the onset time and the spacing of their formation, then slow coarsening erases this pattern",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31331v1",
+    "title": "Trustworthy Edge AI: Security, Privacy, and Resilience for Distributed Intelligence",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31335v1",
+    "title": "High Throughput Meets Low Latency: CKKS Functional Bootstrapping on GPUs",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31338v1",
+    "title": "Per-Attack Blocking Hides Catalog Vulnerability: A Weakest-Link Analysis of Tool Manifests",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31340v1",
+    "title": "A novel quantum lattice Boltzmann methodology for cosmological radiation transport",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31346v1",
+    "title": "What People Choose Not to Say: A Multimodal Benchmark for Fine-Grained Information Manipulation in Conversations",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.31350v1",
+    "title": "GHC:Expanding Residual Interfaces in Hyper-Connections",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.31352v1",
+    "title": "Spectroscopic identification of z&gt;7 quasars with Roman Space Telescope",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31355v1",
+    "title": "JWST/NIRSpec observations of AMORE6 suggest active Pop~III star formation in a self-polluted galaxy",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31361v1",
+    "title": "Tidally Induced Coda: Double Transients from Black Hole-Star Binary Encounters with Massive Black Holes",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31364v1",
+    "title": "Enhanced spatial resolution and performance for N-body simulation of self-interacting dark matter",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31367v1",
+    "title": "AGN feedback in the multiphase inner intracluster medium of a cosmological super-resolved galaxy cluster",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31382v1",
+    "title": "Low-excitation molecular gas in a Ly$α$-associated companion of the $z=4.7$ quasar in BR1202-0725",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31385v1",
+    "title": "Euclid: Discovery of a quasar at z = 8.13 hosting a 360-million-solar-mass black hole",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31386v1",
+    "title": "Probing the X-Ray Structure of the $z = 2.38$ Strongly Lensed Quasar J1721+8842, the First Einstein Zig-Zag Lens, Down to $140\\ \\mathrm{pc}$",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31387v1",
+    "title": "The hot circumgalactic medium: implications of mixing and resolution at the disk-halo interface",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31397v1",
+    "title": "CoRe: Jointly Learning Contextual Representations for Understanding and Generation",
+    "category": "cs.CL"
+  },
+  {
+    "id": "2611.31415v1",
+    "title": "The SDSS-V Black Hole Mapper Reverberation Mapping Project: Time-delayed Variability of a Quasar's C IV Broad Absorption Troughs",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31418v1",
+    "title": "A Meta-analysis of Chemical Abundances Derived from Ultraviolet and Optical Lines of Os, Ir, and Pt, and a Reassessment of the Robustness of the Third r-process Peak in Metal-poor Stars",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31429v1",
+    "title": "Leaks by Installments: Cross-Session Answer Disclosure in LLM Tutors and a Ledger-Based Defense",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31439v1",
+    "title": "Transformers with Signatures: Towards Universal In-Context Learning in Path Space",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31444v1",
+    "title": "Quantum Control Under Control-Dependent Decoherence",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31455v1",
+    "title": "The Fingerprinting Paradox: Why Sensitivity Undermines Black-Box Model Integrity Verification",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31468v1",
+    "title": "Pearl: TEE-Enabled Fair Ordering with Minimal Replication",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31541v1",
+    "title": "Where Agent Defenses Fail: A Case Study of Policy Compositions and Measurement Limits",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31545v1",
+    "title": "Tube-Based Robust Data-Driven Predictive Control for Linear Parameter-Varying Systems With Noisy Data",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31547v1",
+    "title": "Aftershock: Yesterday's Linux Kernel Bugs, Tomorrow's Android Exploits",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31560v1",
+    "title": "Distributed Time-Varying Resource Allocation in Open Networks",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31561v1",
+    "title": "Sampling at Scale: Distributed Multi-Agent Trajectory Optimization",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31572v1",
+    "title": "Adaptive Robust Optimisation for Frequency-Constrained Market Clearing Problem",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31574v1",
+    "title": "An $O(n^{-1/2})$ remainder for the Chow--Robbins stopping boundary",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31585v1",
+    "title": "How Small Can a Single Shor Run Be? Limits and Constructions for secp256k1",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31593v1",
+    "title": "An augmented generalized factorization bound for generalized maximum-entropy sampling",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31596v1",
+    "title": "Service location flexibility in dynamic vehicle routing",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31606v1",
+    "title": "Evaluating LLM Security Review Agents with Operationally Sourced Ground Truth",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31611v1",
+    "title": "Multi-agent System for Automatic Discovery of Pareto-optimal Meta-solvers for PDEs",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.31621v1",
+    "title": "Self-Improving Long-Horizon Reasoning by Learning Summaries from Local Continuations",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.31622v1",
+    "title": "Internal inconsistencies and unresolved experimental evidence in a quantum neurosecurity framework",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31632v1",
+    "title": "Sampling Error in Time-Discretized Stochastic Optimal Control",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31633v1",
+    "title": "H$_3^+$ forbidden rotational lines in a planetary nebula: JWST/MIRI detection in the Ring Nebula and ionization by the central star",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31636v1",
+    "title": "Open-Set Radio Frequency Fingerprint Identification with Feature Fusion and Vision Transformer",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31676v1",
+    "title": "Exact Collision Gradients for Ellipsoids in Differentiable Simulation",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31681v1",
+    "title": "Your bids are showing: re-identifying power plants in anonymized market data, and a differentially private alternative",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31687v1",
+    "title": "Online Statistical Inference for Derivative-Free Constrained Stochastic Optimization",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31688v1",
+    "title": "Harvesting Apple's Orchard: A Security Analysis of On-Device CoreML Models Across the Apple Ecosystem",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31721v1",
+    "title": "SigK: rPPG-based key agreement scheme for mHealth",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31726v1",
+    "title": "Generating health variables for a synthetic population of Santa Catarina, Brazil, via ensemble learning and a calibrated linear program",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31732v1",
+    "title": "An Order-Optimal Square-Root Bound for Online Maximin Share Allocation with Known Types",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31744v1",
+    "title": "Mixed-Initiative Mining of Root-Cause Analyses into Audit Priors for C/C++ Vulnerability Hunting",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31752v1",
+    "title": "Separating Measurement Failures from Defence Failures in Split Language-Model Privacy",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31756v1",
+    "title": "TACT-Bench: Testing Adaptive Conversational Threats against Tool-Use Agents",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31773v1",
+    "title": "Bounds on the Distance of Subgradient Trajectories to the Optimal Set",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31781v1",
+    "title": "HDMark: Holographic Multi-Bit Model Watermarking for Intellectual Property Protection in Hyperdimensional Computing",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31784v1",
+    "title": "A Correlative-Sparse Matrix Positivstellensatz under Pointwise Commutation",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31785v1",
+    "title": "Clumping Factor in the Mix: Incomplete Mixing Suppresses Turbulent Reaction Boost",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31786v1",
+    "title": "A Sequential Quadratic Programming Perspective on Optimal Control",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31791v1",
+    "title": "SwarmLeak: Does Coordination Improve Privacy Attacks on LLM Agents?",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31801v1",
+    "title": "TopoCryptoEEG: End-to-End Encrypted Framework for Brainprint Authentication",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31806v1",
+    "title": "Where Did My Tokens Go? Verifiable Token Billing for LLM Services",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31813v1",
+    "title": "Agentic Discovery of Soundness Bugs in Safe Rust Bindings",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31830v1",
+    "title": "Viscosity Solutions of Hamilton-Jacobi-Bellman Integro-Differential Equations with Non-Lipschitz Running Costs",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31853v1",
+    "title": "Robust Estimators for Stochastic Model-Based Derivative-Free Optimization",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31866v1",
+    "title": "The Oracle Is Not Enough: Secure Settlement for Prediction Markets",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31906v1",
+    "title": "Turnpike Estimates and Limiting Behavior for $N$-Player Differential Games under Displacement Monotonicity",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31917v1",
+    "title": "Gradient Descent Achieves $\\mathcal{O}(\\varepsilon^{-7/4})$ Convergence",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31926v1",
+    "title": "Linear-Quadratic Graphon Mean-Field Games in Hilbert Spaces and Applications",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31936v1",
+    "title": "A Spectral Zoo of Genus-Zero Free Boundary Minimal Surfaces with Many Boundary Components",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.31943v1",
+    "title": "A Wideband Technosignature Search of 210,191 Nearby Main-sequence Stars with the VLA Sky Survey",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.31949v1",
+    "title": "MALET &amp; Katalina: A Large-Scale Dataset and Static Analysis of macOS Malware",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31962v1",
+    "title": "Are Web Agents Still Detectable? Stress-Testing Bot Defenses with Coordinated Evasion",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31968v1",
+    "title": "Audits Need Access, Data, and Compute. But How Much?",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.31993v1",
+    "title": "Not Just Any Example: Security Requirements and Fix Patterns for Guiding LLM Vulnerability Repair",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.32001v1",
+    "title": "Driver Surge Maps for Supply Rebalancing with Downstream Matching",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32004v1",
+    "title": "Beyond Classical Minimax Rates: Quantum Sampling in Gradient-Based Simulation Optimization",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32015v1",
+    "title": "When Online Adaptation of Resilience Policies Hurts: Safe Exploration and Measurement Pitfalls in Resilience4j",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.32024v1",
+    "title": "APQKE-DR: Entropy-Failure Analysis of a Post-Quantum-Initialized Ratcheted Channel",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.32037v1",
+    "title": "Online Environment Repair for Coding Agents",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.32061v1",
+    "title": "Optimal Weighted Volume Dissipativity and Sobolev Regularity at Limiting Rate",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32069v1",
+    "title": "Learning Linear Time-Varying Koopman Models for Constrained Nonlinear Optimal Control",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32071v1",
+    "title": "KKT Atlas: Learning Low-Dimensional Local Scenario Models for Contextual Stochastic Optimization",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32110v1",
+    "title": "Robust decision-dependent information discovery is harder than robust optimization",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32128v1",
+    "title": "Bit-Flip Attacks on Quantized Neural Networks without Knowledge of Model Parameters",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.32157v1",
+    "title": "Encrypted Fixed-Point Multiplication in Quasilinear Complexity",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.32173v1",
+    "title": "Electron processing of glycine: evidence for peptide-forming condensation reactions",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.32177v1",
+    "title": "On Semilocal Convergence of a Semismooth* Newton Method",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32194v1",
+    "title": "LLM Agent Authorization Across Context Compaction",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.32195v1",
+    "title": "When Answering Is Administering: Permission Replies That Rewrite Coding-Agent Policy",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.32244v1",
+    "title": "A sharp polygonal Finsler-Hadwiger inequality",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32263v1",
+    "title": "Linear convergence of evolution strategies to local minima by coupling with quadratic models",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32302v1",
+    "title": "Query-Guided Visual Minimization for Selective Disclosure to Cloud VLMs",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.32303v1",
+    "title": "ArabFake: A multitask deep learning framework for Arabic fake news Detection, Categorization, and risk prediction",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.32338v1",
+    "title": "Fractional minimality of the Simons cone for $s$ close to $1$",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32342v1",
+    "title": "The ALMA REBELS Survey: multi-band dust continuum observations reveal heavily obscured starbursts among UV-bright galaxies at $z\\sim7$",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.32386v2",
+    "title": "Spoofing Wireless Sensing with Metasurface-based Physical Deepfakes",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.32389v1",
+    "title": "AgentBank: Banking on Blockchain Agentic Payments",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.32392v1",
+    "title": "Explicit KL Exponents for PLQ Functions on the Sphere",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32428v1",
+    "title": "Exact Last-Iterate Bounds and Optimal Stepsizes for Proximal Stochastic Gradient Descent",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32526v1",
+    "title": "On Observability Decomposition of Boolean Control Networks",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32556v1",
+    "title": "Aerodynamic Collision Avoidance Manoeuvres in Very Low Earth Orbit: Exploiting Lift for Short Warning Times and Reduced Orbital Decay",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32573v1",
+    "title": "Boiling Down Uncertainty: Deep Generative Scenario Search with Decision-Guided Evolution Strategies for Two-Stage Stochastic Optimization",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32592v1",
+    "title": "The dust attenuation scaling relation in the TNG50 simulation",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.32613v1",
+    "title": "The Zero Enrichment Rare Objects (ZERO) Survey I: Photometric Calibration of NB395 and Metallicity Estimation",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.32647v1",
+    "title": "Burn and density control in uncertain tokamak models with prescribed error bounds",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32656v1",
+    "title": "Constraining the Binary Fraction and Mass-Ratio Distribution of FGK Dwarfs with Gaia XP Spectra: Metallicity, $α$-Element, and Age Dependencies",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.32668v1",
+    "title": "The Elephant-Goldfish Model for software design review: what a fresh reviewer can see",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.32676v1",
+    "title": "AI-Generated Code Issues: A Taxonomy from Repository Histories, AI Conversations, and Developer Interviews",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.32682v1",
+    "title": "Bicriteria Traffic Assignment",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32683v1",
+    "title": "DeCoNav-Act: Benchmarking Collective Physical Capability in Multi-Robot Mobile Manipulation",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.32707v1",
+    "title": "Pyoframe: A Python Library to Easily and Efficiently Construct Large Optimization Models",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32715v1",
+    "title": "Semidefinite Programming for Cold-Start GNSS Doppler-Based Alignment: A Comparison with Nonlinear Least Squares",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.32718v1",
+    "title": "Seeing to Drive on a Single Board: Attention-Free Depth for Onboard Robot Navigation",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.32722v1",
+    "title": "AG-WAM: Attention-Guided World Action Model for Accurate and Efficient Robot Manipulation",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.32731v1",
+    "title": "Energy as a Service-Level Objective: Transaction-Level Energy Attribution",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.32747v1",
+    "title": "Convex computation of cost bounds for data-driven nonlinear optimal control",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32751v1",
+    "title": "Variance Reduction Note 5: The Convergence of Loopless SVRG",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.32760v1",
+    "title": "Risk-Informed Path Planning: Collision and Grounding Avoidance Application for Autonomous Surface Vessels",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.32781v1",
+    "title": "NABLA: A Noise-Adaptive Blockwise Left-Right Preconditioning Algorithm for Stochastic Optimization",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.32782v1",
+    "title": "Measuring Layer-wise Intrinsic Dimensionality of FFNs in LLMs via PCA",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.32786v1",
+    "title": "Simulator-as-Proxy World Model for Robot Manipulation",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.32788v1",
+    "title": "Keypose or Dense? A Controlled Comparison of Action Representations for Stage-Structured Manipulation",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.32797v1",
+    "title": "Supply Geometry, Learn Execution: Screw Attention for Zero-Shot Policy Transfer in Robot Manipulation",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.32801v1",
+    "title": "Scaling Laws of Ensemble Uncertainty in Language Models",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.32803v1",
+    "title": "MRBench: Benchmarking Physical Necessity Reasoning in Heterogeneous Multi-Robot Manipulation",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.32808v1",
+    "title": "The Alma catalog of OB stars. IV. A massive star census of the Magellanic Clouds System",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.32809v1",
+    "title": "How Use Case Tables Enable the Elicitation of Explanation Needs",
+    "category": "cs.SE"
+  },
+  {
+    "id": "2611.32813v1",
+    "title": "Atomic Policy: Composing Atomic Manipulation Skills with Agentic Reasoning",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.32846v1",
+    "title": "DOPER: Deep Object Pose Estimation Revisited",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.32858v1",
+    "title": "What Does a Skill Vocabulary Cost? A Closed-Loop Decomposition over Demonstrated Motions",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.32899v1",
+    "title": "Label leakage through file headers: geometry and batch confounds in public mammography datasets, and a pre-training acceptance gate",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.32900v1",
+    "title": "Motion Conditioned World Modeling for Embodied Visual Tracking",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.32906v1",
+    "title": "Dark Matter Assisted Axion-Magnetic Resonance",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.32932v1",
+    "title": "HARI4D: Hand-Articulation Aware 4D Reconstruction of Human-Object Interaction",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.32938v1",
+    "title": "Efficient Video Retrieval Augmented Generation via Token Allocation",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.32940v1",
+    "title": "Do Vision-Language Models Know Their Own Visual Weaknesses? Probing Capability-Level Metacognition",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.32941v1",
+    "title": "ProX-MAD: Aggregating Spatial Context into Representative Proxies for Few-shot Medical Anomaly Detection",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.32944v1",
+    "title": "DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.32951v1",
+    "title": "OmniHarness-RSI: Modality-Aware Harness Evolution for Omnimodal Understanding",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.32952v1",
+    "title": "FedTumor-IoMT: Federated Learning-Aided Brain Tumor Diagnosis on Resource-Constrained Edge IoMT Devices",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.32960v1",
+    "title": "From Safety-Driven Redundancy to Value-Driven Architecture: An ODD-Based Rationalization Framework for Level 4 Autonomous Vehicles",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.32964v1",
+    "title": "Benchmarking Evidence Sufficiency in Vision-Language Models for Autonomous Driving",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.32967v1",
+    "title": "VidForce: Predicting Force-Aware Articulation by Observing Humans",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.32971v1",
+    "title": "Teaching Time Without Losing General Retrieval: Adapting Multimodal Embeddings for Time-Sensitive Video Retrieval",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.32981v1",
+    "title": "NEST: Uncovering and Nesting Unknown Objects in Open-World Object Detection",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.32982v1",
+    "title": "When Repair Accuracy Misleads: Training a VLM on Its Own Failures",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.32986v1",
+    "title": "CAPER: PartGround and PlanRefine for Reliable Manual-Guided Robotic Assembly Planning",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.32989v1",
+    "title": "AVQ-Attention-2: Adaptive Vector-Quantized Attention with Exact Local Blocks and Linear-Cost Training",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.32993v2",
+    "title": "Decision-Native Multimodal Clinical Modeling via Anatomical Grounding and Confidence Calibration",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.32996v1",
+    "title": "PAVE: Preference-Aligned Visual Egocentric Learning for the Blind and Low-Vision Users",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33002v1",
+    "title": "A Study of Three Intrinsically Luminous Long Period Interacting Eclipsing Binaries in the Galaxy and the Small Magellanic Cloud",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.33003v1",
+    "title": "One, No One and One Hundred Thousand CTs: Testing Anatomical Control in Text-to-CT Generation",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33010v1",
+    "title": "Embodied AI Fails the Mirror Test: How a Simple Mirror Breaks Robot Policies",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33013v2",
+    "title": "RFW-W: Scaling Physical Asset Universes for Generative Embodied Simulation",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33014v1",
+    "title": "Training Lightweight Gaze Models without Target Gaze Annotation: What Makes a Good Teacher?",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33016v1",
+    "title": "RePix-VFI: Re-rendering Observed Pixels for Video Frame Interpolation with Generative Priors from One-Step Diffusion",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33017v1",
+    "title": "E-MAPS: Event-Based Promptable Video Segmentation with Memory-as-Prompt",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33020v1",
+    "title": "GRAPE-Bench: When Vision Degrades, Does Video Reasoning Hold?",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33040v1",
+    "title": "At the Limit: Autonomous Vehicle Drifting under Generative Policies",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33042v1",
+    "title": "Spectrify: Framework for Hyperspectral Image Generation Using Computer Graphics",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33061v1",
+    "title": "SUPRA: Synthesizing Amyloid PET from MRI and Plasma Biomarkers with an Explicit Regional SUVR Prior",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33088v1",
+    "title": "The Radar-based Activities of Daily Living (R-ADL) Dataset",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33096v1",
+    "title": "EventDiffusion: Learning Native Event Stream Distribution from Videos",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33117v1",
+    "title": "Read My Lips: Context-aware Lip Reading Using Language and Audio-Visual Models",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33118v1",
+    "title": "Neural Implicit Representation for Bathymetry Estimation using Sidescan Sonar Imagery",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33130v1",
+    "title": "Exploratory Midtraining for Robot Policies",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33135v1",
+    "title": "BriConstrain: Geometrically Constrained Decoding for Autoregressive Brick Assembly Generation",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33137v1",
+    "title": "Physicl Scenes: An Artist-created 3D Dataset for Learning Perception and Action",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33142v1",
+    "title": "VENUS: A Census of Strong Lensing in a 60-Cluster JWST Survey",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.33143v1",
+    "title": "ROAM-Bench: Evaluating Embodied Active Spatial Intelligence through Evidence Verification",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33144v1",
+    "title": "PyRUA-Dex: Learning Programmatic Policies for Dexterous Bimanual Manipulation with Coding Agents",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33145v1",
+    "title": "Lost on Campus: Evaluating Embodied Spatial Reasoning of Vision-Language Models in the Wild",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33153v1",
+    "title": "DiaCap: Jointly Learning Who Speaks When for Audiovisual Dialogue Captioning",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33158v2",
+    "title": "OmniAct: One Policy, One Million Embodiments",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33203v1",
+    "title": "Comments on \"Jackknife Standard Errors for Clustered Regression\"",
+    "category": "math.ST"
+  },
+  {
+    "id": "2611.33218v1",
+    "title": "Demystifying Real-world LLM Service Freeloading",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.33227v1",
+    "title": "Real Package, Wrong Controller: Static Auditing of Vendor--Protocol Mismatches in LLM-Generated PLC Code",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.33231v1",
+    "title": "A comprehensive survey of deep face verification systems adversarial attacks and defense strategies",
+    "category": "cs.CR"
+  },
+  {
+    "id": "2611.33255v1",
+    "title": "CriticalScenes: Scalable Photorealistic Critical-Scenario Generation for Closed-Loop Driving Adaptation",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33261v1",
+    "title": "Same Tokenizer, Better Tokens: Choosing Image Tokens by MAP Inference",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33282v1",
+    "title": "When precision exceeds fidelity: systematic error quantification for inference with misspecified simulators",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.33296v1",
+    "title": "CoSMo: A Compact Spectral Space of Body Motion in Video",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33304v1",
+    "title": "The Platonic Representation Hypothesis in Jacobian-Space: Language and Vision Models Agree Approximately Up to a Rotation",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33308v1",
+    "title": "Change Partners at Every Layer: Balanced Random Regrouping for Model Merging",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33309v1",
+    "title": "NeuroRefine: Six-Head MLP Content Conditioning and Qwen Refinement for Faithful fMRI Decoding",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33315v1",
+    "title": "Large-scale Model Merging via Recovery-aware Task Weighting",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33316v1",
+    "title": "What Does RL Post-Training Teach Text-to-Image Models? A Skill-Wise Analysis of Flow-GRPO",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33323v1",
+    "title": "StyleID++: Position-Decoupled and Structure-Coherent Style Retrieval across Diffusion Architectures",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33331v1",
+    "title": "Do Not Let the Prior Heal the Anomaly: Selective Anchoring for Detection from Incomplete Measurements",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33339v1",
+    "title": "Temporal Weight Surgery: Repairing Video Grounding with LLM Editors",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33344v1",
+    "title": "LGCount: Layout-Guided Diffusion for Zero-Shot Object Counting",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33352v1",
+    "title": "Why Does Sensor Depth Fail Learned Manipulation Policies? Finding the Failure Mode with ACT",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33358v1",
+    "title": "DDxBasis: Explaining Frozen Foundation Encoder-based Medical Classification by Exact Differential Diagnosis",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33363v1",
+    "title": "Toward Automated Strong-Lens Modeling with Agentic Workflows: An Application to Euclid Q1 Lenses",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.33368v1",
+    "title": "Searching Ultra-Long Videos with Decision Models",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33369v1",
+    "title": "Benchmarking Segmentation Models for Scalable Mangrove Mapping with Sentinel-1/2 Imagery",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33371v1",
+    "title": "MotifFlow: Training-Free, Self-Contained Style Transfer from Color to Motif in Rectified Flow Transformers",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33374v1",
+    "title": "VersionGS: Compact and Motion-Robust Dynamic Gaussian Splatting via Versioned Gaussians",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33380v1",
+    "title": "FOCI: Trajectory Optimization on Gaussian Splats for Gaussian Robots",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33387v1",
+    "title": "Synchronizing Cameras via 3D Object Relationships",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33388v1",
+    "title": "Measuring and Predicting Image-Token Repair Boundaries in Vision-Language Models",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33392v1",
+    "title": "BreathSplat: Grounding One Smooth Motion in the Breathing Phase for 4D Cone-Beam CT",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33398v1",
+    "title": "Best-of-$N$ Test-Time Steering Can Lead to Reward Hacking in Vision-Language-Action Models",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33399v1",
+    "title": "Sequentially Acquiring Concept Knowledge to Guide Continual Learning",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33403v1",
+    "title": "ArtKit: Motion-Driven Re-Segmentation and Link Re-Generation for Articulated Objects from RGB-D Video",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33407v1",
+    "title": "An Adversarial Multi-Agent Pursuit Game for Locomotor Agility Pretraining",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33409v1",
+    "title": "A Semantics-First Approach to Multimodal Video Captioning with Frozen Encoders and Stabilized Reinforcement Learning",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.33435v1",
+    "title": "A Variability Metric Pipeline for AGN studies",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.33439v1",
+    "title": "OnCue: Generating Safety-Critical Driving Scenarios under Occlusion with Temporal Control",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33460v1",
+    "title": "Fast Muscle-Driven Whole-Body Motion Tracking with a Differentiable World Model",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33468v1",
+    "title": "Learning from Recurrence: Internalizing Depth-Induced Preferences in Looped Language Models",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33469v1",
+    "title": "Differentially Private Policy Optimization in Linear MDPs with Adversarial Rewards",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33475v1",
+    "title": "Memory as the Backbone: A Dual-Store Associative Memory Architecture for Visual Recognition",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33479v1",
+    "title": "On the Impact of Extra Information in Bandit Learning: More is Not Always Merrier",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33487v1",
+    "title": "The Geometry Is the Memory: Task-Density Routing for Continual LoRA",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33489v1",
+    "title": "Data-free continuous-time physics-informed neural networks for vortex shedding: a consistent pressure across time windows",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33498v1",
+    "title": "A 3D Simulator for Passive SPAD Imaging",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33513v1",
+    "title": "Learning to Reason in Real-Time",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33514v1",
+    "title": "Model Predictive Control of a Multirotor UAV with a Cable-Suspended Payload: A Comparison of Shifted and Transformer-Based Warm Starts",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33515v1",
+    "title": "Evaluation and Restoration of Safety in Reasoning-Tuned LLMs",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33523v1",
+    "title": "A Perturbation-Driven Framework for Sensitivity Analysis of Dimensionality Reduction",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33525v1",
+    "title": "Deletion You Can Check: Auditing LLM Unlearning",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33527v1",
+    "title": "Casper: A Projection-Based Neurosymbolic Layer for Scalable &amp; Guaranteed Constraint Satisfaction",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33531v1",
+    "title": "Adversarial Bandit Convex Optimization with $d^{3/2}\\sqrt{n}$ Regret",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33542v1",
+    "title": "RankCast: Phase-Aware Rank Balancing in MoE Serving",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33549v1",
+    "title": "FokasNets: Completing missing boundary data in Physics-Informed Neural Networks and Operators via the Global Relation",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33557v1",
+    "title": "DiffER$^2$: Diffusion Ensembles for Retrosynthesis Prediction with SMILES Adapted Particle Guidance",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33560v1",
+    "title": "Skeptic: Grounding Failure Diagnosis for Robot Skill Discovery",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33571v1",
+    "title": "Trigger-Invariant Contrastive Unlearning for Backdoor Removal",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33576v1",
+    "title": "Symmetry-Aware Residual Learning of Few-Body Molecular Wave Functions",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33579v1",
+    "title": "DexEngine: Scaling Human Demonstrations into Physically Executable Whole-Robot Data",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33586v1",
+    "title": "DFLAT: Model-based Diffusion on Differentially Flat Spaces for Long-Horizon Trajectory Optimization",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33589v1",
+    "title": "Amortizing Exact Orthogonality: Drift-Triggered Restoration for Orthogonal Fine-Tuning",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33592v1",
+    "title": "Improved Sample Complexity of Robust Reinforcement Learning with KL Uncertainty Sets",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33615v1",
+    "title": "Learning from Natural Images Untangles Number Sense",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33621v1",
+    "title": "Greedy Decoding Hides Good Plans: Sample-and-Verify Planning for Vision-Language Driving Models",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33624v1",
+    "title": "JWST Reveals Contrast Overdensities around Two ALMA-CRISTAL Galaxies at $z\\sim5.2$",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.33625v1",
+    "title": "State Space Attention: Learning Context-Dependent Memory Retention",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33632v1",
+    "title": "Interpreting Speckle Effects Through Neuron Interventions",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33635v1",
+    "title": "FreshVLA: Frequency-Regularized Time Scale Hierarchical Latent Actions for Vision-Language-Action Models",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33639v1",
+    "title": "How Much Effort Does an AI Code Reviewer Need? Evidence from Claude 5.5 Models on Plausible-but-Wrong Patches",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33644v1",
+    "title": "Physics-Informed Learning for Multiplayer Differential Games",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33645v1",
+    "title": "Pretraining for Forecasting in Relational Databases",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33647v1",
+    "title": "The Danger of Double Precision: Working Precision as a Hidden Constraint in Gaussian Process Maximum Likelihood",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33648v1",
+    "title": "PRIOR: Pre-Call Reasoning in SFT and Its Influence on Tool-Use Retention under RL",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33652v1",
+    "title": "Self-supervised Clipped-objective Reinforcement Leaning Framework for Risk-aware Portfolio Management",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33654v1",
+    "title": "Fine-Grained Ego-Vehicle Action Recognition from Driving Video",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33656v1",
+    "title": "Online Identification Can Replace a Floor-Plan Prior on Unseen Buildings",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33658v1",
+    "title": "Binary mass transfer fossil in the ancient GD-1 stellar stream",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.33660v1",
+    "title": "Towards three-dimensional dark matter mapping in the extended solar neighbourhood with Gaia Data Release 3 and deep learning",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.33668v1",
+    "title": "Verifiable but Not Predictable: What Sentence Embeddings Know About Propositional Decomposition",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33672v1",
+    "title": "Node Differential Privacy via Node-Stable Graph Projections",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33702v1",
+    "title": "Systematic study of the performance of small robots on controlled laboratory substrates",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33705v1",
+    "title": "Lab2Sim: Agentic Generation of Interactive Laboratory Equipment from Operation Videos",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33713v1",
+    "title": "Nepali Currency Denomination Classification Using Convolutional Neural Networks (CNNs) and MobileNetV2: An Experimental Comparison",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33716v1",
+    "title": "Flipping the Coins: Training Physical Simulators through Hard Switches",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33721v1",
+    "title": "A general-purpose safe manipulator planning framework for diverse environments without retraining",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33722v1",
+    "title": "Practice Makes Fluent: Learning to Use Earlier Predictions in Looped Models",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33731v1",
+    "title": "RoboJackVR: Turning Robot Tasks into VR Games for Scalable Demonstration Collection",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33732v1",
+    "title": "CovNovBench: A Benchmark for Evaluating Time Series Foundation Models under Covariate Novelty",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33733v1",
+    "title": "PROVE: Predict-to-Specify and Observe-to-Verify for Human-Aligned Evaluation of Mobile Manipulation",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33739v1",
+    "title": "RegHarness: Regulating What Code-as-Policy Agents Keep from Steps to Skills",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33741v1",
+    "title": "FlashProve-Next: Verifiable Inference for Production LLM APIs",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33743v1",
+    "title": "OrbACE: Orbital and Atomic Cluster Expansion",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33759v1",
+    "title": "Understanding Double Descent through Universal Compression",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33766v1",
+    "title": "Don't Waste the Population: Post-Anneal Refinement for Combinatorial Optimization",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33767v1",
+    "title": "RHOPE: LLM-Augmented Adaptive Experimental Design with Complex Contextual Information",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33768v1",
+    "title": "AT2024dky as an Off-nuclear Tidal Disruption Event Candidate",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.33769v1",
+    "title": "FailPoint-X: A Policy-Matched, Failure-Anchored Benchmark for Offline VLA Post-Training from Human Takeovers",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33773v1",
+    "title": "Robust Adaptive Channel Estimation for RIS-Assisted mmWave Massive MIMO via a Stochastic Shannon Entropy Criterion",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33788v1",
+    "title": "InterGenEHR$^+$: An Interactive Framework for Natural Language-Conditioned Generation of Longitudinal Patient Trajectories",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33793v1",
+    "title": "LSRP*-LA: Scalable and Anytime Multi-Agent Path Finding for Large Agents with Asynchronous Actions",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33794v1",
+    "title": "Keep or Roll Back? Out-of-Loop Judges for Self-Improving VLA and End-to-End Embodied Policies",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33797v1",
+    "title": "DriftWAM: Faster World-Action Models via Action-Aware Video Drifting",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33798v1",
+    "title": "Less massive black holes in faint hosts: SED fitting of Little Red Dots within the Black Hole Star scenario",
+    "category": "astro-ph.GA"
+  },
+  {
+    "id": "2611.33804v1",
+    "title": "Explicit covers and rigid obstructions for simplicial complexity: from spheres to surfaces",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33806v1",
+    "title": "QPAT: A Universal Quantum Machine Learning Framework for Quantum-Assisted Training and Classical Inference",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33812v1",
+    "title": "KnitNet: Learning to Search at Inference Time for Exact RNA Inverse Design",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33816v1",
+    "title": "$\\widetilde{\\varepsilon}$: Does Initial Noise Induce Directional Bias in Vision-Language-Action Models?",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33822v1",
+    "title": "MetaDecomp: Adaptive Task Decomposition via Meta-Learned Procedural Memory",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33823v1",
+    "title": "Pitfalls of Dependency-Ready Decoding for Masked Diffusion Language Models",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.33825v1",
+    "title": "On Grokking and the Dynamics of Generalization",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33827v1",
+    "title": "FEAST: Fair and Efficient Adaptive Sampling for Task-Free On-Policy Learning",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.33828v1",
+    "title": "Learning a Whole-Body Pivot-Walking Gait for Heavy-Box Transport with a Humanoid",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33829v1",
+    "title": "VoroPlex: A Python Framework for Multi-Threaded and Differentiable Voronoi Tessellation",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33841v1",
+    "title": "The Missing Root: Geometric Imagination Without Images in Large Language Models",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33848v1",
+    "title": "ChemDeduce: Benchmarking LLMs for Unknown Chemical Identification through Interactive Simulated Experiments",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33865v1",
+    "title": "Measuring the Value of One Shared Image at Robot Handoffs in Vision-and-Language Navigation",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33872v1",
+    "title": "Normalizing Flows are Capable World Models",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33875v1",
+    "title": "Random Voronoi Networks",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33880v1",
+    "title": "Integration of Vision-Language-Action Control for Autonomous Forklift Unloading with Limited Real-World Data",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33887v1",
+    "title": "The Gradient Difference Induced by Detaching the Denominator in QK Normalization",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33889v1",
+    "title": "On the Learnability of Model Reprogramming: A Reachability and Relabeling Perspective",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33896v1",
+    "title": "Looped Models are Fast Multi-Token Predictors",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33900v1",
+    "title": "Correlation-Aware Evidential Fusion for Trusted Multi-View Classification",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33909v1",
+    "title": "EGSE: Evidence-Grounded Skill Evolution for Medical Reasoning Agents",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.33911v1",
+    "title": "CoTAMP: Cooperative Task and Motion Planning for Quadruped Robots with Large Language Models",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33914v1",
+    "title": "X-World: Transferring Video Priors to Cross-Embodiment Robot Control",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33915v1",
+    "title": "SEEK: Self-Evolution through Execution Knowledge for Agentic Robot Manipulation",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33919v1",
+    "title": "DiCALM: Converting Autoregressive Convolution-Attention Language Models into Discrete Diffusion Language Models",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.33922v1",
+    "title": "iMFPO: Improving Mean Flow Policy Optimization with Drift-Aware Velocity Alignment for Embodied Control",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33926v1",
+    "title": "Connecting AI Agents to Live Discrete Element Simulations via the Model Context Protocol",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.33937v1",
+    "title": "InstructTTS-OPD: On-Policy Distillation for Multi-Objective Instruction-Following TTS",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33939v1",
+    "title": "CondUQ: Calibrated Conditional Uncertainty Quantification Using Distribution Matching",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33943v1",
+    "title": "What Does Skill Lift Actually Measure? A Source-Code-Level Audit and Noise-Aware Reanalysis of SkillsBench",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.33946v1",
+    "title": "Should Service Requirements Be Scalarized or Constrained When Minimizing Costs? A Case Study on HVAC Control",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.33950v1",
+    "title": "A Graphical Criterion for Linear Causal Bounds",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33951v1",
+    "title": "BReD: Block Replay Dithering for Stable Low-Bit EMA Optimizer States",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33952v1",
+    "title": "DuoMI: Dual Mutual Information Regularization for Expert Reuse in Looped Transformers",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33957v1",
+    "title": "RefMix: Expanding Endpoint Proposals for Diversity-Preserving Reward Fine-Tuning",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33961v1",
+    "title": "AI Buckingham: Agentic Discovery of Dimensionless Scaling Laws Across Physical Regimes",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.33962v1",
+    "title": "DLaR: Dynamic Stochasticity Control for Latent Reasoning in Large Language Models",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33963v1",
+    "title": "Targeted Adaptation of World-Action Models via Interaction and Motion Heads",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33964v1",
+    "title": "Embodied-VGGT: Preserving Reliable Local Geometry for Long-Sequence Reconstruction",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.33966v1",
+    "title": "PatternMiner: Automated Mathematical Discovery Through LLM-Guided Training and Interpretation of Small Models",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.33972v1",
+    "title": "Fine-Tuning Without Gradients? Closed-Form, LLM-Written Classifiers on a Frozen Encoder",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33973v1",
+    "title": "Kolpona: An Agentic Framework with Gradient-Free Neuron Programming for RTL Generation",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33983v1",
+    "title": "Quaternion-Tucker ZigZag Networks: Halving Transformer Backbone Parameters and Enabling Exact 2D Zero-Loss Continual Scaling",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33985v1",
+    "title": "MolGPAO: Molecular Generative Pre-trained Autoregressive Octree with Speculative Decoding and Sub-Millisecond Seam Healing for 3D Molecules",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.33991v1",
+    "title": "QK-Bench: Benchmarking Quantitative Kinematic Understanding for Dynamic Spatial Intelligence",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.33993v1",
+    "title": "Aegis-VLA: Reliability-Gated Action Refinement via a Trajectory World Model for Dynamic Object Manipulation",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.33998v1",
+    "title": "The Reference Matters: Displacement Probing for Weight-Space Learning",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.34008v1",
+    "title": "DosePET: An Open-Source Dataset with 2100 Radiation Dose Maps for PET/CT",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34011v1",
+    "title": "Honest but Wrong: Formalizing Retraction in the Ethics of Speech Acts",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34012v1",
+    "title": "CARROT: Competitive Adaptive Graph Clustering via Semi-Relaxed Optimal Transport",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.34014v1",
+    "title": "Hetero-Associative Visuomotor Memory: Soft Recall as a Base for Learned Residuals in Few-Demonstration Imitation",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.34015v1",
+    "title": "Residual Cross-Model Narrative Convergence under Shared Prompts: Auditing Prompt Controls and Narrative Measurement",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34016v1",
+    "title": "Evaluating Ukrainian Grammatical Competence in Language Models: Probability Versus Prompting",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34019v1",
+    "title": "Assessing the Physical Interpretability of AlphaEarth Foundation Embeddings Through Multi-Sensor Satellite Time-Series Benchmarking for Agricultural Mapping",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.34025v1",
+    "title": "Incorporating the Knowledge Distillation to Improve the EfficientNet Transfer Learning Capability",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34032v1",
+    "title": "Counter-DECEIVR: Counterfactual Explanations for Deepfake Detectors using Detector-Guided Rectified Flow Inversion",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34035v1",
+    "title": "Post-Training Policy Replication for Strategy-Following Multi-Agent Deep Reinforcement Learning across Team Sizes",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34036v1",
+    "title": "Few-Shot Adaptation of Vision-Language Models via Agentic Model Editing",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34064v1",
+    "title": "SPARC: Geometry-Guided Attention Pruning for Long-Horizon Camera-Controlled Video Generation",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.34067v1",
+    "title": "When to Respond, Where to Ground: Streaming 3D Affordance Grounding",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.34068v1",
+    "title": "Budget, Readout or Reasoning? Where Small Reasoning Models Lose Value in Auction Bidding",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34075v1",
+    "title": "Hijacking 3D Generation: Targeted Adversarial Attacks against Image-to-3D Models via Prefix Trajectory Alignment",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34079v1",
+    "title": "WorldBridge: Bridging Scattered Views for Coherent 3D World Generation",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34098v1",
+    "title": "Whose Side Are You On? A Framework and Benchmark for Assessing LLM Political Stances through Politicians Social Media Posts",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34099v1",
+    "title": "Will AI Replace Juniors? How Task Complexity Reduces Automation Risk",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34101v1",
+    "title": "AlignPre: Skill-Aligned Post-Training for Latent-Free Generative Precipitation Nowcasting",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34104v1",
+    "title": "Do Machine Learning Ensembles Beat Published Quotas? Target Parameterization, Censored Baselines, and Conformal Intervals Under Admissions Reform",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34106v1",
+    "title": "SysBio-SR: Benchmarking Symbolic Regression for Trajectory Fidelity and Mechanism Recovery in Systems Biology",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34112v1",
+    "title": "Not Every Input Needs Everything: Unifying Expert Gating, Model Cascades, and Agent Orchestration",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34113v1",
+    "title": "A Robust Optimization Framework for Energy System Capacity Expansion under Line Outage Uncertainty",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.34121v1",
+    "title": "Unstable Action Boundaries in Lethal Drone Agents",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34122v1",
+    "title": "MUSE: Multi-Task Uncertainty-Aware Self-Supervised Encoder for mmWave ISAC",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34123v1",
+    "title": "Scaled Coordinate Descent for Convex Quadratic Programs",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.34126v1",
+    "title": "Out of Sight, Not Out of Clues: Can Video LLMs Guess from Partial Evidence?",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34128v1",
+    "title": "FoundSurface: Feedforward Ray-Based 3D Scene Surface Reconstruction from Unposed Images",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34130v1",
+    "title": "WorldPhy: Benchmarking Fine-Grained Physical Plausibility of World Models in Robotics",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34142v1",
+    "title": "Reproducer Synthesis for AI-Reported Bugs in the Linux Kernel",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34147v1",
+    "title": "Letting Models Manage Their Own Context: Where We Stand",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34152v1",
+    "title": "Lost in the Grid: Where Multimodal LLMs Fail Between Seeing and Planning",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34154v1",
+    "title": "When High Capacity Becomes Undeployable: Pore-Filling Constraints for Multi-Objective Optimization of Direct Air Capture Sorbents",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.34158v1",
+    "title": "Strategic and Robust Task Allocation for Combat Objectives in Adversarial Multi-Agent Environments",
+    "category": "cs.LG"
+  },
+  {
+    "id": "2611.34169v1",
+    "title": "Multi-view fnirs identifies neurophysiological subtypes in post-stroke aphasia",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34181v1",
+    "title": "Agentic-Level Adversarial Purification: Revisiting Diffusion Purifiers on Native-Resolution Agentic Inputs",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34184v1",
+    "title": "Hierarchical Semantic Learning for Multimodal Sentiment Analysis with Missing Modalities",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34188v1",
+    "title": "MINE: A Training-Free Defense against Indirect Prompt Injection via Mutual Information and Embedding Variance",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34190v1",
+    "title": "SOLO: Towards Sample-Faithful and Detectable LLM Watermarking under Repeated Sampling via Content-Anchored Single-Owner Contexts",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34192v1",
+    "title": "Time-consistency of cash-subadditive risk measures: The infimal cocycle property",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.34207v1",
+    "title": "Beyond Logits: Coherent Hallucination Mitigation via Attention Contrastive Decoding",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34215v1",
+    "title": "PROVE: Mitigating Long-Horizon LLM Collusion with Reinforcement Learning from Verified Evidence",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34218v1",
+    "title": "GeoCAM: Self-Supervised Sonar-Optical Representation Learning via Geographic Overlap Supervision",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34222v1",
+    "title": "The Socratic PAUSE: safeguarding scientific judgement at AI speed",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34230v1",
+    "title": "Weakly Conditioned Diffusion Model Augmentation for Prostate Segmentation",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34247v1",
+    "title": "Did the Model Forecast It, or Already Know It? Evaluating Large Language Models for Novel Drug-Target Prioritisation with a Temporal Knowledge-Graph Oracle",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34248v1",
+    "title": "EXPOSURE: Explaining Sources of Uncertainty in Reinforcement Learning",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34249v1",
+    "title": "Navigent: A Geometry-Grounded Agentic Framework for Vision Language Navigation",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34250v1",
+    "title": "MedSkill-E$^{2}$: Evaluating and Evolving Skills for Medical Agents",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34254v1",
+    "title": "Crucible: Evaluating LLM Agents in Executable Chemistry Research Environments",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34264v1",
+    "title": "Prophet Inequalities for Mixtures of I.I.D. Random Variables",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.34270v1",
+    "title": "LLM-coupled interpretable tool wear monitoring with multi-evidence reasoning in CNC machining",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34275v1",
+    "title": "LatentCP-DPO: Conformal Pessimism for DPO with Finite-Sample Guarantees",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34278v1",
+    "title": "Latent-in-the-Middle: On the Security of Cross-Model Latent Communication in Multi-Agent Systems",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34292v1",
+    "title": "WebVibe: Multimodal Interactive Website Generation via Reverse Synthesis and Visual Self-Distillation",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34298v1",
+    "title": "RAP: Radial-Angular Random Projection for Hyperbolic Representations",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34322v1",
+    "title": "The cost of being seen as AI in group bargaining",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34327v1",
+    "title": "MeterRouter: Budget-Aware Dynamic Routing for Multi-Agent Systems",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34331v1",
+    "title": "Puzzling-Bench: Evaluating Language Models on 23,777 Human-Written Puzzles with Community-Verified Answers",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34351v1",
+    "title": "Inverse Reinforcement Learning with State-Dependent Foresight for Human Decision-Making",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34352v1",
+    "title": "Beyond Natural-Language Instructions: Temporal Logic as a Task Language for VLA Models with Visual-Logical Fusion",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.34366v1",
+    "title": "ConTra: A Training Framework for Effective Contextual Retrieval via Prefix Generation",
+    "category": "cs.AI"
+  },
+  {
+    "id": "2611.34403v1",
+    "title": "Recoverability policy editing for closed-loop safety in autonomous driving",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.34408v1",
+    "title": "Embodied Lower-limb Exoskeleton Assistance: Survey, Challenges, and Perspectives",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.34416v1",
+    "title": "CHASE: Curiosity-Guided Skill Acquisition for Embodied Task Execution",
+    "category": "cs.RO"
+  },
+  {
+    "id": "2611.34457v1",
+    "title": "ProxyGenBench: Benchmarking Proxy-Guided Video Generation",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.34461v1",
+    "title": "SceneDesigner++: A Unified 9-DoF Pose Control Framework for T2I and T2V Generation",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.34465v1",
+    "title": "Evidence-Aligned Benchmarking and Learning for Medical Video Language Models",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.34467v1",
+    "title": "Attacking Hard-Label Large Vision-Language Models with Model-Sensitive Adversarial Patch Designs",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.34761v1",
+    "title": "Time-optimal travel driven by two vector fields on a Riemannian manifold",
+    "category": "math.OC"
+  },
+  {
+    "id": "2611.34843v1",
+    "title": "Probing Visual Idiosyncrasies in Text-to-Image Models",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.34849v1",
+    "title": "Real2SimLab: A Unified Platform for Real-to-Simulation Transfer",
+    "category": "cs.CV"
+  },
+  {
+    "id": "2611.34866v1",
+    "title": "Adaptive Control Barrier Functions for Nonlinear Singularly Perturbed Systems",
+    "category": "math.OC"
+  }
+]

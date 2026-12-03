@@ -394,6 +394,44 @@ bool ggml_webgpu_correctness_probe(webgpu_context ctx) {
     // an action failure is not a worker abort: the catch that signals abort is untouched
     expect(patch).not.toMatch(/^[+-].*(handleError|signal\.abort)/m);
   });
+
+  it('builds the PLaMo tokenizer tables from one map and leaves encode alone', () => {
+    const patch = readFileSync(
+      new URL('../scripts/wllama/patches/0019-plamo-tokenizer-table-build.patch', import.meta.url),
+      'utf8',
+    );
+    // one map replaces the three, and a string that is only a byte token still gets no rows
+    expect(patch).toContain('+        std::unordered_map<std::string, piece_info> pieces;');
+    expect(patch).toContain(
+      'return (it != pieces.end() && it->second.is_suffix) ? &it->second : nullptr;',
+    );
+    // a later token with the same text still wins, and a suffix does not take a token's score
+    expect(patch).toContain('+            token.score     = entry.score;');
+    expect(patch).toContain('+                pieces[piece].is_suffix = true;');
+    // the order of the reversed strings: read from the end, bytes as unsigned
+    expect(patch).toContain(
+      'a->first.rbegin(), a->first.rend(), b->first.rbegin(), b->first.rend(),',
+    );
+    expect(patch).toContain('static_cast<unsigned char>(x) < static_cast<unsigned char>(y)');
+    // the empty suffix joins the list after the suffixes of the tokens, so a token without
+    // text lists it twice, as the old code did
+    expect(patch).toContain(
+      '+        suffix_entry & empty = *pieces.try_emplace(std::string()).first;\n+        empty.second.is_suffix = true;\n+        suffixes.push_back(&empty);',
+    );
+    // a row points at the first row of its piece, which is known only after the last suffix
+    expect(patch).toContain('+        table_.resize(rows.size());');
+    expect(patch).toContain('+                row[TABLE_PIECE_ID] = found->suffix_id;');
+    // the score is rounded by the line that was there
+    expect(patch).toContain(
+      '\n                     static_cast<int32_t>(std::round(score * 1e4)) : INVALID_SCORE;',
+    );
+    // the rows have a fixed size, and nothing that reads them is touched
+    expect(patch).toContain(
+      '-    std::vector<std::vector<int32_t>> table_;\n+    std::vector<std::array<int32_t, 4>> table_;',
+    );
+    expect(patch).not.toMatch(/^[+-].*encode/m);
+    expect(patch.match(/^diff --git /gm)).toHaveLength(1);
+  });
 });
 
 /**

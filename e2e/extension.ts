@@ -77,9 +77,17 @@ export async function launchExtension(
     '--no-first-run',
     '--disable-default-apps',
   ];
+  const processLocale = lang === 'ja' ? 'ja_JP.UTF-8' : 'en_US.UTF-8';
   const context = await chromium.launchPersistentContext(profileDirectory, {
     headless: false,
-    ...(lang === 'en-US' ? { locale: 'en-US' } : {}),
+    locale: lang,
+    // Chromium on Linux derives chrome.i18n.getUILanguage() from the process locale,
+    // while Playwright's locale only covers navigator.language and Accept-Language.
+    env: {
+      ...process.env,
+      LANG: processLocale,
+      LC_ALL: processLocale,
+    },
     ...(options.recordVideoDir
       ? {
           recordVideo: {

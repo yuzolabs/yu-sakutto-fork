@@ -1,12 +1,30 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import {
+  collectShadowRoots,
   countTranslatableBlocks,
   isProsePre,
   isTranslationExcluded,
   isTypedTextSelection,
   listTranslatableBlocks,
 } from '@/dom/blocks';
+
+describe('shadow roots of the page', () => {
+  it('lists nested open roots and leaves our own elements alone', () => {
+    document.body.innerHTML =
+      '<p>Text</p><page-card></page-card><sakutto-pop></sakutto-pop>' +
+      '<sakutto-bar><div id="inside-ours"></div></sakutto-bar>';
+    const outer = document.querySelector('page-card')!.attachShadow({ mode: 'open' });
+    const chip = document.createElement('page-chip');
+    outer.append(chip);
+    const nested = chip.attachShadow({ mode: 'open' });
+    // Our own popover has a root, and so does an element inside our bar: neither is the page's.
+    document.querySelector('sakutto-pop')!.attachShadow({ mode: 'open' });
+    document.querySelector('#inside-ours')!.attachShadow({ mode: 'open' });
+
+    expect(collectShadowRoots(document)).toEqual([outer, nested]);
+  });
+});
 
 describe('translatable blocks', () => {
   it('counts leaf blocks once and skips excluded content', () => {

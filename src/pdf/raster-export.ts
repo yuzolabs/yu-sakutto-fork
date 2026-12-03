@@ -10,6 +10,8 @@
  * the exported bitmap pixels, so a vertical cover keeps its rotation and its columns.
  */
 
+import { PDF_PAPER_COLOR } from './render';
+
 export interface RasterStageOptions {
   /** The translated pane stage, including its cover layer. */
   stage: HTMLElement;
@@ -50,14 +52,10 @@ function paintCover(
   width: number,
   height: number,
   factor: number,
+  layer: 'background' | 'text',
 ): void {
   const computed = typeof getComputedStyle === 'function' ? getComputedStyle(node) : null;
   const angle = rotationOf(node.style.transform || computed?.transform || undefined);
-  const background = computed?.backgroundColor ?? '#ffffff';
-  const opaque =
-    background.length > 0 &&
-    background !== 'transparent' &&
-    !/^rgba\([^)]*,\s*0\s*\)$/u.test(background);
 
   const cutX = (px(node.dataset.floatCutX) ?? 0) * factor;
   const cutY = (px(node.dataset.floatCutY) ?? 0) * factor;
@@ -81,9 +79,11 @@ function paintCover(
   }
   context.clip();
 
-  if (opaque) {
-    context.fillStyle = background;
+  if (layer === 'background') {
+    context.fillStyle = PDF_PAPER_COLOR;
     context.fillRect(0, 0, width, height);
+    context.restore();
+    return;
   }
 
   const lines = (node.textContent ?? '').split(/\r?\n/u);
@@ -137,7 +137,7 @@ function paintCover(
     const fade = Math.max(1, (px(computed?.fontSize) ?? 12) * factor * 1.2);
     const gradient = context.createLinearGradient(0, height - fade, 0, height);
     gradient.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    gradient.addColorStop(1, '#ffffff');
+    gradient.addColorStop(1, PDF_PAPER_COLOR);
     context.fillStyle = gradient;
     context.fillRect(0, height - fade, width, fade);
   }
@@ -158,7 +158,7 @@ export function rasterizeStage(options: RasterStageOptions): HTMLCanvasElement {
   const context = output.getContext('2d');
   if (!context) return output;
 
-  context.fillStyle = '#ffffff';
+  context.fillStyle = PDF_PAPER_COLOR;
   context.fillRect(0, 0, output.width, output.height);
   context.drawImage(options.base, 0, 0, output.width, output.height);
 
@@ -168,13 +168,25 @@ export function rasterizeStage(options: RasterStageOptions): HTMLCanvasElement {
   context.beginPath();
   context.rect(0, 0, output.width, output.height);
   context.clip();
-  for (const node of options.stage.querySelectorAll<HTMLElement>('.sakutto-cover')) {
-    const x = px(node.style.left) ?? node.offsetLeft;
-    const y = px(node.style.top) ?? node.offsetTop;
-    const width = px(node.style.width) ?? node.offsetWidth;
-    const height = px(node.style.height) ?? node.offsetHeight;
-    if (width <= 0 || height <= 0) continue;
-    paintCover(context, node, x * factor, y * factor, width * factor, height * factor, factor);
+  const covers = options.stage.querySelectorAll<HTMLElement>('.sakutto-cover');
+  for (const layer of ['background', 'text'] as const) {
+    for (const node of covers) {
+      const x = px(node.style.left) ?? node.offsetLeft;
+      const y = px(node.style.top) ?? node.offsetTop;
+      const width = px(node.style.width) ?? node.offsetWidth;
+      const height = px(node.style.height) ?? node.offsetHeight;
+      if (width <= 0 || height <= 0) continue;
+      paintCover(
+        context,
+        node,
+        x * factor,
+        y * factor,
+        width * factor,
+        height * factor,
+        factor,
+        layer,
+      );
+    }
   }
   context.restore();
   return output;

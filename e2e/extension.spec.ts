@@ -13,6 +13,30 @@ test.describe('built extension', () => {
     }
   });
 
+  test('uses the requested browser locale', async () => {
+    for (const lang of ['en-US', 'ja'] as const) {
+      const extension = await loadExtension(lang);
+      try {
+        const page = await extension.context.newPage();
+        await page.goto('about:blank');
+        expect(await page.evaluate(() => navigator.language)).toBe(lang);
+        expect(
+          await extension.worker.evaluate(() => {
+            const chrome = (
+              globalThis as unknown as {
+                chrome: { i18n: { getUILanguage(): string } };
+              }
+            ).chrome;
+            return chrome.i18n.getUILanguage();
+          }),
+        ).toBe(lang);
+        await page.close();
+      } finally {
+        await extension.close();
+      }
+    }
+  });
+
   test('renders the popup, options, typed and onboarding pages in English', async () => {
     const extension = await loadExtension('en-US');
     try {

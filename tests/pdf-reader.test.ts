@@ -1672,6 +1672,10 @@ describe('PdfReader viewport observer', () => {
     const cover = host.querySelector('.sakutto-cover');
     expect(cover).toBeInstanceOf(HTMLElement);
     if (!(cover instanceof HTMLElement)) throw new Error('expected cover');
+    const background = host.querySelector<HTMLElement>('.sakutto-cover-background');
+    expect(background?.getAttribute('aria-hidden')).toBe('true');
+    expect(background?.style.clipPath).toBe(cover.style.clipPath);
+    expect(background?.style.height).toBe(cover.style.height);
     expect(cover.style.clipPath).toMatch(/^polygon\(/u);
     expect(cover.style.textAlign).toBe('start');
     const spacers = cover.querySelectorAll('span');

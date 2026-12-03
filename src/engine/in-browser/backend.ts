@@ -23,6 +23,17 @@ const WEBGPU_SLOTS_PLAIN = 4;
 const WEBGPU_SLOTS_CONSERVATIVE = 1;
 // llama.cpp divides n_ctx across parallel slots. A piece of text fits well inside 1024.
 const WEBGPU_CONTEXT_PER_SLOT = 1024;
+/**
+ * CPU threads beside a WebGPU load. Every layer is on the GPU, so the CPU has little to do in
+ * a decode step, and llama.cpp's worker threads spend the rest of it spinning: ggml polls for
+ * the next graph before it sleeps, and its pause hint compiles to nothing in WASM. Eight
+ * threads used 6.7 s of CPU in the engine process for a 1.9 s translation of the long-article
+ * fixture; one thread used 1.0 s. Nothing got slower: first text, viewport and full page on
+ * five fixtures and eight saved real pages stayed inside the run-to-run spread, and the engine
+ * alone returned the same texts in the same time with 16, 4 and 1 slots (RTX 4090, interleaved
+ * rounds). Firefox already runs WebGPU with one thread, because it has no shared memory.
+ */
+const WEBGPU_THREADS = 1;
 
 /**
  * Whether the scheduler runs in its `staged` mode, where after a staged start a free slot
@@ -63,6 +74,11 @@ export interface BackendSelection {
   nParallel: number;
   nCtx: number;
   sharedMemory?: boolean;
+  /**
+   * WebGPU only: the threads this machine gives a CPU load. `nThreads` is one beside the GPU,
+   * so a fallback to the CPU cannot read the size of the machine from it.
+   */
+  cpuThreads?: number;
 }
 
 function clampThreads(requested: number, hardwareConcurrency: number): number {
@@ -111,7 +127,8 @@ export function selectBackend(probe: BackendProbe): BackendSelection {
         tier: 'g',
         backend: 'webgpu',
         nGpuLayers: WEBGPU_ALL_LAYERS,
-        nThreads: probe.sharedMemory === false ? 1 : clampThreads(8, probe.hardwareConcurrency),
+        nThreads: WEBGPU_THREADS,
+        cpuThreads: clampThreads(8, probe.hardwareConcurrency),
         nParallel: slots,
         nCtx: WEBGPU_CONTEXT_PER_SLOT * slots,
       },
@@ -193,7 +210,7 @@ export function cpuFallback(selection: BackendSelection): BackendSelection | nul
   if (selection.backend === 'cpu-wasm') return null;
   return selectBackend({
     webgpu: false,
-    hardwareConcurrency: selection.nThreads,
+    hardwareConcurrency: selection.cpuThreads ?? selection.nThreads,
     ...(selection.sharedMemory === undefined ? {} : { sharedMemory: selection.sharedMemory }),
   });
 }

@@ -113,6 +113,22 @@ function runtimeSet(overrides: Record<string, unknown> = {}): Record<string, unk
   };
 }
 
+function sourceSet(requestId: string): Record<string, unknown> {
+  return {
+    type: 'source-set',
+    requestId,
+    engineSource: 'in-browser',
+    localServer: {
+      url: 'http://127.0.0.1:8080/v1',
+      model: '',
+      apiKey: '',
+      timeoutMs: 120_000,
+      allowRemote: false,
+      parallel: 4,
+    },
+  };
+}
+
 function ocrImage() {
   return encodeOcrImage({ width: 1, height: 1, data: new Uint8ClampedArray(4) });
 }
@@ -1314,6 +1330,77 @@ describe('EngineHost', () => {
 
     expect(reset).not.toHaveBeenCalled();
     expect(unload).not.toHaveBeenCalled();
+  });
+
+  it('counts the idle release from the last use, not from a settings push', async () => {
+    vi.useFakeTimers();
+    try {
+      const { services, unload, reset } = createServices();
+      services.router.translate = async function* () {
+        yield { id: 'a', final: 'x', engine: 'plamo' };
+      } as never;
+      const host = createHost(services, 5 * 60 * 1000);
+      const port = new FakePort();
+      host.handlePort(port.port);
+
+      port.emit({
+        type: 'translate',
+        requestId: 'r1',
+        segments: [{ id: 'a', text: 'Hello.' }],
+        options: serializeTranslateOptions(options()),
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      // A tab that finishes loading restarts the service worker, and every new worker
+      // connects and pushes the source and the runtime settings again.
+      for (let minute = 1; minute <= 4; minute += 1) {
+        await vi.advanceTimersByTimeAsync(60_000);
+        const reconnected = new FakePort();
+        host.handlePort(reconnected.port);
+        reconnected.emit(sourceSet(`source-${String(minute)}`));
+        reconnected.emit(runtimeSet({ requestId: `runtime-${String(minute)}` }));
+        await vi.advanceTimersByTimeAsync(0);
+      }
+      expect(unload).not.toHaveBeenCalled();
+
+      // Five minutes after the translation, although the last push was a minute ago.
+      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(reset).toHaveBeenCalledTimes(1);
+      expect(unload).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('applies a shorter idle setting from the last use', async () => {
+    vi.useFakeTimers();
+    try {
+      const { services, unload } = createServices();
+      services.router.translate = async function* () {
+        yield { id: 'a', final: 'x', engine: 'plamo' };
+      } as never;
+      const host = createHost(services, 5 * 60 * 1000);
+      const port = new FakePort();
+      host.handlePort(port.port);
+
+      port.emit({
+        type: 'translate',
+        requestId: 'r1',
+        segments: [{ id: 'a', text: 'Hello.' }],
+        options: serializeTranslateOptions(options()),
+      });
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+      expect(unload).not.toHaveBeenCalled();
+
+      // Two minutes have passed, so "after one minute" is already due.
+      port.emit(runtimeSet({ idleMinutes: 1, requestId: 'shorter' }));
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(unload).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('prewarms from the pushed snapshot when chrome.storage is missing', async () => {

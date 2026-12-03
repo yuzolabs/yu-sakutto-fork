@@ -16,7 +16,7 @@ import { CJK_MAJORITY, cjkRatio } from './fonts';
 // Layout deliberately keeps the Latin word counter. A CJK run inside a drawing is an artwork
 // label ("図1", "温度計"), and promoting it to prose would translate the figure. The CJK sentence
 // test lives in `hasTranslatableProse`, which the echo guards in language.ts and session.ts use.
-import { hasSourceProse } from './prose-detect';
+import { hasSourceProse, hasTranslatableProse } from './prose-detect';
 import { SEGMENT_GAP, isRotated, lineFrom, type TextLine, type TextPiece } from './lines';
 
 /** What kind of thing a block is, which decides its priority and how tightly it is fitted. */
@@ -354,10 +354,26 @@ export function layoutPage(
       ? (chooseGutter(clean, unit)?.at ?? chooseStaggeredGutter(clean, unit)?.at)
       : undefined;
 
+  const listings = numberedPseudocodeListings(clean, unit, pageGutter);
+  const listingLines = new Set(listings.flat());
+  for (const listing of pseudocodeListingsWithHeaders(clean, listingLines, pageGutter)) {
+    listings.push(listing);
+    for (const line of listing) listingLines.add(line);
+  }
   if (clean.length > 0) {
-    for (const region of cutRegions(clean, unit)) {
+    for (const region of cutRegions(
+      clean.filter((line) => !listingLines.has(line)),
+      unit,
+    )) {
       appendRegionBlocks(region, bodySize, blocks, figures, pageHeight, pageIndex, pageGutter);
     }
+  }
+  for (const listing of listings) {
+    const box = unionBox(listing.map((line) => line.box));
+    if (!box) continue;
+    const column = pageGutter !== undefined && box.x >= pageGutter ? 1 : 0;
+    const block = buildBlock(listing, box, column, bodySize, figures, box.x, pageHeight, pageIndex);
+    if (block) blocks.push({ ...block, role: 'code' });
   }
   assignLeftoverLines(
     lines,
@@ -658,7 +674,7 @@ function cut(lines: readonly TextLine[], unit: number, room: Box, column: number
   // cutting there would read each of them as an independent column of half-cells.
   if (looksLikeTable(lines)) return [{ lines: [...lines], room: roomOf(lines, room), column }];
 
-  const gutter = chooseGutter(lines, unit);
+  const gutter = chooseGutter(lines, unit) ?? chooseReferenceGutter(lines, unit);
   if (gutter !== null) {
     const left = lines.filter((line) => boxRight(line.box) <= gutter.at + 0.5);
     const right = lines.filter((line) => line.box.x >= gutter.at - 0.5);
@@ -770,6 +786,31 @@ function chooseStaggeredGutter(lines: readonly TextLine[], unit: number): { at: 
   const bestStaggered = staggered[0];
   if (!bestStaggered) return null;
   return { at: bestStaggered.at };
+}
+
+// A bibliography may wrap immediately after a short author name, e.g. "[27] G. Traving,".
+const REFERENCE_AUTHOR_LINE = /^\s*\[\d+\]\s+(?:\p{L}\.\s*)+\p{L}[\p{L}\p{M}'’–-]+[,、]\s*$/u;
+
+/** Repeated reference starts on both sides can mark a gutter despite staggered baselines. */
+function chooseReferenceGutter(lines: readonly TextLine[], unit: number): { at: number } | null {
+  // PDF extraction can put a bare array index on its own line without a math font.
+  // Require prose or the start of a bibliographic author list before using that line as evidence.
+  const references = lines.filter(
+    (line) =>
+      isReferenceLine(line.text) &&
+      line.mathRatio < EQUATION_LINE_SHARE &&
+      (hasTranslatableProse(line.text) || REFERENCE_AUTHOR_LINE.test(line.text)),
+  );
+  const minReferencesPerColumn = 2;
+  if (references.length < minReferencesPerColumn * 2) return null;
+  const gutter = chooseStaggeredGutter(lines, unit);
+  if (!gutter) return null;
+  const left = references.filter((line) => boxRight(line.box) <= gutter.at + 0.5);
+  const right = references.filter((line) => line.box.x >= gutter.at - 0.5);
+  // An in-text citation can start a wrapped prose line and look like one reference.
+  return left.length >= minReferencesPerColumn && right.length >= minReferencesPerColumn
+    ? gutter
+    : null;
 }
 
 function boxTo(room: Box, at: number, lines: readonly TextLine[]): Box {
@@ -1749,7 +1790,19 @@ function proseObstacleBetween(
     if (between.baseline <= top + 0.35) continue;
     if (between.baseline >= foot - 0.35) continue;
     if (boxRight(between.box) < left + 6 || between.box.x > right - 6) continue;
-    if (between.mathRatio >= EQUATION_LINE_SHARE) return true;
+    const mathObstacle = between.mathRatio >= EQUATION_LINE_SHARE;
+    // A raised script attached to the next row can make the source boxes overlap. Splitting
+    // there leaves a lone line whose inline assignment can be mistaken for a code listing.
+    if (
+      mathObstacle &&
+      boxBottom(previous.box) > line.box.y &&
+      between.pieces.length > 0 &&
+      between.pieces.every((piece) => line.pieces.includes(piece)) &&
+      looksLikeCodeLine(line.text)
+    ) {
+      continue;
+    }
+    if (mathObstacle) return true;
     if (isEquation([between], columnLeft)) return true;
     if (/^\(\d+\)$/u.test(between.text.trim())) return true;
     if (/^(?:Precision|Recall)\s*=/iu.test(between.text.trim())) return true;
@@ -2762,6 +2815,281 @@ function roleOf(
   if (bold && lines.length <= 2) return 'heading';
   if (lines.length === 1 && text.length <= 32 && !/[.!?]$/u.test(text)) return 'label';
   return 'prose';
+}
+
+const LISTING_NUMBER = /^(\d+)(?:\s+|:\s*|\.\s+|$)/u;
+// A control header can end in "then"; a sentence that continues with an instruction usually
+// belongs to a numbered procedure. Allow the common single-line code exits explicitly.
+const LISTING_CONTROL =
+  /^(?:(?:for(?:each)?|while)\s+.+\bdo|(?:else\s+)?if\s+.+\bthen(?:\s+(?:return|break|continue)\b[^.!?]*?)?|else)\s*[:;]?\s*(?:(?:\/\*|\/\/|[#⊲▷⊳]).*)?$/iu;
+const LISTING_RETURN = /^return\b(?!\s+to\b)/iu;
+const LISTING_COMMENT = /(?:^|\s)(?:\/\*|\/\/|[⊲▷⊳])|^#(?:\s|$)/u;
+const LISTING_INPUT = /^(?:input|require)\s*:/iu;
+const LISTING_OUTPUT = /^(?:output|ensure)\s*:/iu;
+const LISTING_OPENER = /^(for(?:each)?|while|if)\b/iu;
+const LISTING_END = /^end\s+(for|while|if)\s*;?$/iu;
+
+function numberedPseudocodeListings(
+  lines: readonly TextLine[],
+  pageUnit: number,
+  gutter: number | undefined,
+): TextLine[][] {
+  const ordered = [...lines].sort((a, b) => a.baseline - b.baseline || a.box.x - b.box.x);
+  const numbered = ordered.flatMap((line) => {
+    const text = line.text.trim();
+    const prefix = LISTING_NUMBER.exec(text);
+    if (!prefix) return [];
+    return [{ line, number: Number(prefix[1]), instruction: text.slice(prefix[0].length) }];
+  });
+  const listings: TextLine[][] = [];
+  const examined = new Set<TextLine>();
+  for (const [index, first] of numbered.entries()) {
+    if (examined.has(first.line)) continue;
+    const unit = Math.max(pageUnit, first.line.height);
+    const run = [first];
+    let last = first;
+    for (let i = index + 1; i < numbered.length; i += 1) {
+      const next = numbered[i];
+      if (!next) break;
+      const gap = next.line.baseline - last.line.baseline;
+      if (gap > unit * 3.5) break;
+      if (
+        gap > unit * 0.5 &&
+        next.number === last.number + 1 &&
+        Math.abs(next.line.box.x - first.line.box.x) <= unit
+      ) {
+        run.push(next);
+        last = next;
+      }
+    }
+    if (run.length < 10) continue;
+    for (const row of run) examined.add(row.line);
+
+    // PDF extraction can separate the line number from its instruction.
+    const instructionLines = run.map((row) => {
+      if (row.instruction) return row.line;
+      return ordered
+        .filter(
+          (line) =>
+            Math.abs(line.baseline - row.line.baseline) <= unit * 0.35 &&
+            line.box.x >= boxRight(row.line.box) &&
+            line.box.x <= boxRight(row.line.box) + unit * 9,
+        )
+        .sort((a, b) => a.box.x - b.box.x)[0];
+    });
+    const instructions = run.map(
+      (row, i) => row.instruction || instructionLines[i]?.text.trim() || '',
+    );
+    const instructionRight = Math.max(
+      ...run.map(({ line }, i) => boxRight(instructionLines[i]?.box ?? line.box)),
+    );
+    // A gutter between the number and instruction is internal to the listing.
+    const laneRight =
+      gutter !== undefined && gutter > first.line.box.x + unit * 12
+        ? Math.min(gutter, instructionRight + unit * 2)
+        : instructionRight + unit * 2;
+    const inLane = (line: TextLine) =>
+      line.box.x >= first.line.box.x - unit && line.box.x < laneRight;
+    const lane = ordered.filter(inLane);
+    const hasControl = run.some(({ line }, i) => {
+      const text = instructions[i] ?? '';
+      if (!LISTING_CONTROL.test(text)) return false;
+      if (!/\bthen$/iu.test(text)) return true;
+      const nextBaseline = run[i + 1]?.line.baseline ?? Infinity;
+      // A PDF may wrap the conclusion of an ordinary if-sentence onto an unnumbered row.
+      const continuation = lane.find(
+        (row) =>
+          row.baseline > line.baseline + unit * 0.35 &&
+          row.baseline < nextBaseline - unit * 0.35 &&
+          row.baseline - line.baseline <= unit * 1.5 &&
+          /^\p{Ll}/u.test(row.text.trim()),
+      );
+      return !continuation || !looksLikeEnglishProse(`${text} ${continuation.text.trim()}`);
+    });
+    if (!hasControl) continue;
+
+    const lastEdge = last.line.baseline + unit * 0.35;
+    const body = lane.filter(
+      (line) =>
+        line.baseline >= first.line.baseline - unit * 0.35 &&
+        line.baseline <= lastEdge &&
+        (run.some((row) => Math.abs(line.baseline - row.line.baseline) <= unit * 0.35) ||
+          line.box.x >= first.line.box.x + unit ||
+          LISTING_COMMENT.test(line.text.trim()) ||
+          line.text.trimStart().startsWith('*/')),
+    );
+    if (
+      !instructions.some(
+        (text) =>
+          (LISTING_RETURN.test(text) && !/[.!?]$/u.test(text) && !looksLikeEnglishProse(text)) ||
+          LISTING_COMMENT.test(text),
+      ) &&
+      !body.some((line) => LISTING_COMMENT.test(line.text.trim()))
+    )
+      continue;
+
+    const headers = listingHeaderLines(lane, first.line, unit);
+    const tail = listingReturnContinuation(lane, last.line, instructions.at(-1) ?? '', unit);
+    listings.push([...headers, ...body, ...tail]);
+  }
+  return listings;
+}
+
+/** Keep closely spaced, indented continuation lines of an unfinished final return. */
+function listingReturnContinuation(
+  lane: readonly TextLine[],
+  last: TextLine,
+  instruction: string,
+  unit: number,
+): TextLine[] {
+  const closesStatement = /[.!?;]\s*$/u;
+  if (
+    !LISTING_RETURN.test(instruction) ||
+    closesStatement.test(instruction) ||
+    LISTING_COMMENT.test(instruction)
+  )
+    return [];
+  const tail: TextLine[] = [];
+  let previous = last;
+  for (const line of lane) {
+    if (line.baseline <= previous.baseline + unit * 0.35) continue;
+    const text = line.text.trim();
+    if (
+      line.baseline - previous.baseline > unit * 1.5 ||
+      line.box.x < last.box.x + unit * 0.5 ||
+      !/^\p{Ll}/u.test(text)
+    )
+      break;
+    tail.push(line);
+    if (closesStatement.test(text)) break;
+    previous = line;
+  }
+  return tail;
+}
+
+/** Recognize a short or unnumbered listing when its headers introduce explicit code structure. */
+function pseudocodeListingsWithHeaders(
+  lines: readonly TextLine[],
+  claimed: ReadonlySet<TextLine>,
+  gutter: number | undefined,
+): TextLine[][] {
+  const ordered = [...lines].sort((a, b) => a.baseline - b.baseline || a.box.x - b.box.x);
+  const instruction = (line: TextLine) => line.text.trim().replace(LISTING_NUMBER, '');
+  const listings: TextLine[][] = [];
+  for (const [index, input] of ordered.entries()) {
+    if (claimed.has(input) || !LISTING_INPUT.test(instruction(input))) continue;
+    const unit = Math.max(1, input.height);
+    const right =
+      gutter !== undefined && gutter > input.box.x + unit * 12 ? gutter : input.box.x + unit * 24;
+    const candidate = [input];
+    const scopes: string[] = [];
+    let output = false;
+    let adjacentHeaders = true;
+    let previous = input;
+    let confirmed = false;
+    const lane = ordered
+      .slice(index + 1)
+      .filter((line) => line.box.x >= input.box.x - unit && line.box.x < right);
+    for (const [offset, line] of lane.entries()) {
+      const text = instruction(line);
+      if (
+        claimed.has(line) ||
+        line.baseline - previous.baseline > unit * 3.5 ||
+        LISTING_INPUT.test(text) ||
+        isCaptionLine(text) ||
+        isStandaloneSectionHeading(text)
+      )
+        break;
+      const opens = LISTING_CONTROL.test(text) ? LISTING_OPENER.exec(text)?.[1] : undefined;
+      const closes = LISTING_END.exec(text)?.[1]?.toLowerCase();
+      if (LISTING_OUTPUT.test(text)) {
+        if (output) break;
+        output = true;
+      } else if (opens) {
+        if (!output) break;
+        scopes.push(opens.toLowerCase().replace('foreach', 'for'));
+        // An inline pseudocode comment also identifies a loop with a single body line.
+        const following = lane[offset + 1];
+        if (
+          scopes.length === 1 &&
+          adjacentHeaders &&
+          /\s[⊲▷⊳]/u.test(text) &&
+          following &&
+          !claimed.has(following) &&
+          following.baseline - line.baseline <= unit * 1.5 &&
+          /^(?:add|append|keep|return|set|update)\b/iu.test(instruction(following))
+        ) {
+          candidate.push(line, following);
+          confirmed = true;
+          break;
+        }
+      } else if (closes) {
+        if (scopes.pop() !== closes) break;
+        if (scopes.length === 0) {
+          candidate.push(line);
+          const following = lane[offset + 1];
+          if (
+            following &&
+            !claimed.has(following) &&
+            following.baseline - line.baseline <= unit * 1.5 &&
+            Math.abs(following.box.x - line.box.x) <= unit &&
+            LISTING_RETURN.test(instruction(following)) &&
+            !looksLikeEnglishProse(instruction(following))
+          )
+            candidate.push(following);
+          confirmed = true;
+          break;
+        }
+      } else if (
+        output &&
+        scopes.length === 0 &&
+        !LISTING_COMMENT.test(text) &&
+        (looksLikeEnglishProse(text) ||
+          (endsSentence(text) && !text.endsWith(':') && hasWords(text) && !looksLikeCodeLine(text)))
+      ) {
+        // A complete prose sentence ends the header range. A later balanced loop can
+        // still be kept on its own.
+        candidate.length = 0;
+        adjacentHeaders = false;
+        previous = line;
+        continue;
+      }
+      if (adjacentHeaders || scopes.length > 0) candidate.push(line);
+      previous = line;
+    }
+    if (confirmed) listings.push(candidate);
+  }
+  return listings;
+}
+
+/** Include a nearby pair of input/output headings and their hanging continuations. */
+function listingHeaderLines(lane: readonly TextLine[], first: TextLine, unit: number): TextLine[] {
+  const preceding = lane.filter((line) => line.baseline < first.baseline - unit * 0.35);
+  let previous = first;
+  let output: TextLine | undefined;
+  let outputExtent = 0;
+  const included: TextLine[] = [];
+  for (const line of preceding.toReversed()) {
+    const text = line.text.trim();
+    if (previous.baseline - line.baseline > unit * 2) break;
+    if (LISTING_OUTPUT.test(text) && Math.abs(line.box.x - first.box.x) <= unit * 2) {
+      if (output) break;
+      output = line;
+      outputExtent = included.length + 1;
+    } else if (LISTING_INPUT.test(text) && Math.abs(line.box.x - (output ?? first).box.x) <= unit) {
+      return [line, ...included.reverse()];
+    } else if (
+      !LISTING_COMMENT.test(text) &&
+      !text.startsWith('*/') &&
+      (line.box.x < (output ? output.box.x - unit * 0.5 : first.box.x + unit) ||
+        isCaptionLine(text))
+    ) {
+      break;
+    }
+    included.push(line);
+    previous = line;
+  }
+  return included.slice(0, outputExtent).reverse();
 }
 
 /**

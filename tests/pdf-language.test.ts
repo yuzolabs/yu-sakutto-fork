@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isSameLanguage, pdfBlockLanguage, pdfPageLanguage } from '@/pdf/language';
+import {
+  isSameLanguage,
+  pdfBlockLanguage,
+  pdfPageLanguage,
+  splitQuotedReferenceTitle,
+} from '@/pdf/language';
 import type { LayoutBlock } from '@/pdf/layout';
 
 function block(role: LayoutBlock['role'], text: string): LayoutBlock {
@@ -21,6 +26,33 @@ function block(role: LayoutBlock['role'], text: string): LayoutBlock {
 }
 
 describe('pdf language', () => {
+  it.each([
+    ['"The "hello world" problem,"', 'The "hello world" problem'],
+    ['“The “hello world,” problem,”', 'The “hello world,” problem'],
+  ])('extracts the outer title %s and preserves the citation separators', (quoted, title) => {
+    const source = `[2] J.-P. Dupont and A. de Roux, ${quoted} Journal of Examples, 2026.`;
+    const parts = splitQuotedReferenceTitle(source);
+    expect(parts?.title).toBe(title);
+    expect(parts && parts.before + parts.title + parts.after).toBe(source);
+  });
+
+  it.each([
+    '[37] As noted by Smith, "the results are consistent with prior work," and the effect persists.',
+    '[37] A. Smith, "the results are consistent," and the effect persists in 2026.',
+    '[37] A. Smith, "the results are consistent," The effect persists in 2026.',
+    '[37] A. Smith found that the effect persists, "even with these changes," in Journal of Examples, 2026.',
+  ])('does not split numbered prose as a reference title: %s', (source) => {
+    expect(splitQuotedReferenceTitle(source)).toBeNull();
+  });
+
+  it.each(['R. d. S. Santos, et al.', 'A. ˙Ic¸ ¨oz and ¨O. Devran', '——'])(
+    'retains title translation for the author form %s',
+    (authors) => {
+      const source = `[12] ${authors}, “Automated code review in practice,” in 2025 IEEE Conference.`;
+      expect(splitQuotedReferenceTitle(source)?.title).toBe('Automated code review in practice');
+    },
+  );
+
   it('treats English prose as English and skips it when the target is English', () => {
     const text = 'The collector walks the document rather than selecting tags on this page.';
     expect(pdfBlockLanguage(text)).toBe('en');

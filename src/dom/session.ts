@@ -87,6 +87,7 @@ import {
   type ProgressPillState,
 } from './progress-pill';
 import { assessTranslation, stripPlaceholderTokens } from './placeholders';
+import { compactPlaceholders, type PlaceholderWire, type WirePiece } from './placeholder-wire';
 import {
   bandForRect,
   contentKind,
@@ -334,6 +335,10 @@ interface Live {
   plainBreakMap?: PlainTextBreakMap;
   /** Page only: line-by-line X bodies. One entry per request piece, in part order. */
   linePieces?: { lineBreak: string }[];
+  /** The request form of `source`, kept with the source it was made from. */
+  wire?: { source: string; codec: PlaceholderWire | null };
+  /** What has arrived of each piece as the model wrote it, when its request left tags out. */
+  partSent?: string[];
 }
 
 interface InflightBatch {
@@ -1851,6 +1856,7 @@ export class PageSession {
       delete item.fastFlushAt;
       delete item.fastFlushLength;
       const pieces = expandSource(item);
+      delete item.partSent;
       item.partSource = pieces.map((piece) => piece.text.length);
       item.partAlone = pieces.map(
         (piece) => piece.text.includes('\n') || estimateTokens(piece.text) > PACK_SEGMENT_TOKENS,
@@ -1918,19 +1924,29 @@ export class PageSession {
         const item = owners.get(chunk.id);
         if (!item || item.batchToken !== token) continue;
         const index = partIndex(chunk.id);
+        const wire = wireOf(item);
         if (item.state !== 'running') {
           // A line that was finished when the next line of its request began. The request
           // answers for it now; that answer counts where it says something else.
           if (chunk.final !== undefined && this.endedEarly.get(item) === token) {
-            this.correctLine(item, chunk.final, chunk.error === true, token, signal);
+            const final = wire?.expand(chunk.final, wirePiece(item, index, true)) ?? chunk.final;
+            this.correctLine(item, final, chunk.error === true, token, signal);
           }
           continue;
         }
         if (chunk.engine) item.engine = chunk.engine;
         if (chunk.textDelta !== undefined) {
           const firstChunk = item.firstPieceAt === null;
-          const before = chunk.restart === true ? '' : (item.partText[index] ?? '');
-          item.partText[index] = before + chunk.textDelta;
+          if (wire) {
+            // The tags come back for the whole text so far: a chunk can end inside a tag.
+            const sent = item.partSent ?? [];
+            item.partSent = sent;
+            sent[index] = (chunk.restart === true ? '' : (sent[index] ?? '')) + chunk.textDelta;
+            item.partText[index] = wire.expand(sent[index], wirePiece(item, index, false));
+          } else {
+            const before = chunk.restart === true ? '' : (item.partText[index] ?? '');
+            item.partText[index] = before + chunk.textDelta;
+          }
           if (item.firstPieceAt === null && chunk.textDelta.length > 0) {
             this.endLineBefore(batch, item, token);
           }
@@ -1968,7 +1984,8 @@ export class PageSession {
           } else this.queuePaint(item);
         }
         if (chunk.final !== undefined) {
-          item.partText[index] = chunk.final;
+          item.partText[index] =
+            wire?.expand(chunk.final, wirePiece(item, index, true)) ?? chunk.final;
           item.partFinal[index] = true;
           if (chunk.error === true) item.partError[index] = true;
           if (item.partFinal.every(Boolean)) {
@@ -2084,6 +2101,8 @@ export class PageSession {
     item.partText = pieces.map((_, index) =>
       item.partFinal[index] === true ? (item.partText[index] ?? '') : '',
     );
+    // What had arrived of the unfinished pieces goes with their text.
+    delete item.partSent;
     // A shown clause/token fragment is not a finished sentence. Leaving its high-water
     // mark would make the repaint re-write it and reject every retry partial whose text
     // does not extend that fragment, freezing the block until the final settle.
@@ -2132,9 +2151,14 @@ export class PageSession {
       this.publishState();
       return;
     }
+    const wire = wireOf(item);
     item.partText = pieces.map((piece, index) => {
       const text = keep[index] ?? '';
-      return text.length > 0 ? text : piece.text;
+      if (text.length > 0) return text;
+      // The source of the piece, with the tags its request left out.
+      const first = index === 0;
+      const last = index === pieces.length - 1;
+      return wire?.expand(piece.text, { first, last, final: true }) ?? piece.text;
     });
     item.partFinal = item.partText.map(() => true);
     this.complete(item);
@@ -2715,6 +2739,10 @@ export class PageSession {
       return;
     }
     if ((line.partText[0] ?? '').trim().length === 0) return;
+    // The line is whole, so the tags its request left out close here as on a final answer.
+    const sent = line.partSent?.[0];
+    const wire = wireOf(line);
+    if (wire && sent !== undefined) line.partText[0] = wire.expand(sent, wirePiece(line, 0, true));
     line.partFinal[0] = true;
     this.endedEarly.set(line, token);
     this.notePace(line);
@@ -3912,7 +3940,7 @@ export class PageSession {
         if (frame instanceof HTMLIFrameElement) frames.push(frame);
       }
       for (const element of root.querySelectorAll('*')) {
-        if (isOwnUi(element) || !element.shadowRoot) continue;
+        if (!element.shadowRoot || isOwnUi(element)) continue;
         gather(element.shadowRoot);
       }
     };
@@ -4135,9 +4163,32 @@ function openPlaceholderCount(source: string): number {
   return [...source.matchAll(/<i\d+>/g)].length;
 }
 
+/**
+ * The tags a request leaves out and its answer gets back, see `compactPlaceholders`. Null for
+ * a block that is sent as it is: one without tags, or one whose tags all carry something.
+ */
+function wireOf(item: Live): PlaceholderWire | null {
+  if (item.flatten || item.role !== 'page' || !item.model?.placeholder) return null;
+  if (item.wire?.source !== item.source) {
+    item.wire = { source: item.source, codec: compactPlaceholders(item.source, item.model) };
+  }
+  return item.wire.codec;
+}
+
+/** Where piece `index` sits among the pieces of its block's request. */
+function wirePiece(item: Live, index: number, final: boolean): WirePiece {
+  return { first: index === 0, last: index === item.partText.length - 1, final };
+}
+
 function expandSource(item: Live): { id: string; text: string }[] {
-  const source = item.flatten ? stripPlaceholderTokens(item.source) : item.source;
-  if (item.model && translatesLineByLine(item.model.block, source)) {
+  const source = item.flatten
+    ? stripPlaceholderTokens(item.source)
+    : (wireOf(item)?.text ?? item.source);
+  // How the text is cut into requests is decided on the source with all of its tags, so that
+  // leaving tags out does not move the cuts, and a pre-wrap body goes line by line even when
+  // its only breaks were just inside a tag.
+  const whole = item.flatten ? source : item.source;
+  if (item.model && translatesLineByLine(item.model.block, whole)) {
     // X paints paragraph breaks as raw newlines under pre-wrap. Ask for one answer per
     // line so the model cannot glue the lines into a single paragraph.
     const lines = splitSourceRequestLines(source);
@@ -4145,17 +4196,44 @@ function expandSource(item: Live): { id: string; text: string }[] {
     return lines.map((line, index) => ({ id: `${item.id}#${String(index)}`, text: line.text }));
   }
   delete item.linePieces;
-  const pieces = chunkForTranslation(source);
+  const wire = item.flatten ? null : wireOf(item);
+  let pieces = chunkForTranslation(whole);
+  if (pieces.length > 1) {
+    if (wire) pieces = pieces.map((piece) => wire.strip(piece));
+  } else if (wire && wire.head.length > 0) {
+    // The tag around the whole text kept it in one request. Without that tag it is cut like
+    // any other long text, so a piece that fails takes only itself back to the source.
+    pieces = chunkForTranslation(source);
+  }
   if (pieces.length <= 1) return [{ id: item.id, text: source }];
   return pieces.map((text, index) => ({ id: `${item.id}#${String(index)}`, text }));
 }
 
 /** Rebuilds one translated line per request, with the source's own break bytes. */
 function joinLinePieces(item: Live, parts: readonly string[]): string {
+  // The tags a request left out are back on the first and the last part, with the breaks that
+  // were just inside them. Those breaks are the source's own, like the ones between the lines,
+  // so they stay as they are; only the breaks the model wrote become spaces.
+  const wire = item.flatten ? null : wireOf(item);
   let output = '';
   for (let index = 0; index < parts.length; index += 1) {
-    const part = parts[index] ?? '';
-    output += part.trim().replace(/\r\n?|\n/gu, ' ');
+    let part = parts[index] ?? '';
+    let head = '';
+    let tail = '';
+    if (wire && wire.head.length > 0 && index === 0 && part.startsWith(wire.head)) {
+      head = wire.head;
+      part = part.slice(head.length);
+    }
+    if (
+      wire &&
+      wire.tail.length > 0 &&
+      index === item.partText.length - 1 &&
+      part.endsWith(wire.tail)
+    ) {
+      tail = wire.tail;
+      part = part.slice(0, part.length - tail.length);
+    }
+    output += head + part.trim().replace(/\r\n?|\n/gu, ' ') + tail;
     if (index < parts.length - 1) output += item.linePieces?.[index]?.lineBreak ?? '';
   }
   return output;
@@ -4181,7 +4259,8 @@ function placeholderGlossary(
   const ids = new Set<string>();
   for (const item of batch) {
     if (item.flatten || item.role === 'selection') continue;
-    for (const match of item.source.matchAll(/<\/?(i\d+)>/g)) {
+    // Only the tags that are sent: the model has nothing to keep of the ones left out.
+    for (const match of (wireOf(item)?.text ?? item.source).matchAll(/<\/?(i\d+)>/g)) {
       const id = match[1];
       if (id) ids.add(id);
     }
