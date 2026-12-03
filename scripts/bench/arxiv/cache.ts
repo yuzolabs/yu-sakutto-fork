@@ -99,7 +99,9 @@ export function pdfCache(
       try {
         response = await transport.fetch(`https://export.arxiv.org/pdf/${id}`, {
           signal: AbortSignal.any([headers.signal, AbortSignal.timeout(120_000)]),
-          headers: { 'User-Agent': 'Sakutto-PDF-Benchmark (https://github.com/jammaru/sakutto)' },
+          headers: {
+            'User-Agent': 'Sakutto-PDF-Benchmark (https://github.com/yuzolabs/yu-sakutto-fork)',
+          },
         });
       } catch (error) {
         lastError = error;
