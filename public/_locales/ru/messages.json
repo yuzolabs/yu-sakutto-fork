@@ -415,9 +415,6 @@
   "xBodyProgressLabel": {
     "message": "Ход перевода постов X"
   },
-  "xBodyDone": {
-    "message": "Посты X на экране переведены."
-  },
   "xBodyPartial": {
     "message": "Не удалось перевести постов X: $BLOCKS$.",
     "placeholders": {

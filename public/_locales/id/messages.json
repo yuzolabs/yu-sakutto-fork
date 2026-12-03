@@ -415,9 +415,6 @@
   "xBodyProgressLabel": {
     "message": "Progres terjemahan postingan X"
   },
-  "xBodyDone": {
-    "message": "Postingan X di layar sudah diterjemahkan."
-  },
   "xBodyPartial": {
     "message": "$BLOCKS$ postingan X tidak dapat diterjemahkan.",
     "placeholders": {

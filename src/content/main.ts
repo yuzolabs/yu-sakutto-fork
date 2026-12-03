@@ -323,11 +323,6 @@ function mailBannerPreferencesFor(
   };
 }
 
-/**
- * While X post translation owns an x.com tab, the bar describes that run: it translates post
- * text, notes and Articles only, and its button stops it for the tab instead of restoring a
- * whole-page translation.
- */
 function overlayLabels(xBody = false): OverlayLabels {
   const labels = pageOverlayLabels();
   if (!xBody) return labels;
@@ -335,9 +330,7 @@ function overlayLabels(xBody = false): OverlayLabels {
     ...labels,
     barLabel: t('xBodyProgressLabel'),
     barProgress: (done, total) => t('xBodyProgress', [String(done), String(total)]),
-    barDone: t('xBodyDone'),
     barPartial: (blocks) => t('xBodyPartial', [String(blocks)]),
-    barOriginal: t('xBodyStop'),
   };
 }
 
@@ -521,11 +514,6 @@ export function contentMain(): void {
     const session = new PageSession(document, {
       engine,
       labels: overlayLabels(),
-      // While X post translation owns the tab, the bar's button stops it for this tab.
-      onBarOriginal: () => {
-        if (xBody?.active) xBody.stop();
-        else session.restore();
-      },
       folderGrantUiActive: folderNeedsUserAction,
       onFolderEnable: openFolderEnableWindow,
       preferences: preferencesFor(settings, rule, host),

@@ -415,9 +415,6 @@
   "xBodyProgressLabel": {
     "message": "ความคืบหน้าการแปลโพสต์ X"
   },
-  "xBodyDone": {
-    "message": "แปลโพสต์ X ที่แสดงบนหน้าจอแล้ว"
-  },
   "xBodyPartial": {
     "message": "แปลโพสต์ X ไม่ได้ $BLOCKS$ รายการ",
     "placeholders": {

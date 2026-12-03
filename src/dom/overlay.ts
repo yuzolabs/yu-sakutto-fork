@@ -217,9 +217,19 @@ sakutto-status {
   color: #18202d;
   font-family: "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
   font-size: calc(12px * var(${POPUP_TEXT_SCALE_VAR}, 1));
+  font-variant-numeric: tabular-nums;
   line-height: 1.45;
+  pointer-events: none;
   box-shadow: 0 8px 24px rgb(15 23 32 / 16%);
   overflow-wrap: anywhere;
+}
+sakutto-status[hidden] {
+  display: none;
+}
+@media (max-width: 499px) {
+  sakutto-status {
+    bottom: 64px;
+  }
 }
 @media (prefers-color-scheme: dark) {
   sakutto-status {
@@ -637,6 +647,8 @@ export class PageOverlay {
   private onClose: (() => void) | null = null;
   private onSelectionIcon: (() => void) | null = null;
   private statusTimer: ReturnType<typeof setTimeout> | null = null;
+  private toastText: string | null = null;
+  private pillText: string | null = null;
   private lastPopRect: DOMRect | null = null;
   private lastTipRect: DOMRect | null = null;
   /** The plain-text translation the copy control would copy, kept current by showSelection. */
@@ -752,6 +764,7 @@ export class PageOverlay {
     this.status = doc.createElement('sakutto-status');
     this.status.setAttribute('translate', 'no');
     this.status.setAttribute('role', 'status');
+    this.status.setAttribute('aria-label', labels.barLabel);
     this.status.hidden = true;
     doc.documentElement.append(this.status);
 
@@ -900,6 +913,7 @@ export class PageOverlay {
       if (handle) handle.title = labels.selectionResize;
     }
     this.bar.setAttribute('aria-label', labels.barLabel);
+    this.status.setAttribute('aria-label', labels.barLabel);
   }
 
   /** Restore a stored width, in em at 100% text scale. `0` keeps the auto width. */
@@ -923,22 +937,11 @@ export class PageOverlay {
     }
   }
 
-  showBar(state: {
-    text: string;
-    original: string;
-    always: string;
-    alwaysEnabled: boolean;
-    /** False hides the "always translate this site" control altogether. */
-    alwaysShown?: boolean;
-  }): void {
+  showBar(state: { text: string; original: string; always: string; alwaysEnabled: boolean }): void {
     this.barText.textContent = state.text;
     this.barOriginal.textContent = state.original;
     this.barAlways.textContent = state.always;
     this.barAlways.disabled = !state.alwaysEnabled;
-    // The bar's stylesheet gives every button a display, so `hidden` alone would not hide it.
-    const alwaysShown = state.alwaysShown !== false;
-    this.barAlways.hidden = !alwaysShown;
-    this.barAlways.style.display = alwaysShown ? '' : 'none';
     this.bar.hidden = false;
     this.bar.style.display = 'block';
     this.reservePage(true);
@@ -962,14 +965,32 @@ export class PageOverlay {
     this.place(this.tipHost, rect, false);
   }
 
+  private syncStatus(): void {
+    const text = this.toastText ?? this.pillText;
+    this.status.textContent = text ?? '';
+    this.status.hidden = text === null;
+  }
+
   showStatus(text: string): void {
-    this.status.textContent = text;
-    this.status.hidden = false;
+    this.toastText = text;
+    this.syncStatus();
     if (this.statusTimer !== null) clearTimeout(this.statusTimer);
     this.statusTimer = setTimeout(() => {
-      this.status.hidden = true;
+      this.toastText = null;
       this.statusTimer = null;
+      this.syncStatus();
     }, 2600);
+  }
+
+  showPill(text: string): void {
+    this.pillText = text;
+    this.syncStatus();
+  }
+
+  hidePill(): void {
+    if (this.pillText === null) return;
+    this.pillText = null;
+    this.syncStatus();
   }
 
   /** Shows the in-page grant hint; the button opens the popup or a grant window. */

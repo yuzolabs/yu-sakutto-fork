@@ -1,3 +1,4 @@
+import type { PageProgressSurface } from '@/dom/progress-pill';
 import { PAGE_SHORTCUT_DEDUP_MS, type SessionScope } from '@/dom/session';
 import type { SiteAuto } from '@/dom/sites';
 import { GrokUnlocker, type GrokUnlockerOptions } from './grok';
@@ -23,14 +24,13 @@ export interface XBodySession {
   translate(): Promise<void>;
   restore(): void;
   setScope(scope: SessionScope | null): void;
-  setBarAlwaysShown(shown: boolean): void;
+  setProgressSurface(surface: PageProgressSurface): void;
   rescan(): void;
 }
 
 export interface XBodyControllerOptions {
   /** True only on an `https://x.com/` page in the Chrome build. */
   eligible: boolean;
-  /** Called when the tab enters or leaves X post translation, to swap the bar wording. */
   onModeChange?: (on: boolean) => void;
   /** Called right before a translation starts, to warm the engine. */
   onStart?: () => void;
@@ -40,16 +40,6 @@ export interface XBodyControllerOptions {
   now?: () => number;
 }
 
-/**
- * Runs X post translation in one x.com tab.
- *
- * While the setting is on and the site rule is not `never`, the page session is limited to
- * X text and starts on its own once Sakutto can translate. The popup's page button and the
- * bar's restore control then stop and resume it for this tab only; a reload starts it again.
- * Grok translations keep being turned off while it is stopped, so pressing resume finds the
- * originals already in place. Turning the setting off, or a `never` rule, stops both at once
- * and puts Sakutto's translations back; originals X already shows stay as they are.
- */
 export class XBodyController {
   private on = false;
   private paused = false;
@@ -99,7 +89,7 @@ export class XBodyController {
         // Leaving the scope puts every Sakutto translation back.
         this.session.setScope(null);
       }
-      this.session.setBarAlwaysShown(!on);
+      this.session.setProgressSurface(on ? 'pill' : 'bar');
       this.options.onModeChange?.(on);
     }
     if (!on) return;

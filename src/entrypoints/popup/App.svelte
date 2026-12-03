@@ -97,6 +97,7 @@
   import { readDeviceHeadroom, type DeviceHeadroom } from '@/ui/device-headroom';
   import LanguageField from '@/ui/LanguageField.svelte';
   import { runtimeLabel } from '@/ui/runtime-label';
+  import { formatRate } from '@/dom/throughput';
 
   type SettingsError = 'load' | 'save' | null;
 
@@ -297,6 +298,13 @@
       String(Math.floor((quarter * progress.total) / 4)),
       String(progress.total),
     ]);
+  });
+  let pageRateText = $derived.by(() => {
+    if (view?.active !== true) return '';
+    const tokens = view.tokensPerSecond ?? view.lastTokensPerSecond ?? null;
+    const segments = view.segmentsPerSecond ?? view.lastSegmentsPerSecond ?? null;
+    if (tokens === null || segments === null) return '';
+    return t('pageRate', [formatRate(tokens), formatRate(segments)]);
   });
   /** Shown on the main button once the browser has said which key is bound, never a guess. */
   let translateKey = $derived(
@@ -1058,6 +1066,7 @@
               {/if}
             </button>
             <span class="spoken" aria-live="polite">{progressSpoken}</span>
+            {#if pageRateText}<p class="page-rate" data-sakutto="page-rate">{pageRateText}</p>{/if}
           {:else}
             <p class="page-note" role="status">
               {pageMessage === 'unread' ? t('errorPage') : t('pageStatusUnavailable')}
@@ -1522,6 +1531,13 @@
 
   .page-note {
     color: var(--muted);
+  }
+
+  .page-rate {
+    color: var(--muted);
+    font-size: 11.5px;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
   }
 
   .notes {

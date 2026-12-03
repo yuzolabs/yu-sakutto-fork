@@ -415,9 +415,6 @@
   "xBodyProgressLabel": {
     "message": "X本文翻訳の進み具合"
   },
-  "xBodyDone": {
-    "message": "表示中のX本文を翻訳しました。"
-  },
   "xBodyPartial": {
     "message": "翻訳できなかったX本文が $BLOCKS$ 件あります。",
     "placeholders": {

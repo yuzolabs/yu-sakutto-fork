@@ -22,6 +22,7 @@ import {
   type SessionPreferences,
   type SessionScope,
 } from '@/dom/session';
+import { RATE_HOLD_MS } from '@/dom/throughput';
 import { xBodyScope } from '@/dom/x-body/locate';
 import { CAPTION_PLAYHEAD_PRIORITY } from '@/captions/engine';
 import { CaptionOverlay } from '@/captions/overlay';
@@ -5958,6 +5959,45 @@ describe('long page translation', () => {
       now += 30_000;
       const later = session.state();
       expect(later.tokensPerSecond === null || later.tokensPerSecond >= tokens * 0.5).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('retains lastTokensPerSecond past RATE_HOLD_MS while active and clears it on restore', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML =
+      '<p id="a">Hello world from the article</p><p id="b">Second block of text</p>';
+    let now = 1_000;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        now += 800;
+        for (const segment of segments) {
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+          now += 800;
+        }
+      }),
+    );
+
+    try {
+      await session.translate();
+      await session.whenIdle();
+      const live = session.state();
+      expect(live.lastTokensPerSecond).not.toBeNull();
+      expect(live.lastSegmentsPerSecond).not.toBeNull();
+
+      now += RATE_HOLD_MS + 5_000;
+      const expired = session.state();
+      expect(expired.tokensPerSecond).toBeNull();
+      expect(expired.lastTokensPerSecond).toBe(live.lastTokensPerSecond);
+      expect(expired.lastSegmentsPerSecond).toBe(live.lastSegmentsPerSecond);
+
+      session.restore();
+      const restored = session.state();
+      expect(restored.lastTokensPerSecond).toBeNull();
+      expect(restored.lastSegmentsPerSecond).toBeNull();
     } finally {
       spy.mockRestore();
     }

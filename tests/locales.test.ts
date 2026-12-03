@@ -714,4 +714,9 @@ describe('locale messages', () => {
     expect(en).not.toHaveProperty('onboardingTryNow');
     expect(ja).not.toHaveProperty('onboardingTryNow');
   });
+
+  it('has no xBodyDone key left after switching X post translation to the transient pill', () => {
+    expect(en).not.toHaveProperty('xBodyDone');
+    expect(ja).not.toHaveProperty('xBodyDone');
+  });
 });

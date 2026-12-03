@@ -247,6 +247,8 @@ describe('X post translation surfaces', () => {
       /xBodyMode\s*\?\s*translated\s*\?\s*t\('xBodyStop'\)\s*:\s*t\('xBodyResume'\)/,
     );
     expect(popup).toContain("t(xBodyMode ? 'xBodyProgress' : 'pageProgress'");
+    expect(popup).toContain('data-sakutto="page-rate"');
+    expect(popup).toContain("t('pageRate'");
     expect(popup).toContain("t('xBodyScopeHint')");
     expect(popup).toContain("t('xBodyPausedHint')");
   });
@@ -265,12 +267,13 @@ describe('X post translation surfaces', () => {
   });
 
   it('runs only on x.com in the Chrome build and only once Sakutto can translate', () => {
+    const controller = source('dom/x-body/controller.ts');
     expect(content).toContain('eligible: xBodySupported() && isXBodyPageUrl(location.href)');
     expect(content).toMatch(/settingOn: liveSettings\.translateXBody/);
     expect(content).toMatch(/auto: liveRule\.auto/);
     expect(content).toMatch(/ready:\s*composeReadiness\([\s\S]{0,200}\) === 'ready'/);
-    // The bar's restore control and the page command stop or resume X post translation.
-    expect(content).toContain('if (xBody?.active) xBody.stop();');
+    expect(content).not.toContain("t('xBodyDone')");
+    expect(controller).toContain("this.session.setProgressSurface(on ? 'pill' : 'bar')");
     expect(content).toContain('await xBody.toggle(command);');
   });
 });
