@@ -917,6 +917,100 @@ instead.
 As for `0017`: the compat wasm in a browser, Firefox, any other GPU, and `engine:status` during
 the extension run.
 
+## The tokenizer tables
+
+`0019-plamo-tokenizer-table-build.patch` changes `llm_tokenizer_plamo2::build()` in
+`llama.cpp/src/llama-vocab.cpp`. It is CPU work while the model loads, so it does not depend on
+the GPU.
+
+The PLaMo tokenizer reads a table of the suffixes of all tokens, and `build()` makes that table
+from the vocabulary every time the model is loaded. PLaMo 3 Translate has 107520 tokens. They
+have 195676 distinct suffixes, and the table has 960789 rows. Timed by the loader's own log
+lines, the vocabulary took about 1.2 s of a model load of about 3 s, more than reading the
+weights and sending them to the GPU.
+
+`build()` kept three maps keyed by string: the scores, the token ids and the first row of every
+suffix. For every suffix it built each prefix one code point at a time and looked it up, once to
+count the rows and once more to fill them, 1.1 million prefixes in each pass. The sort reversed
+both strings in every comparison. The table was a vector of vectors of four numbers, one
+allocation per row.
+
+### What the patch changes
+
+- One map holds everything known about a string: its score, its token id, its first row, and
+  whether it gets rows at all.
+- A string is decoded once and written back into one buffer with the byte offset of every code
+  point. A suffix or a prefix is then a byte range of that buffer.
+- The sort moves pointers and compares the strings from their ends. The order is the one the
+  reversed strings had: bytes compare as unsigned, and a string sorts before the longer strings
+  that end in it.
+- Every prefix is looked up once. What a row needs is kept, and the rows are written when every
+  suffix has its first row.
+- A row is a `std::array` of four numbers, so the table is one allocation. `encode()` is not
+  changed and reads the rows as before.
+
+The tables come out the same. The old and the new `build()` were compiled side by side from the
+pinned source, as wasm64 and as wasm32 with emsdk 4.0.20, and `tokens_`, `bytes_`,
+`to_suffix_id_` and every row were compared:
+
+- on the vocabulary of PLaMo 3 Translate 0.8B
+- on 5000 random vocabularies of the byte tokens and up to 400 more: few distinct characters so
+  that tokens repeat and share suffixes, multi-byte characters, bytes that are not UTF-8, a token
+  without text, scores that are not finite, an ordinary token with the text of a byte token, and
+  a missing byte token, where both versions throw
+
+The two versions of the tokenizer also gave the same ids for 6966 texts, with and without
+pre-segmentation (272599 and 272708 ids): every text of eight saved real pages and of the bench
+pages, the prompts and translations real pages produced, and texts for the corners (control
+tokens, placeholder tags, runs of one character, a byte-order mark, the boundary marker, lone
+surrogates, bytes that are not UTF-8).
+
+### Measurements (2026-11-30)
+
+Core i9-14900KF and RTX 4090. About two thirds of the cores were busy with other work during all
+of this, so the times vary from run to run; each line gives the median and the range. The builds
+are this tree's patched sources with and without `0019`, compiled with the local emsdk 4.0.20 and
+the flags of the Docker recipe. The build without `0019` loaded as fast as the published v1.10.1
+runtime (2908 ms and 2927 ms in the extension) and gave the same texts.
+
+`build()` alone, as wasm64 under Node, eight alternated rounds: 0.81 s to 1.12 s before, 0.28 s
+to 0.32 s after. The tokenizer keeps 28.8 MB instead of 66.7 MB while the model is loaded.
+
+In the bare wllama page with sixteen slots, three loads of each build:
+
+|                                 |      Before (ms) |       After (ms) |
+| ------------------------------- | ---------------: | ---------------: |
+| vocabulary (loader's log lines) | 1206 (1102–1293) |    332 (322–365) |
+| `loadModel`                     | 3069 (3041–3186) | 2000 (1851–2038) |
+| translating 166 blocks          | 5031 (4956–5109) | 4941 (4923–4988) |
+
+All 166 blocks (`long-article`, `many-cards`, `mixed-ui` and two more sets) came out as the same
+text in every pair of loads.
+
+In the extension (v1.11.0 with only the runtime replaced, Chromium 159), with the model released
+before each sample:
+
+|                                            |      Before (ms) |       After (ms) |
+| ------------------------------------------ | ---------------: | ---------------: |
+| `engine:warm`, WebGPU                      | 2908 (2805–3021) | 1973 (1890–2126) |
+| first text of `long-article`, WebGPU       | 3064 (2877–3250) | 2163 (2000–2475) |
+| `engine:warm`, CPU tier (`c8`)             | 3375 (3047–3632) | 2172 (1788–2657) |
+| first text of `mixed-ui`, CPU tier (`c8`)  | 3964 (3275–4826) | 2490 (2229–2827) |
+| first text of `long-article`, model loaded |    226 (200–226) |    201 (200–226) |
+| all of `long-article`, model loaded        | 1914 (1875–1951) | 1950 (1826–2025) |
+
+Six samples per build on WebGPU and four on the CPU tier. One `engine:warm` sample of the patched
+build is left out: it returned in 85 ms because the model had not been released.
+
+### What was not measured
+
+- Any other machine. The saving is single-threaded CPU time, so a slower CPU should save more,
+  but only this PC was timed.
+- The Docker build and the compat build of the patched tree. `build()` was compiled and compared
+  as wasm32 on its own, not inside the compat runtime.
+- Firefox.
+- A vocabulary of another model, such as the 2B model, other than the random ones above.
+
 ## Compatibility builds
 
 `needCompat()` (missing JSPI or memory64) selects the compat files automatically. The compat build

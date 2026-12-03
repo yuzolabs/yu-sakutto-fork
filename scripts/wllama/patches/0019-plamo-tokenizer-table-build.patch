@@ -1,0 +1,271 @@
+Build the PLaMo tokenizer tables without rebuilding every string.
+
+Loading the model builds the tokenizer's suffix table from the 107520
+tokens of the vocabulary, and that took about a third of the load.
+build() kept three maps keyed by string (scores, token ids, suffix
+ids), built every prefix of every suffix one code point at a time, in
+two passes, to look it up in them, and reversed both strings in every
+comparison of the sort. The table was a vector of 960789 vectors of
+four numbers, one allocation per row.
+
+build() now keeps one map with everything known about a string, cuts
+suffixes and prefixes out of one buffer by byte offset, sorts pointers
+with a comparison that reads the strings backwards, looks every prefix
+up once and writes the rows afterwards. The rows are std::array, so the
+table is one allocation. encode() is not changed and reads the table as
+before.
+
+The result is the same. tokens_, bytes_, to_suffix_id_ and every row
+were compared with the old build() on the PLaMo 3 Translate vocabulary
+and on 5000 random vocabularies (repeated tokens, a token without text,
+invalid UTF-8, scores that are not finite), and 6966 texts tokenized to
+the same ids with and without pre-segmentation.
+
+Measured as wasm64 with emsdk 4.0.20 on a Core i9-14900KF: build() took
+0.28 s to 0.32 s instead of 0.81 s to 1.12 s, and the tokenizer keeps
+29 MB instead of 67 MB. In the extension a model load took 2.0 s
+instead of 2.9 s on an RTX 4090, and 2.2 s instead of 3.4 s on the CPU.
+
+diff --git a/llama.cpp/src/llama-vocab.cpp b/llama.cpp/src/llama-vocab.cpp
+index 05d2527..1186b4d 100644
+--- a/llama.cpp/src/llama-vocab.cpp
++++ b/llama.cpp/src/llama-vocab.cpp
+@@ -8,6 +8,7 @@
+ #include "unicode.h"
+ 
+ #include <algorithm>
++#include <array>
+ #include <cassert>
+ #include <cctype>
+ #include <cfloat>
+@@ -1424,14 +1425,40 @@ struct llm_tokenizer_plamo2 : llm_tokenizer {
+         to_suffix_id_.clear();
+         table_.clear();
+ 
+-        // Build token list and byte mapping
+-        std::unordered_map<std::string, float> suffix_to_score;
+-        std::unordered_map<std::string, llama_token> token_to_id;
++        // What is known about one string: it is a token, the suffix of a token, or both.
++        struct piece_info {
++            float       score     = std::numeric_limits<float>::quiet_NaN();  // of the non-byte token with this text
++            llama_token token_id  = -1;     // of the token with this text, byte tokens included
++            int32_t     suffix_id = 0;      // its first row in the table, once it has rows
++            bool        is_suffix = false;  // a non-byte token or the suffix of one: it gets rows
++        };
++        std::unordered_map<std::string, piece_info> pieces;
++        pieces.reserve(vocab.n_tokens() * 3);
++
++        // A string as code points, written back as UTF-8 with the byte offset of every code
++        // point, so that a suffix or a prefix by code points is a byte range of `text`.
++        std::vector<uint32_t> cpts;
++        std::string           text;
++        std::vector<size_t>   starts;  // one per code point, and the end
++        auto recode = [&](const std::string & utf8) {
++            cpts = unicode_cpts_from_utf8(utf8);
++            text.clear();
++            starts.clear();
++            for (uint32_t cpt : cpts) {
++                starts.push_back(text.size());
++                text += unicode_cpt_to_utf8(cpt);
++            }
++            starts.push_back(text.size());
++        };
++        std::string piece;
+ 
++        // Build token list and byte mapping
++        tokens_.reserve(vocab.n_tokens());
+         for (size_t token_id = 0; token_id < vocab.n_tokens(); ++token_id) {
+             const auto & entry = vocab.get_token_data(token_id);
+             tokens_.push_back(entry.text);
+-            token_to_id[entry.text] = static_cast<llama_token>(token_id);
++            piece_info & token = pieces[entry.text];
++            token.token_id = static_cast<llama_token>(token_id);
+ 
+             // Handle byte tokens
+             if (vocab.is_byte(token_id)) {
+@@ -1445,19 +1472,13 @@ struct llm_tokenizer_plamo2 : llm_tokenizer {
+                 continue;
+             }
+ 
+-            // Add token and all its suffixes to suffix_to_score
+-            suffix_to_score[entry.text] = entry.score;
+-
+-            // Extract suffixes character by character (UTF-8 aware)
+-            std::vector<uint32_t> cpts = unicode_cpts_from_utf8(entry.text);
++            // The token and all its suffixes get rows (UTF-8 aware)
++            token.score     = entry.score;
++            token.is_suffix = true;
++            recode(entry.text);
+             for (size_t i = 1; i < cpts.size(); ++i) {
+-                std::string suffix;
+-                for (size_t j = i; j < cpts.size(); ++j) {
+-                    suffix += unicode_cpt_to_utf8(cpts[j]);
+-                }
+-                if (suffix_to_score.find(suffix) == suffix_to_score.end()) {
+-                    suffix_to_score[suffix] = std::numeric_limits<float>::quiet_NaN();
+-                }
++                piece.assign(text, starts[i], std::string::npos);
++                pieces[piece].is_suffix = true;
+             }
+         }
+ 
+@@ -1469,88 +1490,81 @@ struct llm_tokenizer_plamo2 : llm_tokenizer {
+         }
+ 
+         // Build suffix list in lexicographical order of reversed strings
+-        std::vector<std::string> suffixes;
+-        suffixes.reserve(suffix_to_score.size() + 1);
+-        for (const auto & pair : suffix_to_score) {
+-            suffixes.push_back(pair.first);
++        using suffix_entry = std::unordered_map<std::string, piece_info>::value_type;
++        std::vector<suffix_entry *> suffixes;
++        suffixes.reserve(pieces.size() + 1);
++        for (auto & entry : pieces) {
++            if (entry.second.is_suffix) {
++                suffixes.push_back(&entry);
++            }
+         }
+-        suffixes.push_back("");  // Empty suffix
+-
+-        std::sort(suffixes.begin(), suffixes.end(), [](const std::string & a, const std::string & b) {
+-            std::string rev_a(a.rbegin(), a.rend());
+-            std::string rev_b(b.rbegin(), b.rend());
+-            return rev_a < rev_b;
++        // Empty suffix. With a token that has no text it is in the list twice, as before.
++        suffix_entry & empty = *pieces.try_emplace(std::string()).first;
++        empty.second.is_suffix = true;
++        suffixes.push_back(&empty);
++
++        std::sort(suffixes.begin(), suffixes.end(), [](const suffix_entry * a, const suffix_entry * b) {
++            // Bytes compare as unsigned and a prefix sorts first, as for the reversed strings.
++            return std::lexicographical_compare(
++                a->first.rbegin(), a->first.rend(), b->first.rbegin(), b->first.rend(),
++                [](char x, char y) { return static_cast<unsigned char>(x) < static_cast<unsigned char>(y); });
+         });
+ 
+-        // Build suffix_to_id and to_suffix_id_
+-        std::unordered_map<std::string, int32_t> suffix_to_id;
+-        int32_t num_pieces = 0;
+-
+-        for (const auto & suffix : suffixes) {
+-            suffix_to_id[suffix] = num_pieces;
+-            if (!suffix.empty()) {
+-                std::vector<uint32_t> cpts = unicode_cpts_from_utf8(suffix);
+-
+-                std::string remaining;
+-                for (size_t i = 1; i < cpts.size(); ++i) {
+-                    remaining += unicode_cpt_to_utf8(cpts[i]);
+-                }
+-
+-                int64_t piece_code = (static_cast<int64_t>(cpts[0]) << 32) | suffix_to_id[remaining];
+-                to_suffix_id_[piece_code] = num_pieces;
++        auto find_suffix = [&](const std::string & key) -> const piece_info * {
++            auto it = pieces.find(key);
++            return (it != pieces.end() && it->second.is_suffix) ? &it->second : nullptr;
++        };
+ 
+-                // Count number of pieces for this suffix
+-                int32_t pieces_for_suffix = 1; // sentinel row
++        // Give every suffix its rows and build to_suffix_id_. A row is filled in afterwards,
++        // when the piece it stands for has its own first row.
++        struct row_source {
++            const piece_info * piece;  // nullptr for the sentinel row that ends a suffix
++            int32_t            piece_length;
++        };
++        std::vector<row_source> rows;
++        to_suffix_id_.reserve(suffixes.size());
++
++        for (suffix_entry * suffix : suffixes) {
++            const int32_t suffix_id = static_cast<int32_t>(rows.size());
++            suffix->second.suffix_id = suffix_id;
++            if (!suffix->first.empty()) {
++                recode(suffix->first);
++
++                // The rest after the first code point sorts earlier, so it has its first row.
++                piece.assign(text, starts[1], std::string::npos);
++                const piece_info * remaining = find_suffix(piece);
++                int64_t piece_code = (static_cast<int64_t>(cpts[0]) << 32) | (remaining ? remaining->suffix_id : 0);
++                to_suffix_id_[piece_code] = suffix_id;
++
++                // All prefixes of the suffix that have rows (in decreasing order of length)
+                 for (int32_t piece_length = static_cast<int32_t>(cpts.size()); piece_length > 0; --piece_length) {
+-                    std::string piece;
+-                    for (int32_t i = 0; i < piece_length; ++i) {
+-                        piece += unicode_cpt_to_utf8(cpts[i]);
+-                    }
+-                    if (suffix_to_score.find(piece) != suffix_to_score.end()) {
+-                        pieces_for_suffix++;
++                    piece.assign(text, 0, starts[piece_length]);
++                    if (const piece_info * found = find_suffix(piece)) {
++                        rows.push_back({found, piece_length});
+                     }
+                 }
+-                num_pieces += pieces_for_suffix;
+-            } else {
+-                num_pieces++;  // Empty suffix contributes one piece (sentinel row)
+             }
++            rows.push_back({nullptr, 1});
+         }
+ 
+         // Build flattened table
+-        table_.resize(num_pieces, std::vector<int32_t>(4, 0));
+-        int32_t table_idx = 0;
+-
+-        for (const auto & suffix : suffixes) {
+-            // Add all prefixes of the suffix to the table (in decreasing order of length)
+-            std::vector<uint32_t> cpts = unicode_cpts_from_utf8(suffix);
+-            for (int32_t piece_length = static_cast<int32_t>(cpts.size()); piece_length > 0; --piece_length) {
+-                std::string piece;
+-                for (int32_t i = 0; i < piece_length; ++i) {
+-                    piece += unicode_cpt_to_utf8(cpts[i]);
+-                }
+-
+-                auto score_it = suffix_to_score.find(piece);
+-                if (score_it == suffix_to_score.end()) {
+-                    continue;
+-                }
+-
+-                table_[table_idx][TABLE_PIECE_LENGTH] = piece_length;
+-                auto token_it = token_to_id.find(piece);
+-                table_[table_idx][TABLE_TOKEN_ID] = (token_it != token_to_id.end()) ? token_it->second : -1;
+-
+-                float score = score_it->second;
+-                table_[table_idx][TABLE_SCORE] = std::isfinite(score) ?
++        table_.resize(rows.size());
++        for (size_t i = 0; i < rows.size(); ++i) {
++            auto & row = table_[i];
++            if (const piece_info * found = rows[i].piece) {
++                row[TABLE_PIECE_LENGTH] = rows[i].piece_length;
++                row[TABLE_TOKEN_ID]     = found->token_id;
++
++                float score = found->score;
++                row[TABLE_SCORE] = std::isfinite(score) ?
+                     static_cast<int32_t>(std::round(score * 1e4)) : INVALID_SCORE;
+-                table_[table_idx][TABLE_PIECE_ID] = suffix_to_id[piece];
+-
+-                table_idx++;
++                row[TABLE_PIECE_ID] = found->suffix_id;
++            } else {
++                // Sentinel row
++                row[TABLE_PIECE_LENGTH] = 1;
++                row[TABLE_TOKEN_ID]     = -1;
++                row[TABLE_SCORE]        = UNKNOWN_SCORE;
+             }
+-
+-            // Add sentinel row
+-            table_[table_idx][TABLE_PIECE_LENGTH] = 1;
+-            table_[table_idx][TABLE_TOKEN_ID] = -1;
+-            table_[table_idx][TABLE_SCORE] = UNKNOWN_SCORE;
+-            table_idx++;
+         }
+     }
+ 
+@@ -1754,7 +1768,7 @@ private:
+ 
+     // Flattened table representing the Trie structure
+     // Each row contains: [piece_length, token_id, score, piece_id]
+-    std::vector<std::vector<int32_t>> table_;
++    std::vector<std::array<int32_t, 4>> table_;
+ 
+     const bool pre_segment_;
+ };

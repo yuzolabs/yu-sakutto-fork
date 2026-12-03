@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   hasTranslatableProse,
   translationEchoesSource,
+  translationRepeatsSource,
   translationStaysInSourceLanguage,
 } from '@/pdf/language';
 
@@ -64,6 +65,31 @@ describe('translationEchoesSource', () => {
     expect(
       translationStaysInSourceLanguage(source, `${source} and then some extra words`, 'de'),
     ).toBe(true);
+  });
+
+  it('compares the title of a numbered reference when the authors and journal stay in English', () => {
+    const authors = '[2] A. Example, B. Writer, C. Editor, and D. Researcher,';
+    const journal = 'Journal of Research in Software and Systems, vol. 12, no. 2, 2026.';
+    const title = 'Software engineering for AI systems';
+    const source = `${authors} “${title},” ${journal}`;
+    const translated = `${authors} 「AIシステムのためのソフトウェア工学」 ${journal}`;
+    const unchanged = `${authors} "${title}" ${journal}`;
+    expect(translationEchoesSource(source, translated, 'ja')).toBe(false);
+    expect(translationRepeatsSource(source, translated)).toBe(false);
+    expect(translationStaysInSourceLanguage(source, translated, 'ja')).toBe(false);
+    expect(translationEchoesSource(source, unchanged, 'ja')).toBe(true);
+    expect(translationStaysInSourceLanguage(source, unchanged, 'ja')).toBe(true);
+  });
+
+  it('can compare a translated title that begins with a quote matching the reference delimiter', () => {
+    const prefix = '[2] A. Example, B. Writer, C. Editor, and D. Researcher, "';
+    const suffix = '," Journal of Research in Software and Systems, 2026.';
+    const source = `${prefix}Software engineering for AI systems${suffix}`;
+    const output = `${prefix}"AI"を使うソフトウェアシステムの設計${suffix}`;
+    expect(translationEchoesSource(source, output, 'ja')).toBe(false);
+    expect(translationRepeatsSource(source, output)).toBe(false);
+    expect(translationStaysInSourceLanguage(source, output, 'ja')).toBe(false);
+    expect(translationEchoesSource(source, `${prefix}${suffix}`, 'ja')).toBe(true);
   });
 
   it('does not call a short label, row, header or notation an echo', () => {

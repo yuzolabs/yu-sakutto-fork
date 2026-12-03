@@ -104,6 +104,8 @@ export function coverInkOverflowPx(node: Pick<HTMLElement, 'scrollWidth' | 'clie
   return Math.max(0, node.scrollWidth - node.clientWidth);
 }
 
+export const PDF_PAPER_COLOR = '#ffffff';
+
 /**
  * The stylesheet the reader injects for its pages and the boxes over them.
  *
@@ -115,7 +117,7 @@ export function coverInkOverflowPx(node: Pick<HTMLElement, 'scrollWidth' | 'clie
 export const READER_STYLE = `
 .sakutto-page {
   position: relative;
-  background: #ffffff;
+  background: ${PDF_PAPER_COLOR};
   box-shadow: 0 1px 2px rgb(15 23 32 / 12%), 0 8px 24px rgb(15 23 32 / 10%);
 }
 
@@ -245,15 +247,21 @@ export const READER_STYLE = `
 }
 
 /*
- * A translated block paints the paper over the source text, because the page image under it
- * still holds the original glyphs. The box reads as part of the page only when its background
- * is the same colour as the paper.
+ * Paint over the original glyphs below all translated text. Adjacent covers can share a
+ * narrow strip around descenders and superscripts.
  */
+.sakutto-cover-background {
+  position: absolute;
+  z-index: 0;
+  background: ${PDF_PAPER_COLOR};
+  pointer-events: none;
+}
+
 .sakutto-cover {
   position: absolute;
+  z-index: 1;
   margin: 0;
   padding: 0;
-  background: #ffffff;
   color: #111111;
   overflow: hidden;
   /* Wrapping is done in script against a measured width. Letting CSS wrap again is what
@@ -296,7 +304,7 @@ export const READER_STYLE = `
   position: absolute;
   inset: auto 0 0 0;
   height: 1.2em;
-  background: linear-gradient(to bottom, rgb(255 255 255 / 0%), #ffffff);
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0%), ${PDF_PAPER_COLOR});
   pointer-events: none;
 }
 

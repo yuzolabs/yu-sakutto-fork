@@ -428,6 +428,22 @@ describe('shortcut settings', () => {
     expect(background).toContain('onStartup');
     expect(background).toContain("reason === 'install' || reason === 'update'");
   });
+
+  it('warms the stored model at browser start, install and update, not on every worker start', () => {
+    const onStartup =
+      /browser\.runtime\.onStartup\.addListener\(\(\) => \{[\s\S]*?\n {2}\}\);/u.exec(
+        background,
+      )?.[0] ?? '';
+    const onInstalled =
+      /browser\.runtime\.onInstalled\.addListener\([\s\S]*?\n {2}\}\);/u.exec(background)?.[0] ??
+      '';
+    expect(onStartup).toContain('warmStoredModel()');
+    expect(onInstalled).toContain('warmStoredModel()');
+    // The worker is restarted by any tab that finishes loading. Outside the two listeners
+    // only the declaration may name the function, so a plain restart loads nothing.
+    const elsewhere = background.replace(onStartup, '').replace(onInstalled, '');
+    expect(elsewhere.match(/warmStoredModel\(/gu)).toEqual(['warmStoredModel(']);
+  });
 });
 
 describe('popup shortcut hints', () => {

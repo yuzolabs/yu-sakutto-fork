@@ -122,6 +122,8 @@ const PATCH_MARKERS: ReadonlyArray<readonly [string, string]> = [
   // cleanup after an abort or the signal.abort arguments; compare the rest of the copy by hand.
   ['src/workers-code/llama-cpp.js', 'wasmCallQueue.length = 0;'],
   ['src/workers-code/llama-cpp.js', "args: ['exception', message, stack, err],"],
+  ['llama.cpp/src/llama-vocab.cpp', 'std::unordered_map<std::string, piece_info> pieces;'],
+  ['llama.cpp/src/llama-vocab.cpp', 'std::vector<std::array<int32_t, 4>> table_;'],
 ];
 
 /**

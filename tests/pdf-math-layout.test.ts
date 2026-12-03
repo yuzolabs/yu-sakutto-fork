@@ -47,6 +47,56 @@ describe('math layout and equation fragment handling (#171)', () => {
     expect(placed[0]?.overflow).toBe(false);
   });
 
+  it('keeps boundary-condition prose together when a raised script overlaps the preceding row', () => {
+    const row = (text: string, baseline: number, width: number) =>
+      lineFrom([piece(text, 72, baseline, width, { em: 12 })]);
+    const lines = [
+      row('The boundary is described in the reference configuration of the material', 94.7, 322),
+      row('and is decomposed into separate parts', 109.1, 206.5),
+      lineFrom([
+        piece('and prescribed nominal tractions', 91.6, 123.5, 154.9, { em: 12 }),
+        piece('T', 249, 123.5, 7.6, { em: 12, math: true }),
+        piece('=', 260.7, 123.5, 9.3, { em: 12 }),
+        piece('T', 272.2, 123.5, 7.6, { em: 12, math: true }),
+        piece('¯', 276.1, 120.7, 4, { em: 12 }),
+        piece('on', 284.2, 123.5, 12, { em: 12 }),
+        piece('Γ', 298.7, 123.5, 7.2, { em: 12 }),
+        piece('t', 305.7, 126.5, 2.5, { em: 9 }),
+        piece('. Dirichlet boundary conditions in the unloaded', 315.8, 123.5, 224.2, { em: 12 }),
+      ]),
+      // PDF extraction can leave the superscript on its own baseline.
+      lineFrom([piece('X', 305.9, 119.2, 8.7, { em: 9, math: true })]),
+      row(
+        'configuration use the corresponding displacement and retain the same material points in the domain',
+        139.7,
+        468,
+      ),
+      row('the unloaded state of the material.', 154.1, 153.2),
+      row(
+        'To compare the predicted and observed states, introduce an auxiliary field that maps each point',
+        168.6,
+        468,
+      ),
+      row(
+        'field ˆ u that maps the predicted configuration Ω x to the observed configuration Ω ˆ . The corre-',
+        183,
+        468,
+      ),
+      row(
+        'dient of this field as a linear transformation between the two configurations.',
+        197.5,
+        453.1,
+      ),
+    ];
+
+    const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 3 });
+    const boundary = layout.blocks.find((block) => block.text.includes('nominal tractions'));
+    expect(boundary).toMatchObject({ role: 'prose' });
+    expect(boundary?.text).toContain('and is decomposed into separate parts');
+    expect(boundary?.text).toContain('nominal tractions T = T¯ on ΓtX.');
+    expect(boundary?.lines).toHaveLength(3);
+  });
+
   it('keeps a superscript-numbered footnote separate and left-aligned below an unfinished body line', () => {
     const pieces = [
       piece(

@@ -199,6 +199,7 @@ export function pageGrowBudget(
 
 const GUTTER_BAND = 0.14;
 const GUTTER_ROW_REACH = 2;
+const GUTTER_EDGE_TOLERANCE = 2;
 
 /**
  * Side of the printed gutter a block belongs to, taken from its own box rather than from
@@ -259,25 +260,46 @@ export function columnRefitEligible(
  */
 function gutterEdgeFor(
   side: 0 | 1,
-  block: Pick<LayoutBlock, 'box'>,
+  box: Box,
   obstacles: readonly Box[],
   pageWidth: number,
+  checkIntrudingEdges: boolean,
 ): number | null {
   const midpoint = pageWidth / 2;
   const band = pageWidth * GUTTER_BAND;
-  const reach = Math.max(4, block.box.height * GUTTER_ROW_REACH);
-  const candidates = [] as { edge: number; onRow: boolean }[];
-  for (const box of obstacles) {
-    if (box === block.box || box.width <= 0) continue;
-    const edge = side === 0 ? box.x : box.x + box.width;
-    if (side === 0 ? edge <= block.box.x + 2 : edge >= block.box.x - 2) continue;
+  const reach = Math.max(4, box.height * GUTTER_ROW_REACH);
+  const top = box.y;
+  const bottom = top + box.height;
+  const sourceRight = boxRight(box);
+  const candidates: { edge: number; top: number; onRow: boolean; needsSupport: boolean }[] = [];
+  for (const obstacle of obstacles) {
+    if (obstacle === box || obstacle.width <= 0) continue;
+    const edge = side === 0 ? obstacle.x : boxRight(obstacle);
+    if (side === 0 ? edge <= box.x + 2 : edge >= box.x - 2) continue;
     if (Math.abs(edge - midpoint) > band) continue;
-    const onRow =
-      box.y < block.box.y + block.box.height + reach && box.y + box.height > block.box.y - reach;
-    candidates.push({ edge, onRow });
+    const obstacleBottom = obstacle.y + obstacle.height;
+    const overlapsRow = obstacle.y < bottom && obstacleBottom > top;
+    const onRow = obstacle.y < bottom + reach && obstacleBottom > top - reach;
+    const needsSupport =
+      checkIntrudingEdges &&
+      !overlapsRow &&
+      side === 0 &&
+      edge < sourceRight - GUTTER_EDGE_TOLERANCE;
+    candidates.push({ edge, top: obstacle.y, onRow, needsSupport });
   }
-  const onRow = candidates.filter((candidate) => candidate.onRow);
-  const pool = onRow.length > 0 ? onRow : candidates.length >= 2 ? candidates : [];
+  // A remote edge inside the source needs evidence of a column on another row.
+  // This keeps repeated table cells as walls while ignoring isolated equations and artwork.
+  const supported = candidates.filter(
+    (candidate) =>
+      !candidate.needsSupport ||
+      candidates.some(
+        (other) =>
+          Math.abs(other.edge - candidate.edge) <= GUTTER_EDGE_TOLERANCE &&
+          Math.abs(other.top - candidate.top) > GUTTER_EDGE_TOLERANCE,
+      ),
+  );
+  const onRow = supported.filter((candidate) => candidate.onRow);
+  const pool = onRow.length > 0 ? onRow : supported.length >= 2 ? supported : [];
   if (pool.length === 0) return null;
   const edges = pool.map((candidate) => candidate.edge);
   return side === 0 ? Math.min(...edges) : Math.max(...edges);
@@ -292,6 +314,7 @@ function columnInteriorCap(
   block: Pick<LayoutBlock, 'box' | 'room' | 'column' | 'writing'> & {
     role?: AnyBlockRole | undefined;
     fontSize?: number | undefined;
+    lines?: LayoutBlock['lines'] | undefined;
   },
   obstacles: readonly Box[],
   pageWidth: number,
@@ -303,7 +326,9 @@ function columnInteriorCap(
   // A single-column paragraph can be assigned to column 0 too; its measure and its box
   // reach across the sheet, so there is no body column to stay inside.
   if (measure <= 0 || measure > pageWidth * 0.55) return null;
-  const edge = gutterEdgeFor(side, block, obstacles, pageWidth);
+  // Multi-line labels have an established source measure and no vertical growth budget.
+  const multilineLabel = block.role === 'label' && (block.lines?.length ?? 0) > 1;
+  const edge = gutterEdgeFor(side, block.box, obstacles, pageWidth, multilineLabel);
   if (edge === null) return null;
   const wall =
     side === 0 ? edge - GUTTER_CLEARANCE - block.box.x : pageWidth - GUTTER_CLEARANCE - block.box.x;
@@ -346,6 +371,7 @@ export function wrapWidth(
             writing: block.writing,
             role: block.role,
             fontSize: block.fontSize,
+            lines: block.lines,
           },
           obstacles,
           pageWidth,
@@ -577,6 +603,7 @@ export function clippedPaintWidth(
   entry: PlacedBlock,
   measure: (text: string, fontSize: number) => number,
   scale = DEFAULT_PAINT_SCALE,
+  pageWidth = 0,
 ): number {
   if (!entry.paint || !entry.fit || entry.fit.lines.length === 0) return 0;
   const along = verticalWriting(entry.block)
@@ -586,6 +613,7 @@ export function clippedPaintWidth(
         entry.fit.width,
         entry.drawn ?? { x: 0, y: 0, width: entry.fit.width, height: 0 },
         scale,
+        pageWidth,
       ).width;
   let extra = 0;
   const core = verticalWriting(entry.block)

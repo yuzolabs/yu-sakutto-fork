@@ -109,6 +109,31 @@ describe('translation planning', () => {
     expect(completionTokenBudget('a'.repeat(200))).toBe(2 * estimateTokens('a'.repeat(200)) + 16);
   });
 
+  it('leaves room to write every placeholder tag back', () => {
+    // A row of links: the tags are most of the text, and the model spells each one out.
+    const links = '<i1>new</i1> | <i2>past</i2> | <i3>comments</i3> | <i10>submit</i10>';
+    const tags = '<i1></i1><i2></i2><i3></i3><i10></i10>'.length;
+    expect(completionTokenBudget(links, 20)).toBe(20 * 2 + 16 + tags);
+    expect(completionTokenBudget(links)).toBeGreaterThanOrEqual(
+      Math.max(32, 2 * estimateTokens(links) + 16) + tags,
+    );
+    // Text that only looks like markup is not a placeholder and gets no extra room.
+    expect(completionTokenBudget('a < b, <b>bold</b>, <i>x</i>', 10)).toBe(10 * 2 + 16);
+  });
+
+  it('counts a token for every digit, which the model writes back one by one', () => {
+    // Seven lines like this one are the submission history of an arXiv page. The model keeps
+    // every number, and at a quarter token per character the budget was half of what it wrote.
+    const line = 'Mon, 12 Jun 2017 17:57:34 UTC (1,102 KB)';
+    const digits = [...line].filter((character) => /[0-9]/u.test(character)).length;
+    expect(digits).toBe(16);
+    expect(completionTokenBudget(line.repeat(7))).toBeGreaterThanOrEqual(7 * 2 * digits);
+    // Letters keep their weight: prose without numbers gets the budget it had.
+    expect(completionTokenBudget('a'.repeat(200))).toBe(2 * estimateTokens('a'.repeat(200)) + 16);
+    expect(completionTokenBudget('1'.repeat(200))).toBe(2 * 200 + 16);
+    expect(completionTokenBudget('.'.repeat(200))).toBe(2 * 100 + 16);
+  });
+
   it('budgets byte-fallback-heavy flags and emoji so completions can finish', () => {
     const england = '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}';
     const scotland = '\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}';

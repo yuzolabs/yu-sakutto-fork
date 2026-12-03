@@ -1369,9 +1369,10 @@ export class PdfReader {
         }
       }
 
-      for (const [key, node] of element.covers) {
+      for (const [key, cover] of element.covers) {
         if (live.has(key)) continue;
-        node.remove();
+        cover.background.remove();
+        cover.text.remove();
         element.covers.delete(key);
       }
       for (const [key, node] of element.markers) {
@@ -1397,13 +1398,17 @@ export class PdfReader {
     const fit = state.fit;
     if (!fit) return;
 
-    let node = element.covers.get(state);
-    if (!node) {
-      node = document.createElement('div');
-      node.className = 'sakutto-cover';
-      node.setAttribute('translate', 'no');
-      element.layer.append(node);
-      element.covers.set(state, node);
+    let cover = element.covers.get(state);
+    if (!cover) {
+      const background = document.createElement('div');
+      background.className = 'sakutto-cover-background';
+      background.setAttribute('aria-hidden', 'true');
+      const text = document.createElement('div');
+      text.className = 'sakutto-cover';
+      text.setAttribute('translate', 'no');
+      element.layer.append(background, text);
+      cover = { background, text };
+      element.covers.set(state, cover);
       if (!this.firstVisibleTimes.has(pageIndex)) {
         const started = this.pageStartTimes.get(pageIndex);
         if (started !== undefined)
@@ -1411,6 +1416,7 @@ export class PdfReader {
       }
     }
 
+    const node = cover.text;
     const block = state.block;
     const traits = traitsOf(block);
     const scale = this.scale;
@@ -1501,6 +1507,16 @@ export class PdfReader {
       node.style.height = `${box.height.toFixed(2)}px`;
       node.style.transform = '';
     }
+    const { left, top, width, height, transformOrigin, transform, clipPath } = node.style;
+    Object.assign(cover.background.style, {
+      left,
+      top,
+      width,
+      height,
+      transformOrigin,
+      transform,
+      clipPath,
+    });
     node.dataset.state = state.state === 'done' ? 'done' : 'running';
     node.dataset.clipped = 'false';
     // The source box, in page units, so a test can check the geometry without re-parsing.
@@ -1668,7 +1684,7 @@ export class PdfReader {
     if (!element) return [];
     const entries: CoverageEntry[] = [];
     for (const state of this.session.pageBlocks(page)) {
-      const node = element.covers.get(state);
+      const node = element.covers.get(state)?.text;
       entries.push({
         role: state.block.role,
         state: state.state,
@@ -1842,7 +1858,7 @@ interface PageElement {
   /** Bumped when a newer draw replaces an in-flight one, so the stale render is ignored. */
   drawGeneration: number;
   renderTask?: { promise: Promise<void>; cancel?: () => void };
-  covers: Map<BlockState, HTMLElement>;
+  covers: Map<BlockState, { background: HTMLElement; text: HTMLElement }>;
   markers: Map<BlockState, HTMLButtonElement>;
 }
 

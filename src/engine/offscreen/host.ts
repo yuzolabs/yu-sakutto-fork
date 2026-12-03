@@ -394,6 +394,8 @@ export class EngineHost {
   private warming = false;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private idleGeneration = 0;
+  /** When a translation, a warm-up, a download or a load last used the engine. */
+  private lastUsedAt = Date.now();
   private retryIdleTimer: ReturnType<typeof setTimeout> | null = null;
   private benchmark: AbortController | null = null;
   private prewarmKey: string | null = null;
@@ -1484,7 +1486,7 @@ export class EngineHost {
       parallel: request.localServer.parallel,
     });
     this.respond(port, request.requestId, null);
-    this.touch();
+    this.armIdle();
   }
 
   private async handleModelSet(
@@ -1522,13 +1524,13 @@ export class EngineHost {
       consented: request.consented,
     };
     this.respond(port, request.requestId, null);
-    this.touch();
+    this.armIdle();
   }
 
   private async onSettingsChanged(): Promise<void> {
     const stored = await loadSettings().catch(() => null);
     this.applyStoredSettings(stored);
-    this.touch();
+    this.armIdle();
   }
 
   private async restorePreferred(services: EngineServices): Promise<void> {
@@ -1825,20 +1827,34 @@ export class EngineHost {
     this.benchmark = null;
   }
 
+  /** The engine was used: the idle release counts from now. */
   private touch(): void {
+    this.lastUsedAt = Date.now();
+    this.armRetryIdle();
+    this.armIdle();
+  }
+
+  /**
+   * Sets the idle release for the time that is left since the last use. A settings push
+   * comes here and not through `touch`: the service worker pushes the source and the runtime
+   * settings every time it reconnects, and it is restarted by any tab that finishes loading.
+   * Counting those pushes as use kept the model loaded for as long as the reader browsed.
+   * A changed `idleMinutes` still applies at once, measured from the same last use.
+   */
+  private armIdle(): void {
     const generation = ++this.idleGeneration;
     if (this.idleTimer) {
       clearTimeout(this.idleTimer);
       this.idleTimer = null;
     }
-    this.armRetryIdle();
 
     void this.resolveIdleMs().then((ms) => {
       if (generation !== this.idleGeneration || ms <= 0) return;
+      const left = Math.max(0, this.lastUsedAt + ms - Date.now());
       this.idleTimer = setTimeout(() => {
         this.idleTimer = null;
         void this.releaseIdle();
-      }, ms);
+      }, left);
     });
   }
 

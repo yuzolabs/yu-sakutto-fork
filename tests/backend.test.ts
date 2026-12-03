@@ -34,10 +34,27 @@ describe('backend selection', () => {
       tier: 'g',
       backend: 'webgpu',
       nGpuLayers: WEBGPU_ALL_LAYERS,
-      nThreads: 4,
+      nThreads: 1,
+      cpuThreads: 4,
       nParallel: 16,
       nCtx: 1024 * 16,
     });
+  });
+
+  it('keeps one CPU thread beside WebGPU and remembers the threads a CPU load would get', () => {
+    for (const cores of [4, 8, 32]) {
+      for (const fastBatches of [true, false]) {
+        const gpu = selectBackend({ webgpu: true, hardwareConcurrency: cores, fastBatches });
+        expect(gpu.nThreads).toBe(1);
+        expect(gpu.cpuThreads).toBe(Math.min(8, cores));
+        // The narrower GPU loads after a failure keep both.
+        expect(lighterSelection(gpu)).toMatchObject({
+          nThreads: 1,
+          cpuThreads: Math.min(8, cores),
+        });
+      }
+    }
+    expect(selectionForTier('g', { webgpu: false, hardwareConcurrency: 16 }).nThreads).toBe(1);
   });
 
   it('refills free slots only at the WebGPU width it was measured at', () => {
@@ -71,7 +88,7 @@ describe('backend selection', () => {
     expect(selectBackend({ webgpu: false, hardwareConcurrency: 32 }).nThreads).toBe(16);
     expect(selectBackend({ webgpu: false, hardwareConcurrency: 64 }).nThreads).toBe(16);
     expect(selectionForTier('c8', { webgpu: true, hardwareConcurrency: 32 }).nThreads).toBe(16);
-    expect(selectBackend({ webgpu: true, hardwareConcurrency: 32 }).nThreads).toBe(8);
+    expect(selectBackend({ webgpu: true, hardwareConcurrency: 32 }).nThreads).toBe(1);
   });
 
   it('uses one CPU thread when the page is not cross-origin isolated', () => {

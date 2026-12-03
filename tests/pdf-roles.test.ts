@@ -200,6 +200,319 @@ describe('code, furniture, and image-only pages', () => {
     );
   });
 
+  it('leaves the original left-aligned, unnumbered example eligible for translation', () => {
+    const source = [
+      'Input: the list of candidate partitions and the result size',
+      'Output: the nearest neighbors found in the candidate partitions',
+      ...Array<string>(10).fill(
+        'Read the stored entries and keep the candidates that match the query.',
+      ),
+      'for each candidate remaining in the partition do',
+      'Add the selected entry to the result list.',
+    ];
+    const lines = groupLines(source.map((text, i) => piece(text, 56, 100 + i * 12, 320)));
+    const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 7 });
+
+    // The stricter pseudocode rule requires at least ten consecutive numbered rows.
+    // This unnumbered example stays eligible for translation, including its final two lines.
+    expect(layout.skipped.some((block) => block.role === 'code')).toBe(false);
+    expect(layout.blocks.map((block) => block.text).join(' ')).toBe(source.join(' '));
+  });
+
+  it('keeps a long numbered listing, its wrapped headers and its inline comment together', () => {
+    const listing = [
+      '1 Read the stored entries and keep the candidates that match the query.',
+      ...Array.from(
+        { length: 7 },
+        (_, i) => i + 2 + ' Read the stored entries and keep the candidates that match the query.',
+      ),
+      '9',
+      '10: return the selected entries',
+    ];
+    const prose = [
+      '2026 was a turning point for adoption of this technique.',
+      'The next section describes the wider adoption of the technique.',
+    ];
+    const lines = groupLines([
+      piece('Algorithm 2: Search for candidates', 56, 89, 300),
+      piece('Input: candidate partitions and the query vector,', 63, 102, 235),
+      piece('the heap capacity and expected result size', 63, 114, 195),
+      piece('Output: nearest neighbors', 63, 126, 109),
+      piece('/* initialization */', 63, 138, 90),
+      ...listing.map((text, i) =>
+        piece(text, 55, 150 + i * 12 + (i === 9 ? 12 : 0), i === 8 ? 6 : 225),
+      ),
+      piece('foreach candidate do', 76, 246, 96),
+      piece('⊲ dummy', 255, 246, 27),
+      piece('the candidate from the current partition;', 81, 258, 173),
+      ...prose.map((text, i) => piece(text, 55, 302 + i * 12, 270)),
+    ]);
+    const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 7 });
+    const code = layout.skipped.filter((block) => block.role === 'code');
+    expect(code).toHaveLength(1);
+    for (const text of [
+      'Input: candidate partitions',
+      'the heap capacity',
+      'Output: nearest neighbors',
+      '9 foreach candidate do',
+      '⊲ dummy',
+      'the candidate from the current partition',
+      '10: return the selected entries',
+    ]) {
+      expect(code[0]?.text).toContain(text);
+    }
+    expect(layout.blocks.map((block) => block.text)).toEqual([
+      'Algorithm 2: Search for candidates',
+      prose.join(' '),
+    ]);
+  });
+
+  it.each(['return', '/* note */', '// note', '# note', '⊲ note', '▷ note', '⊳ note'])(
+    'accepts %s as supporting evidence for a numbered listing',
+    (evidence) => {
+      const comment = evidence === 'return' ? [] : [piece(evidence, 67, 112, 90)];
+      const source = [
+        '1 foreach candidate do',
+        ...Array.from({ length: 8 }, (_, i) => i + 2 + ': Process the current candidate'),
+        evidence === 'return'
+          ? '10 return the selected candidates'
+          : '10 Finish collecting the results',
+      ];
+      const lines = groupLines([
+        ...source.map((text, i) => piece(text, 56, 100 + i * 12 + (i >= 1 ? 12 : 0), 220)),
+        ...comment,
+      ]);
+      const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 7 });
+      const code = layout.skipped.filter((block) => block.role === 'code');
+      expect(code).toHaveLength(1);
+      expect(code[0]?.text).toContain(evidence);
+      expect(code[0]?.text).toContain(source[9]);
+      expect(layout.blocks).toEqual([]);
+    },
+  );
+
+  it.each([
+    {
+      marker: '.',
+      condition: 'If your preferred language is not installed, then download the language pack.',
+      end: 'Return to the main window to open another document.',
+    },
+    {
+      marker: ':',
+      condition: 'If your preferred language is not installed, then',
+      end: 'Return to the main window to open another document.',
+    },
+    {
+      marker: '.',
+      condition: 'If your preferred language is not installed, then download the language pack.',
+      end: 'return the selection',
+    },
+  ])(
+    'keeps numbered operating instructions with $marker markers translatable',
+    ({ marker, condition, end }) => {
+      const steps = [
+        condition,
+        ...Array<string>(8).fill('Open the settings and choose the next option.'),
+        end,
+      ].map((text, i) => `${i + 1}${marker} ${text}`);
+      const source = ['Input: the current document', 'Output: a translated document', ...steps];
+      const lines = groupLines(source.map((text, i) => piece(text, 56, 100 + i * 12, 320)));
+      const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 7 });
+      expect(layout.skipped.some((block) => block.role === 'code')).toBe(false);
+      expect(layout.blocks.map((block) => block.text).join(' ')).toBe(source.join(' '));
+    },
+  );
+
+  it.each([
+    { marker: '.', wrap: 'after then', indent: 12, end: 'Return the signed form.' },
+    { marker: '.', wrap: 'before then', indent: 9, end: 'Return the signed form.' },
+    { marker: '.', wrap: 'none', indent: 0, end: 'Return the signed form.' },
+    { marker: ':', wrap: 'after then', indent: 12, end: 'Return the signed form.' },
+    { marker: ':', wrap: 'after then', indent: 0, end: 'return the selection' },
+  ])(
+    'translates $marker instructions with a condition wrapped $wrap (indent $indent)',
+    ({ marker, wrap, indent, end }) => {
+      const condition = 'If your preferred language is not installed,';
+      const action = 'download the language pack.';
+      const firstStep =
+        wrap === 'after then'
+          ? [`${condition} then`, action]
+          : wrap === 'before then'
+            ? [condition, `then ${action}`]
+            : [`${condition} then ${action}`];
+      const source = [
+        'Input: an unsigned form',
+        'Output: a signed form',
+        `1${marker} ${firstStep[0]}`,
+        ...firstStep.slice(1),
+        ...Array.from(
+          { length: 8 },
+          (_, index) => `${index + 2}${marker} Open the settings and choose the next option.`,
+        ),
+        `10${marker} ${end}`,
+      ];
+      const lines = groupLines(
+        source.map((text, i) =>
+          piece(text, i === 3 && firstStep.length > 1 ? 56 + indent : 56, 100 + i * 12, 300),
+        ),
+      );
+      const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 7 });
+      expect(layout.skipped.some((block) => block.role === 'code')).toBe(false);
+      expect(layout.blocks.map((block) => block.text).join(' ')).toBe(source.join(' '));
+    },
+  );
+
+  it.each([
+    { prose: ['2026 was a turning point for adoption of this technique.'], gap: 8 },
+    { prose: ['2026 was a turning point', 'for adoption of this technique.'], gap: 0 },
+    { prose: ['See the example.'], gap: 8 },
+  ])(
+    'translates prose before a short listing with a $gap pt extra gap ($prose)',
+    ({ prose, gap }) => {
+      const setup = ['Input: candidate entries', 'Output: the selected entries', ...prose];
+      const code = ['for each candidate do', 'Add the current candidate', 'end for'];
+      const pieces = [
+        ...setup.map((text, i) => piece(text, 56, 100 + i * 12, 230)),
+        ...code.map((text, i) => piece(text, 56, 100 + (setup.length + i) * 12 + gap, 120)),
+      ];
+      const layout = layoutPage(groupLines(pieces), undefined, {
+        width: 612,
+        height: 792,
+        index: 7,
+      });
+      expect(
+        layout.skipped.filter((block) => block.role === 'code').map((block) => block.text),
+      ).toEqual([code.join(' ')]);
+      expect(layout.blocks.map((block) => block.text).join(' ')).toBe(setup.join(' '));
+    },
+  );
+
+  it('keeps the final return continuation with the listing and translates the next paragraph', () => {
+    const source = [
+      '1 foreach candidate do',
+      ...Array.from({ length: 8 }, (_, i) => i + 2 + ': Process the current candidate'),
+      '10 return the selected candidates',
+    ];
+    const continuation = 'that match the query.';
+    const prose = 'The next paragraph explains the results to the reader.';
+    const lines = groupLines([
+      ...source.map((text, i) => piece(text, 56, 100 + i * 12, 220)),
+      piece(continuation, 76, 220, 110),
+      piece(prose, 76, 232, 245),
+    ]);
+    const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 7 });
+    expect(
+      layout.skipped.filter((block) => block.role === 'code').map((block) => block.text),
+    ).toEqual([[...source, continuation].join(' ')]);
+    expect(layout.blocks.map((block) => block.text)).toEqual([prose]);
+  });
+
+  it.each([0, 14])(
+    'preserves an unnumbered algorithm with matched controls and a %ipt extra gap',
+    (gap) => {
+      const title = 'Algorithm 2: Check whether a query matches';
+      const listing = [
+        ['Input: Q, Qs and Evalstar', 56, 112],
+        ['Output: true or false whether the shape matches the query.', 56, 124],
+        ['for all candidates ∈ Q do', 66, 136],
+        ['for each shape in Qs do', 76, 148],
+        ['if matches(candidate, shape) then', 86, 160],
+        ['return true', 96, 172],
+        ['end if', 86, 184],
+        ['end for', 76, 196],
+        ['end for', 66, 208],
+        ['return false', 66, 220],
+      ] as const;
+      const beside = 'The benchmark includes typical queries from several applications.';
+      const below = 'The following paragraph describes the results of the evaluation.';
+      const lines = groupLines([
+        piece(title, 56, 100, 230),
+        ...listing.map(([text, x, y], i) =>
+          piece(text, x, y + (i >= 2 ? gap : 0), Math.min(text.length * 4, 225)),
+        ),
+        ...Array.from({ length: 7 }, (_, i) => piece(beside, 315, 100 + i * 15, 230)),
+        piece(below, 56, 255, 230),
+      ]);
+      const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 9 });
+      expect(
+        layout.skipped.filter((block) => block.role === 'code').map((block) => block.text),
+      ).toEqual([listing.map(([text]) => text).join(' ')]);
+      expect(layout.blocks.map((block) => block.text).join(' ')).toContain(title);
+      expect(layout.blocks.map((block) => block.text).join(' ')).toContain(beside);
+      expect(layout.blocks.map((block) => block.text).join(' ')).toContain(below);
+    },
+  );
+
+  it.each(['▷', '⊳'])('retains a short listing with an inline %s comment', (mark) => {
+    const source = [
+      '1: Require: the current candidate partitions',
+      '2 Ensure: the selected entries for each query',
+      `3: for each candidate in the partition do ${mark} outer loop`,
+      'Keep the candidate that matches the query',
+    ];
+    const lines = groupLines(source.map((text, i) => piece(text, 56, 100 + i * 12, 220)));
+    const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 7 });
+    expect(
+      layout.skipped.filter((block) => block.role === 'code').map((block) => block.text),
+    ).toEqual([source.join(' ')]);
+  });
+
+  it.each([
+    { count: 9, control: 'foreach candidate do', end: 'return the selected candidate' },
+    { count: 10, control: 'Process the first candidate', end: 'return the selected candidate' },
+    { count: 10, control: 'foreach candidate do', end: 'Report the selected candidate' },
+  ])(
+    'keeps the input/output headers translatable with insufficient listing evidence ($count rows, $control, $end)',
+    ({ count, control, end }) => {
+      const listing = [
+        control,
+        ...Array<string>(count - 2).fill('Process the next candidate in the partition.'),
+        end,
+      ];
+      const lines = groupLines([
+        piece('Input: the partitions available for review', 56, 100, 245),
+        piece('Output: the candidates found in those partitions', 56, 112, 245),
+        ...listing.map((text, i) => piece(i + 1 + ': ' + text, 56, 124 + i * 12, 245)),
+      ]);
+      const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 7 });
+      expect(layout.blocks.map((block) => block.text).join(' ')).toContain('Input: the partitions');
+      expect(layout.blocks.map((block) => block.text).join(' ')).toContain(
+        'Output: the candidates',
+      );
+    },
+  );
+
+  it('keeps input and output descriptions without a control statement as prose', () => {
+    const source = [
+      'Input: The list contains the candidate partitions and the result size.',
+      'Output: The report includes a count for each candidate partition.',
+      'The client reads the report after the search completes.',
+    ];
+    const lines = groupLines(source.map((text, i) => piece(text, 56, 100 + i * 12, 290)));
+    const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 7 });
+    expect(layout.skipped.some((block) => block.role === 'code')).toBe(false);
+    expect(layout.blocks).toHaveLength(1);
+    expect(layout.blocks[0]).toMatchObject({ role: 'prose', text: source.join(' ') });
+  });
+
+  it.each([0, 9])('keeps a wrapped English condition with a %ipt indent as prose', (indent) => {
+    const source = [
+      'Input: the text to translate',
+      'Output: the translated text',
+      'If the selected target language is not installed, then',
+      'the extension shows the original text.',
+    ];
+    const lines = groupLines(
+      source.map((text, i) =>
+        piece(text, i === source.length - 1 ? 56 + indent : 56, 100 + i * 12, text.length * 4.5),
+      ),
+    );
+    const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 7 });
+    expect(layout.skipped.some((block) => block.role === 'code')).toBe(false);
+    expect(layout.blocks).toHaveLength(1);
+    expect(layout.blocks[0]).toMatchObject({ role: 'prose', text: source.join(' ') });
+  });
+
   it('leaves a page number at the foot of the page untranslated', () => {
     const lines = groupLines([
       piece('A reader who wants an article in Japanese has three choices today.', 49, 100, 400),

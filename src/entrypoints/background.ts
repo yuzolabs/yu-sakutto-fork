@@ -359,9 +359,14 @@ export default defineBackground(() => {
     if (warmed) await broadcast({ type: 'model:progress', status: warmed });
   }
 
-  void syncSource()
-    .then(() => warmStoredModel())
-    .catch(() => undefined);
+  // This runs on every start of the worker, and the worker does not start once per browser
+  // session: it is stopped after about 30 s without events and started again by the next one.
+  // A tab that finishes loading is such an event (`tabs.onUpdated`), with or without host
+  // access. Warming the model here read it back on the first page load after every idle
+  // release, for a reader who was only browsing. Browser start, install and update still warm
+  // it below, and the popup, the commands, compose, the mail banner and the reader ask for it
+  // when they are used.
+  void syncSource().catch(() => undefined);
   void recordCommandAssignments().catch(() => undefined);
   browser.runtime.onStartup.addListener(() => {
     void syncSource()

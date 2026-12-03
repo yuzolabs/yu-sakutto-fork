@@ -89,6 +89,109 @@ describe('placePage', () => {
     expect(painted?.translation.length).toBeGreaterThan(0);
   });
 
+  it.each([
+    { x: 248, y: 362, width: 30, height: 14 },
+    { x: 248, y: 665, width: 115, height: 18 },
+  ])(
+    'fits a diagram label when an isolated object at y=$y looks like a gutter edge',
+    (obstacle) => {
+      const box = { x: 228, y: 385, width: 51, height: 19 };
+      const label: LayoutBlock = {
+        box,
+        room: box,
+        lines: groupLines([
+          piece('Unloaded', 235, 393, 36, { em: 8.5 }),
+          piece('Configuration', 228, 403, 51, { em: 8.5 }),
+        ]),
+        text: 'Unloaded Configuration',
+        role: 'label',
+        fontSize: 8.5,
+        lineHeight: 1.2,
+        align: 'left',
+        bold: false,
+        italic: false,
+        column: 0,
+        advance: box.width,
+        writing: 0,
+      };
+      const caption = { x: 72, y: 414, width: 468, height: 46 };
+      const [placed] = placePage({
+        layout: {
+          ...layoutPage([], undefined, { width: 612, height: 792, index: 2 }),
+          blocks: [label],
+          obstacles: [obstacle, caption, { x: 303, y: 738, width: 6, height: 12 }],
+        },
+        translationOf: () => 'アンロード済み構成',
+        target: 'ja',
+        measure: (_block, text, size) => measure(text, size),
+        pageWidth: 612,
+        pageHeight: 792,
+      });
+      expect(placed).toMatchObject({ paint: true, overflow: false, fit: { fits: true } });
+      if (!placed?.drawn || !placed.fit) throw new Error('expected the label to be drawn');
+      const cover = coverPaintLayout(
+        label,
+        placed.fit.width,
+        placed.drawn,
+        DEFAULT_PAINT_SCALE,
+        612,
+      );
+      expect(cover.x).toBeLessThanOrEqual(box.x);
+      expect(cover.x + cover.width).toBeGreaterThanOrEqual(box.x + box.width);
+      expect(placed.drawn.y + placed.drawn.height).toBeLessThan(caption.y);
+      expect(clippedPaintWidth(placed, measure, DEFAULT_PAINT_SCALE, 612)).toBe(0);
+    },
+  );
+
+  it('keeps the Method heading beside a wide table label constrained by repeated cells', () => {
+    const makeBlock = (
+      text: string,
+      role: LayoutBlock['role'],
+      x: number,
+      width: number,
+      roomWidth: number,
+    ): LayoutBlock => {
+      const box = { x, y: 323, width, height: 9 };
+      return {
+        box,
+        room: { ...box, width: roomWidth },
+        lines: groupLines([piece(text, x, 332, width, { em: 9 })]),
+        text,
+        role,
+        fontSize: 9,
+        lineHeight: 1.35,
+        align: 'left',
+        bold: false,
+        italic: false,
+        column: 0,
+        advance: box.width,
+        writing: 0,
+      };
+    };
+    const method = makeBlock('Method', 'heading', 141, 30, 37.6);
+    const label = makeBlock('NS [22] Rf-Dir [25] Average', 'label', 189, 112, 105);
+    const pageWidth = 612;
+    const pageHeight = 792;
+    const [heading, value] = placePage({
+      layout: {
+        ...layoutPage([], undefined, { width: pageWidth, height: pageHeight, index: 7 }),
+        blocks: [method, label],
+        obstacles: [
+          { x: 237, y: 336, width: 16, height: 9 },
+          { x: 237, y: 345, width: 16, height: 9 },
+          { x: 315, y: 316, width: 243, height: 21 },
+        ],
+      },
+      translationOf: (block) => stubExpand(block.text),
+      target: 'ja',
+      measure: (_block, text, size) => measure(text, size),
+      pageWidth,
+      pageHeight,
+    });
+    expect(heading).toMatchObject({ paint: true, fit: { fits: true } });
+    expect(value).toMatchObject({ paint: false, overflow: true, fit: { fits: false, width: 44 } });
+  });
+
   it('never shrinks below the readable floor', () => {
     const lines = groupLines([
       piece(

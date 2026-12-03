@@ -689,6 +689,76 @@ describe('layoutPage', () => {
     expect(references[1]?.text).toContain('[4]');
   });
 
+  it('keeps reference columns when the shorter column starts entries with only authors', () => {
+    const reference = (
+      number: number,
+      x: number,
+      y: number,
+      side: string,
+      start = `Authors, A ${side} column entry with a title,`,
+    ) => [
+      piece(`[${number}] ${start}`, x, y, 245, { em: 8 }),
+      piece(`the ${side} column title continues into the journal name,`, x + 15, y + 9, 230, {
+        em: 8,
+      }),
+      piece(`the ${side} column volume and issue are listed here,`, x + 15, y + 18, 230, { em: 8 }),
+      piece(`the ${side} column ends with its page range.`, x + 15, y + 27, 180, { em: 8 }),
+    ];
+    const lines = groupLines([
+      ...Array.from({ length: 7 }, (_, index) =>
+        reference(index + 1, 53, 100 + index * 37, 'left'),
+      ).flat(),
+      ...reference(24, 312, 101, 'right', 'G. Author,'),
+      ...reference(25, 312, 138, 'right', 'A. B. Researcher,'),
+    ]);
+    const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 4 });
+    const references = layout.blocks.filter((block) => /^\[\d+\]/u.test(block.text));
+    expect(references).toHaveLength(9);
+    for (const block of references) {
+      const side = block.box.x < 306 ? 'left' : 'right';
+      expect(block.text).toContain(`the ${side} column ends with its page range.`);
+      expect(block.text).not.toContain(side === 'left' ? 'right column' : 'left column');
+    }
+    expect(new Set(references.map((block) => block.column)).size).toBe(2);
+  });
+
+  it.each([
+    {
+      example: 'a stray citation and one numbered entry',
+      left: ['[37] failed to outperform the baseline method in the experiment.'],
+      right: ['[1] Authors, A reference title followed by a journal name.'],
+    },
+    {
+      example: 'standalone indices and formula fragments',
+      left: ['[1]', '[2]'],
+      right: ['[1]', '[2] ⋉ z[1]'],
+    },
+  ])('does not infer reference columns from $example', ({ left, right }) => {
+    const lines = groupLines([
+      ...Array.from({ length: 28 }, (_, index) =>
+        piece(
+          left[index] ??
+            'The discussion continues on this line with the results of the experiment.',
+          53,
+          100 + index * 9,
+          245,
+          { em: 8 },
+        ),
+      ),
+      ...Array.from({ length: 8 }, (_, index) =>
+        piece(
+          right[index] ?? 'The rest of the text continues without a numbered reference.',
+          312,
+          101 + index * 9,
+          245,
+          { em: 8 },
+        ),
+      ),
+    ]);
+    const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 10 });
+    expect(new Set(layout.blocks.map((block) => block.column))).toEqual(new Set([0]));
+  });
+
   it('treats a row of axis ticks or legend values as a cell, not prose', () => {
     const lines = groupLines([
       piece('ε=0.1', 40, 100, 28, { em: 8 }),
