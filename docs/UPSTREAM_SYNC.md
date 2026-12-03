@@ -14,7 +14,7 @@ upstream（`jammaru/sakutto`）の変更をこのフォーク（`yuzolabs/yu-sak
   - `yuzolabs/yu-sakutto-fork` の GitHub 設定はスカッシュマージのみ許可されています（マージコミット・リベースマージは無効）。PR を `main` へ取り込む際も必ずスカッシュマージを使用します。
   - このフォークは upstream（`v1.9.1`）のコードをコピーして開始されたため、`main` は upstream と共通のコミットを持たず、同期 PR をスカッシュマージする運用でも upstream のコミット履歴は `main` に入りません。そのため、`main` から切ったブランチでそのまま `git merge <upstream タグ>` や `git merge -s ours <コミット>` を実行すると `fatal: refusing to merge unrelated histories` で停止します。
   - 先に前回の同期地点を `git merge -s ours --no-ff --allow-unrelated-histories <前回のタグかコミット>` で記録すると、ファイル内容を一切変えずにそのコミットをマージベースにできるため、続く `git merge <新しいタグ>` では前回の同期以降に双方が変更した箇所だけがコンフリクトします。
-  - **履歴の例**: PR #14 は upstream のコミット `8893525` までを取り込んだため、`v1.11.0` の同期では最初に `8893525` をこの方法で記録してから `v1.11.0` をマージしました。その次の同期では `v1.11.0` の記録から始めます。
+  - **履歴の例**: PR #14 は upstream のコミット `8893525` までを取り込んだため、`v1.11.0` の同期では最初に `8893525` をこの方法で記録してから `v1.11.0` をマージしました。`v1.12.0` の同期では最初に `v1.11.0` を記録してから `v1.12.0` をマージしました。その次の同期では `v1.12.0` の記録から始めます。
 - **手順**:
   1. upstream のタグを取得します。
 
@@ -80,6 +80,7 @@ upstream（`jammaru/sakutto`）の変更をこのフォーク（`yuzolabs/yu-sak
 7. **リポジトリ URL の使い分け**
    - **内容・upstream での場所**: issue、セキュリティアドバイザリ、リリース、リポジトリ内ファイルへのリンク。
    - **フォーク側の方針**: このプロジェクト自身の issue・セキュリティアドバイザリ・リリース・ファイルへのリンクには `https://github.com/yuzolabs/yu-sakutto-fork/...` を使用します。一方、特定の upstream issue、PR、Actions 実行、コミットへのリンクはフォーク側には存在しないため、`https://github.com/jammaru/sakutto/...` のまま残します（例: `docs/design/mlx-backend.md` の upstream issue #59 / #56、`docs/CI.md` の CI 実行表）。`jammaru/sakutto` の URL を一括置換しないでください。
+   - **補足**: arXiv PDF ベンチマーク（`scripts/bench/arxiv/cache.ts`）が送る User-Agent は、このプロジェクトを名乗るものなので `https://github.com/yuzolabs/yu-sakutto-fork` を使用します（upstream は `https://github.com/jammaru/sakutto` を使用しており、`v1.12.0` の取り込み後に変更しました）。一方、`scripts/bench/arxiv/version.ts` はローカルにないリリースタグを `upstream` リモートから取得し、その URL が `https://github.com/jammaru/sakutto` であることを確認します。これは上記「リモート構成」と一致するため、変更しません。
 
 ## 削除してはいけないもの
 
@@ -98,6 +99,7 @@ upstream（`jammaru/sakutto`）の変更をこのフォーク（`yuzolabs/yu-sak
 - `CHANGELOG.md`: フォーク側のリリースセクションを先頭に置き、その下に upstream のリリースセクションを続けます。
 - フォーク独自の機能: 維持したうえで upstream の新しいコードへ引き継ぎます（例: X ポスト翻訳に関する `public/_locales/*/messages.json` のメッセージや `src/entrypoints/popup/App.svelte` のコントロール）。
 - README の Install セクション: このフォークはどのストアにも公開していないこと、およびソースからのビルド手順を維持します。
+- wllama パッチの番号: `scripts/wllama/patches/` にはフォーク独自のパッチ（`0017-get-result-safe-utf8.patch`、`0018-failed-action-error-response.patch`）があります。パッチはファイル名順に適用されます。upstream がフォークで使用済みの番号のパッチを追加した場合は、フォーク側のファイル名を維持し、upstream のパッチを空いている次の番号へ改名します（例: `v1.12.0` の `0017-plamo-tokenizer-table-build.patch` は `0019-plamo-tokenizer-table-build.patch` にしました）。あわせて `tests/wllama-build.test.ts` と `docs/BUILDING.md` にあるパッチのファイル名・番号の参照を更新し、`pnpm wllama:check` ですべてのパッチが適用できることを確認します。
 
 ## 取り込み後の確認
 
