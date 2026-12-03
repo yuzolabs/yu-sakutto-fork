@@ -74,10 +74,12 @@
     PLAMO_NOTICE_VERSION,
     needsLicenseReconsent,
   } from '@/shared/settings';
-  import { loadSettings, saveSettings } from '@/shared/storage';
+  import { loadSettings, saveSettings, subscribeSettings } from '@/shared/storage';
   import { prepareTranslatorPack } from '@/shared/translator-pack';
+  import { xBodySupported } from '@/dom/x-body/sites';
   import FolderPermissionRestore from '@/ui/FolderPermissionRestore.svelte';
   import ModelStorageChoice, { type ModelStorageChoiceValue } from '@/ui/ModelStorageChoice.svelte';
+  import XBodySetting from '@/ui/XBodySetting.svelte';
   import { pickDirectoryFiles } from '@/ui/folder-input';
   import { estimateRemainingMs, type ByteMark } from '@/ui/download-eta';
   import { formatByteSize, formatByteSizeList } from '@/ui/format';
@@ -88,6 +90,7 @@
     onboardingPhaseAfterStatus,
     shouldApplyOnboardingPollResult,
     shouldPollOnboardingProgress,
+    shouldShowOnboardingXBody,
     type OnboardingPhase,
   } from '@/ui/onboarding-phase';
 
@@ -121,6 +124,8 @@
   type Phase = OnboardingPhase;
 
   let targetLanguage = $state<TargetLanguage>(resolveTargetLanguage(currentUiLanguage()));
+  let translateXBody = $state(false);
+  let xBodySaveFailed = $state(false);
   let startRequested = $state(false);
   let consentSaved = $state(false);
   let pickerAvailable = $derived(sharedFolderPickerAvailable());
@@ -213,6 +218,9 @@
    * source text and read as broken, so the control is not rendered at all until then.
    */
   let showTryButton = $derived(onboardingCanTry(phase));
+  let showXBodyOption = $derived(
+    shouldShowOnboardingXBody({ phase, xBodySupported: xBodySupported() }),
+  );
   // Consent is stored before a folder is linked. A bad file in that folder must
   // still show the store radios and the integrity alert, not a blank start screen.
   let showStartNotice = $derived((showStartButton && !consentSaved) || Boolean(integrityAlert));
@@ -612,6 +620,18 @@
     await Promise.all([requestModelCancel(DEFAULT_MODEL_ID), requestOcrCancel(ocrTier)]);
   }
 
+  async function setXBody(next: boolean): Promise<boolean> {
+    xBodySaveFailed = false;
+    try {
+      const saved = await saveSettings({ translateXBody: next });
+      translateXBody = saved.translateXBody;
+      return true;
+    } catch {
+      xBodySaveFailed = true;
+      return false;
+    }
+  }
+
   async function trySample() {
     tryFailed = false;
     try {
@@ -666,6 +686,11 @@
     };
     browser.runtime.onMessage.addListener(onMessage);
     document.addEventListener('visibilitychange', onVisibility);
+    const unsubscribeSettings = subscribeSettings((next) => {
+      targetLanguage = next.targetLanguage;
+      translateXBody = next.translateXBody;
+      xBodySaveFailed = false;
+    });
     const timer = setInterval(() => {
       now = Date.now();
       void syncDownloadStatus();
@@ -674,6 +699,7 @@
     void loadSettings()
       .then((settings) => {
         targetLanguage = settings.targetLanguage;
+        translateXBody = settings.translateXBody;
         ocrTier = settings.selectedOcrTier;
         // A consent written under an earlier notice stays valid, but this user has not seen
         // the clearer commercial summary. Showing it again does not invalidate the license,
@@ -725,6 +751,7 @@
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
       browser.runtime.onMessage.removeListener(onMessage);
+      unsubscribeSettings();
     };
   });
 </script>
@@ -795,6 +822,15 @@
         <p>{t('onboardingWhileDownloading')}</p>
       {:else if phase === 'error'}
         <p class="error" role="alert">{failureText}</p>
+      {/if}
+    </section>
+  {/if}
+
+  {#if showXBodyOption}
+    <section class="panel x-body-ready" data-sakutto="onboarding-x-body">
+      <XBodySetting checked={translateXBody} onChange={setXBody} />
+      {#if xBodySaveFailed}
+        <p class="error" role="alert">{t('errorSaveSettings')}</p>
       {/if}
     </section>
   {/if}
@@ -1104,6 +1140,14 @@
     height: 5px;
     border-radius: 50%;
     background: var(--accent);
+  }
+
+  .x-body-ready {
+    display: grid;
+    gap: var(--space-2);
+    --x-body-label-size: 14px;
+    --x-body-label-weight: 600;
+    --x-body-help-size: 13px;
   }
 
   .notes ul {

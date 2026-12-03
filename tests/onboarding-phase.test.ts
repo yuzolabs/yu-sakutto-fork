@@ -8,6 +8,7 @@ import {
   onboardingPollDelayMs,
   shouldApplyOnboardingPollResult,
   shouldPollOnboardingProgress,
+  shouldShowOnboardingXBody,
 } from '@/ui/onboarding-phase';
 
 describe('onboardingPhaseAfterStatus', () => {
@@ -53,6 +54,22 @@ describe('onboardingCanTry', () => {
 
   it('offers the sample only when the model is on disk', () => {
     expect(onboardingCanTry('ready')).toBe(true);
+  });
+});
+
+describe('shouldShowOnboardingXBody', () => {
+  it('stays hidden before setup reaches ready', () => {
+    for (const phase of ['consent', 'downloading', 'paused', 'error'] as const) {
+      expect(shouldShowOnboardingXBody({ phase, xBodySupported: true })).toBe(false);
+    }
+  });
+
+  it('stays hidden when X post translation is unsupported', () => {
+    expect(shouldShowOnboardingXBody({ phase: 'ready', xBodySupported: false })).toBe(false);
+  });
+
+  it('shows on the ready screen when supported', () => {
+    expect(shouldShowOnboardingXBody({ phase: 'ready', xBodySupported: true })).toBe(true);
   });
 });
 
