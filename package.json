@@ -1,6 +1,6 @@
 {
   "name": "sakutto",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "Local web page translation with PLaMo 3 Translate.",
   "license": "MIT",

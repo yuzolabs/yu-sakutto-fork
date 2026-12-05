@@ -2,6 +2,14 @@
 
 Release sections are added by `pnpm release`. Each section lists commit subjects since the previous `vX.Y.Z` tag.
 
+## [2.2.0] - 2026-12-05
+
+- fix(wllama): sync verified wllama artifacts in linked git worktrees (#17)
+- feat(x-body): replace persistent top bar with delayed status pill (#18)
+- chore(deps): bump the npm-security group across 1 directory with 2 updates (#20)
+- Merge jammaru/sakutto v1.12.0 into the fork (#21)
+- feat(onboarding): add XBodySetting checkbox to setup ready screen (#22)
+
 ## [2.1.0] - 2026-11-30
 
 ### Features
