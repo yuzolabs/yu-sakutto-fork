@@ -697,4 +697,42 @@ test.describe('X post translation', () => {
       await extension.close();
     }
   });
+
+  test('starts from the onboarding ready checkbox on an open x.com tab without a reload', async () => {
+    const extension = await loadExtension('ja');
+    try {
+      const page = await openTimeline(extension.context, extension.worker, {
+        translateXBody: false,
+      });
+      await installOfficialModel(extension);
+
+      const onboarding = await extension.context.newPage();
+      await onboarding.goto(`chrome-extension://${extension.extensionId}/onboarding.html`);
+      await expect(onboarding.locator('[data-sakutto="x-body"]')).toHaveCount(0);
+      await onboarding.getByRole('button', { name: 'ライセンスに同意して開始' }).click();
+      await expect(onboarding.getByRole('heading', { name: '準備ができました。' })).toBeVisible({
+        timeout: 30_000,
+      });
+
+      const toggle = onboarding.locator('[data-sakutto="x-body"]');
+      await expect(toggle).toBeVisible();
+      await expect(toggle).not.toBeChecked();
+      await expect(onboarding.getByText('X本文翻訳', { exact: true })).toBeVisible();
+      await toggle.check();
+      await expect(toggle).toBeChecked();
+      await expect(onboarding.locator('[data-sakutto="x-body-denied"]')).toHaveCount(0);
+
+      const options = await extension.context.newPage();
+      await options.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await expect(options.locator('[data-sakutto="x-body"]')).toBeChecked();
+      await options.close();
+      await onboarding.close();
+
+      await waitTranslated(page);
+      await expect(postText(page, '#post-grok')).toContainText(MARK);
+      expect((await presses(page))['post-grok:post']).toBe(1);
+    } finally {
+      await extension.close();
+    }
+  });
 });

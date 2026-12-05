@@ -81,10 +81,6 @@ export interface XBodyToggleDecision {
 /**
  * Turns X post translation on only after the x.com origin is granted in this click; a denial
  * leaves it off so the checkbox can revert and show why.
- *
- * The checkbox lives on the options page only. Unlike the toolbar popup, that page stays
- * open while Chrome shows its permission prompt, so the result of the request always comes
- * back here and no enable intent has to be stored for a later settle step.
  */
 export async function resolveXBodyToggle(
   nextOn: boolean,

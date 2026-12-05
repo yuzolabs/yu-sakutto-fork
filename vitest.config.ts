@@ -13,11 +13,17 @@ if (process.env.GIT_CONFIG_COUNT && !process.env.GIT_CONFIG_KEY_0) {
 }
 
 export default defineConfig({
-  plugins: [svelte({ configFile: false })],
+  plugins: [
+    svelte({
+      configFile: false,
+      dynamicCompileOptions: () => ({ generate: 'client' }),
+    }),
+  ],
   define: {
     __SAKUTTO_FAKE_ENGINE__: 'false',
   },
   resolve: {
+    conditions: ['browser'],
     alias: {
       '@': resolve(import.meta.dirname, 'src'),
     },

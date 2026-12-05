@@ -219,26 +219,43 @@ describe('start controls while the model downloads', () => {
 
 describe('X post translation surfaces', () => {
   const settingsFields = source('ui/SettingsFields.svelte');
+  const xBodySetting = source('ui/XBodySetting.svelte');
   const content = source('content/main.ts');
 
-  it('puts the switch on the settings page only, and never in the Firefox build', () => {
-    expect(settingsFields).toContain('data-sakutto="x-body"');
-    expect(settingsFields).toContain("t('xBodySetting')");
-    expect(settingsFields).toContain("t('xBodySettingHelp')");
-    expect(settingsFields).toContain("t('xBodyPermissionDenied')");
-    expect(settingsFields).toContain('const showXBody = xBodySupported();');
-    expect(settingsFields).toMatch(/\{#if showXBody\}[\s\S]*data-sakutto="x-body"/);
+  it('puts the switch on settings and onboarding ready, never in the popup or Firefox build', () => {
+    expect(xBodySetting).toContain('data-sakutto="x-body"');
+    expect(xBodySetting).toContain("t('xBodySetting')");
+    expect(xBodySetting).toContain("t('xBodySettingHelp')");
+    expect(xBodySetting).toContain("t('xBodyPermissionDenied')");
+    expect(xBodySetting).toContain('const showXBody = xBodySupported();');
+    expect(xBodySetting).toMatch(/\{#if showXBody\}[\s\S]*data-sakutto="x-body"/);
+
+    expect(settingsFields).toContain('<XBodySetting');
+    expect(settingsFields).toContain('checked={settings.translateXBody}');
+    expect(settingsFields).toContain('onChange={(translateXBody) => onChange({ translateXBody })}');
+
+    expect(onboarding).toContain(
+      'shouldShowOnboardingXBody({ phase, xBodySupported: xBodySupported() })',
+    );
+    expect(onboarding).toMatch(/\{#if showXBodyOption\}[\s\S]*<XBodySetting/);
+    expect(onboarding).toContain('loadSettings');
+    expect(onboarding).toContain('subscribeSettings');
+    expect(onboarding).toContain('translateXBody = settings.translateXBody');
+    expect(onboarding).toContain('translateXBody = next.translateXBody');
+    expect(onboarding).toContain('saveSettings({ translateXBody: next })');
+    expect(onboarding).toContain("t('errorSaveSettings')");
+
     expect(popup).not.toContain('translateXBody');
     expect(popup).not.toContain('xBodySetting');
   });
 
   it('calls permissions.request as the first await when the switch turns on', () => {
-    const start = settingsFields.indexOf('data-sakutto="x-body"');
-    const body = settingsFields.slice(start, settingsFields.indexOf('</label>', start));
+    const start = xBodySetting.indexOf('function handleChange');
+    const body = xBodySetting.slice(start, xBodySetting.indexOf('</script>', start));
     const before = body.slice(0, body.indexOf('await resolveXBodyToggle(input.checked)'));
     expect(before).toContain('xBodyDenied = false');
     expect(before).not.toMatch(/\bawait\b/);
-    expect(body).toContain('onChange({ translateXBody: result.on })');
+    expect(body).toContain('await onChange(result.on)');
   });
 
   it('words the popup page button and progress for X post translation on x.com', () => {

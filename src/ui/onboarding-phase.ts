@@ -53,6 +53,13 @@ export function onboardingCanTry(phase: OnboardingPhase): boolean {
   return phase === 'ready';
 }
 
+export function shouldShowOnboardingXBody(input: {
+  phase: OnboardingPhase;
+  xBodySupported: boolean;
+}): boolean {
+  return input.phase === 'ready' && input.xBodySupported;
+}
+
 export function onboardingPhaseAfterStatus(
   phase: OnboardingPhase,
   state: ModelStatus['state'],
