@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MODEL_ID } from '@/engine/model/catalog';
+import { DEFAULT_MODEL_ID } from '@sakutto/models/catalog';
 import { emptySharedFolderStatus, sharedFolderNeedsPermission } from '@/engine/model/folder-status';
 import { sharedFolderPickerAvailable } from '@/engine/model/shared-folder';
 import {

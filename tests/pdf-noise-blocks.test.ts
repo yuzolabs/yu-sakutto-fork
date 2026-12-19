@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { AnyBlockRole, LayoutBlock, PageLayout } from '@/pdf/layout';
 import { isPdfBlockSettled, PdfSession, type PdfEngine } from '@/pdf/session';
 import { isNoiseBlockText } from '@/pdf/prose-detect';
-import type { TranslationChunk } from '@/engine/types';
+import type { TranslationChunk } from '@sakutto/core/engine/types';
 
 function block(text: string, role: AnyBlockRole = 'prose'): LayoutBlock {
   return {

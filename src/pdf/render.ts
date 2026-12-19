@@ -104,6 +104,14 @@ export function coverInkOverflowPx(node: Pick<HTMLElement, 'scrollWidth' | 'clie
   return Math.max(0, node.scrollWidth - node.clientWidth);
 }
 
+/**
+ * The smallest a cover may shrink below its fitted size to correct a clipped last glyph.
+ *
+ * Below this the translation is much smaller than the source it replaces, so accepting the
+ * clip is better than shrinking further.
+ */
+export const COVER_INK_MIN_SCALE = 0.75;
+
 export const PDF_PAPER_COLOR = '#ffffff';
 
 /**

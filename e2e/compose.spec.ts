@@ -1,8 +1,31 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Worker } from '@playwright/test';
 import { loadExtension, type LoadedExtension } from './extension';
 import { FIXTURE_ORIGIN, MARKER, commandPage, resetExtensionStorage } from './page';
 
 let extension: LoadedExtension;
+
+async function readStoredSettings(
+  worker: Worker,
+): Promise<{ composeIcon?: boolean; gmailTranslateBanner?: boolean } | undefined> {
+  return worker.evaluate(async () => {
+    const stored = (await (
+      globalThis as unknown as {
+        chrome: {
+          storage: {
+            local: {
+              get(key: string): Promise<{
+                settings?: { composeIcon?: boolean; gmailTranslateBanner?: boolean };
+              }>;
+            };
+          };
+        };
+      }
+    ).chrome.storage.local.get('settings')) as {
+      settings?: { composeIcon?: boolean; gmailTranslateBanner?: boolean };
+    };
+    return stored.settings;
+  });
+}
 
 async function openComposePage(): Promise<Page> {
   await resetExtensionStorage(extension.worker);
@@ -412,6 +435,110 @@ test.describe('compose translation', () => {
       await page.screenshot({ path: 'e2e-results/compose-gmail-bar.png' });
     } finally {
       await page.close();
+    }
+  });
+
+  test('shows stored compose icon setting without all-sites permission and prompts only when turning on', async () => {
+    await resetExtensionStorage(extension.worker);
+    const options = await extension.context.newPage();
+    try {
+      await options.goto(`chrome-extension://${extension.extensionId}/options.html#s-compose`);
+      const iconSwitch = options.getByRole('switch', {
+        name: 'Show the translate button in text boxes',
+      });
+      const dialog = options.locator('dialog[aria-labelledby="needs-all-sites-title"]');
+      await expect(iconSwitch).toBeChecked();
+
+      await iconSwitch.uncheck();
+      await expect(iconSwitch).not.toBeChecked();
+      await expect(dialog).not.toBeVisible();
+      await expect
+        .poll(async () => (await readStoredSettings(extension.worker))?.composeIcon)
+        .toBe(false);
+
+      await iconSwitch.click();
+      await expect(dialog).toBeVisible();
+      await expect(iconSwitch).not.toBeChecked();
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(dialog).not.toBeVisible();
+      await expect(iconSwitch).not.toBeChecked();
+
+      await options.evaluate(() => {
+        const chrome = (
+          globalThis as unknown as {
+            chrome: {
+              permissions: { request: () => Promise<boolean>; contains: () => Promise<boolean> };
+            };
+          }
+        ).chrome;
+        const grant = async () => true;
+        try {
+          chrome.permissions.request = grant;
+          chrome.permissions.contains = grant;
+        } catch {
+          Object.defineProperty(chrome.permissions, 'request', {
+            configurable: true,
+            value: grant,
+          });
+          Object.defineProperty(chrome.permissions, 'contains', {
+            configurable: true,
+            value: grant,
+          });
+        }
+      });
+
+      await iconSwitch.click();
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('button', { name: 'Turn on' }).click();
+      await expect(dialog).not.toBeVisible();
+      await expect(iconSwitch).toBeChecked();
+      await expect
+        .poll(async () => (await readStoredSettings(extension.worker))?.composeIcon)
+        .toBe(true);
+    } finally {
+      await options.close();
+    }
+  });
+
+  test('shows stored mail banner setting and language lists without mail permission and allows turning off', async () => {
+    await resetExtensionStorage(extension.worker, {
+      gmailAutoTranslateLangs: ['en'],
+      gmailNeverTranslateLangs: ['de'],
+    });
+    const options = await extension.context.newPage();
+    try {
+      await options.addInitScript(() => {
+        const chrome = (
+          globalThis as unknown as {
+            chrome?: { permissions?: { contains: () => Promise<boolean> } };
+          }
+        ).chrome;
+        if (!chrome?.permissions) return;
+        const deny = async () => false;
+        try {
+          chrome.permissions.contains = deny;
+        } catch {
+          Object.defineProperty(chrome.permissions, 'contains', {
+            configurable: true,
+            value: deny,
+          });
+        }
+      });
+      await options.goto(`chrome-extension://${extension.extensionId}/options.html#s-media`);
+      const mailSwitch = options.locator('[data-sakutto="gmail-banner"]');
+      await expect(mailSwitch).toBeChecked();
+      await expect(options.locator('[data-sakutto="gmail-auto-langs"]')).toBeVisible();
+      await expect(options.locator('[data-sakutto="gmail-never-langs"]')).toBeVisible();
+
+      await mailSwitch.uncheck();
+      await expect(mailSwitch).not.toBeChecked();
+      await expect(options.locator('[data-sakutto="gmail-auto-langs"]')).toHaveCount(0);
+      await expect(options.locator('[data-sakutto="gmail-never-langs"]')).toHaveCount(0);
+      await expect
+        .poll(async () => (await readStoredSettings(extension.worker))?.gmailTranslateBanner)
+        .toBe(false);
+    } finally {
+      await options.close();
     }
   });
 });

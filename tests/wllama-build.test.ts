@@ -432,6 +432,59 @@ bool ggml_webgpu_correctness_probe(webgpu_context ctx) {
     expect(patch).not.toMatch(/^[+-].*encode/m);
     expect(patch.match(/^diff --git /gm)).toHaveLength(1);
   });
+
+  it('shares evaluated prompt prefixes across slots without copying KV data', () => {
+    const patch = readFileSync(
+      new URL('../scripts/wllama/patches/0023-webgpu-shared-prefix-kv.patch', import.meta.url),
+      'utf8',
+    );
+    // unified KV is required for seq_cp to share cells by metadata instead of copying their data
+    expect(patch).toContain('n_past == 0 && params_base.kv_unified && slots.size() > 1');
+    expect(patch).toContain('slot.task->n_tokens_shared == 0');
+    expect(patch).toContain('!input_tokens.has_mtmd && n_decision_first < 0');
+    expect(patch).toContain('slot.alora_invocation_start <= 0');
+    expect(patch).toContain('llama_memory_can_shift(llama_get_memory(ctx_tgt))');
+    // only active completion slots with evaluated, contiguous positions from zero are donors
+    expect(patch).toContain('other.prompt.tokens.pos_next() != other.prompt.n_tokens()');
+    expect(patch).toContain(
+      'other.task == nullptr || other.task->type != SERVER_TASK_TYPE_COMPLETION',
+    );
+    expect(patch).toContain(
+      'other.state != SLOT_STATE_GENERATING && other.state != SLOT_STATE_PROCESSING_PROMPT',
+    );
+    expect(patch).toContain('other.state != SLOT_STATE_DONE_PROMPT');
+    expect(patch).toContain('p_min != 0 || p_max < 0');
+    // leave one token unevaluated so the slot still gets its prompt logits
+    expect(patch).toContain('(int32_t) slot.task->n_tokens() - 1');
+    expect(patch).toContain('common >= 4 && common > best_common');
+    expect(patch).toContain('slot.mem.seq_rm(slot.id, -1, -1);');
+    expect(patch).toContain('slot.mem.seq_cp(best_other->id, slot.id, 0, best_common);');
+    expect(patch).toContain('slot.prompt.tokens = best_other->prompt.tokens.clone();');
+    expect(patch).toContain('slot.prompt.tokens.keep_first(best_common);');
+    expect(patch).toContain('slot.prompt.checkpoints.clear();');
+    expect(patch.match(/^diff --git /gm)).toHaveLength(1);
+
+    const build = readFileSync(new URL('../scripts/wllama/build.ts', import.meta.url), 'utf8');
+    expect(build).toContain('slot.mem.seq_cp(best_other->id, slot.id, 0, best_common);');
+  });
+
+  it('orders quantized mat-vec batches by output row without changing their work', () => {
+    const patch = readFileSync(
+      new URL('../scripts/wllama/patches/0024-webgpu-mmvq-batch-order.patch', import.meta.url),
+      'utf8',
+    );
+    expect(patch).toContain('let total_output_groups = output_groups * total_batches;');
+    expect(patch).toContain('if (wg_linear >= total_output_groups) {');
+    expect(patch).toContain('#ifdef MMVQ');
+    expect(patch).toContain('let batch_idx = wg_linear % total_batches;');
+    expect(patch).toContain('let output_group = wg_linear / total_batches;');
+    expect(patch).toContain('let row_base = output_group * OUTPUTS_PER_WG;');
+    expect(patch).not.toContain('columns_per_batch');
+    expect(patch.match(/^diff --git /gm)).toHaveLength(1);
+
+    const build = readFileSync(new URL('../scripts/wllama/build.ts', import.meta.url), 'utf8');
+    expect(build).toContain('let batch_idx = wg_linear % total_batches;');
+  });
 });
 
 /**

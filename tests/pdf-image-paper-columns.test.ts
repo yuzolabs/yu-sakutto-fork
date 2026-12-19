@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import type { OcrQuad, OcrRegion, OcrResult, ReadingLine } from '@/engine/ocr/types';
+import type { OcrQuad, OcrRegion, OcrResult, ReadingLine } from '@sakutto/ocr/types';
 import { ocrResultToPageLayout, ocrResultToTextLines } from '@/pdf/ocr';
 import { pageMetrics } from '@/pdf/metrics';
 import type { LayoutBlock, PageLayout } from '@/pdf/layout';

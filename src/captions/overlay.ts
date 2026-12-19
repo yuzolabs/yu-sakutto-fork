@@ -316,7 +316,9 @@ export function captionOverlayRoot(doc: Document, video: HTMLVideoElement): Elem
     if (nested && fullscreen.contains(nested)) return nested;
     return fullscreen;
   }
-  const player = video.closest(`#movie_player, .html5-video-player, ${X_PLAYER_ROOT_SELECTOR}`);
+  const player = video.closest(
+    `#movie_player, #shorts-player, .html5-video-player, ${X_PLAYER_ROOT_SELECTOR}`,
+  );
   if (player) {
     const outer = player.closest(X_PLAYER_ROOT_SELECTOR);
     return outer ?? player;

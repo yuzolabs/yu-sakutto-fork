@@ -1,5 +1,5 @@
-import { chunkForTranslation, joinTranslatedSentences } from '@/engine/text/sentences';
-import type { GlossaryEntry } from '@/engine/types';
+import { chunkForTranslation, joinTranslatedSentences } from '@sakutto/core/engine/text/sentences';
+import type { GlossaryEntry } from '@sakutto/core/engine/types';
 import {
   isGmailAutoTranslateLanguage,
   isGmailNeverTranslateLanguage,
@@ -11,6 +11,7 @@ import {
 import { listTranslatableBlocks } from './blocks';
 import { canonicalPageLanguage, inferLanguage, isAlreadyTargetLanguage } from './detect';
 import { translationPriority } from './priority';
+import { restoreDroppedPieces } from './placeholder-wire';
 import { assessTranslation, stripPlaceholderTokens } from './placeholders';
 import { applyTranslation, LINE_TAG, restoreSegment } from './render';
 import {
@@ -1146,7 +1147,9 @@ export const DEFAULT_MAIL_BANNER_STYLE = `
 .banner {
   box-sizing: border-box;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
   width: 100%;
   margin: 0 0 8px;
@@ -1172,7 +1175,7 @@ export const DEFAULT_MAIL_BANNER_STYLE = `
   color: #0e7490;
 }
 .text {
-  flex: 1 1 auto;
+  flex: 1 1 12em;
   min-width: 0;
 }
 button {
@@ -1186,8 +1189,8 @@ button {
   color: #0e7490;
   cursor: pointer;
   font-weight: 600;
+  max-width: 100%;
   padding: 3px 6px;
-  white-space: nowrap;
 }
 .action:hover {
   background: rgb(14 116 144 / 8%);
@@ -2743,7 +2746,7 @@ export async function translateMailBody(
     const joined = joinTranslatedSentences(job.texts, options.targetLanguage);
     if (joined.trim().length === 0) return false;
     const markup = job.model.placeholder
-      ? assessTranslation(joined, placeholderIds(job.model))
+      ? assessTranslation(restoreDroppedPieces(joined, job.model), placeholderIds(job.model))
       : null;
     const text = markup ? (markup.ok ? markup.text : markup.plain) : stripPlaceholderTokens(joined);
     if (text.trim().length === 0) return false;

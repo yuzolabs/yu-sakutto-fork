@@ -11,9 +11,6 @@
     "message": "A local LLM translates pages on your device. Free, no account.",
     "description": "Extension description."
   },
-  "settingsLabel": {
-    "message": "Settings"
-  },
   "targetLanguageLabel": {
     "message": "Translate into"
   },
@@ -27,7 +24,7 @@
     "message": "Plain (だ・である)"
   },
   "displayLabel": {
-    "message": "Reading style"
+    "message": "Original text"
   },
   "displayReplace": {
     "message": "Replace original"
@@ -134,19 +131,13 @@
     "message": "No WebGPU report yet."
   },
   "paceLabel": {
-    "message": "Look-ahead"
+    "message": "Scroll-ahead translation"
   },
   "paceFast": {
     "message": "Look ahead further"
   },
   "paceQuality": {
     "message": "Visible first"
-  },
-  "paceHelp": {
-    "message": "Translates paragraphs just before they scroll into view. \"Look ahead further\" prefetches more below the fold, so the text is ready when you scroll. For the languages PLaMo supports, every line comes from PLaMo; Chrome's draft is never used."
-  },
-  "paceHelpFirefox": {
-    "message": "Translates paragraphs just before they scroll into view. \"Look ahead further\" prefetches more below the fold, so the text is ready when you scroll. Every line comes from PLaMo."
   },
   "pageRate": {
     "message": "$TOKENS$ tok/s · $SEGMENTS$ seg/s",
@@ -165,17 +156,11 @@
   "unofficialNotice": {
     "message": "Unofficial. Not affiliated with Preferred Networks. Built with PLaMo."
   },
-  "optionsTitle": {
-    "message": "Settings"
-  },
-  "optionsLead": {
-    "message": "Choose how translation works, manage the model, and set per-site behavior. Changes save automatically."
-  },
   "privacyHeading": {
     "message": "Privacy"
   },
   "privacyBody": {
-    "message": "By default this extension does not send page text to a translation server. There is no telemetry."
+    "message": "By default, page content and usage data are not sent to any outside server"
   },
   "privacyDestinations": {
     "message": "The extension's own request is the model download. It starts at huggingface.co and follows Hugging Face's redirect to its CDN. Page text is not included. Chrome downloads its language packs itself. A local server you enable is a separate, optional path to the address you set."
@@ -191,9 +176,6 @@
   },
   "licensesHeading": {
     "message": "Licenses"
-  },
-  "licensesBody": {
-    "message": "The full PLaMo Community License and this extension's MIT license are bundled with the extension."
   },
   "licensePlaMoJa": {
     "message": "PLaMo Community License (Japanese)"
@@ -313,6 +295,18 @@
   },
   "selectionCopyFailed": {
     "message": "Could not copy the translation. Select it and copy it yourself."
+  },
+  "showOriginalOnHoverLabel": {
+    "message": "Show the original text on hover in replace view"
+  },
+  "showOriginalOnHoverHelp": {
+    "message": "In replace view, hovering a translated block shows its original text. Off keeps the tooltip hidden while you read; bilingual view is unchanged."
+  },
+  "selectionReplaceLabel": {
+    "message": "Show selection translations in place"
+  },
+  "selectionReplaceHelp": {
+    "message": "Replaces the highlighted text with the translation instead of opening the popup. Clicking elsewhere restores the original."
   },
   "close": {
     "message": "Close"
@@ -435,23 +429,11 @@
   "displayNowReplace": {
     "message": "Replacement view is on for this site."
   },
-  "optionsDefaultHint": {
-    "message": "These are the defaults. A site you translate can keep its own language and reading style."
-  },
-  "optionsSiteLive": {
-    "message": "Language and reading style here follow the site. The settings above are used when a site has no choice of its own."
-  },
   "alwaysTranslateSite": {
     "message": "Always translate this site"
   },
   "shortcutHeading": {
     "message": "Keyboard shortcuts"
-  },
-  "shortcutHelp": {
-    "message": "Uncheck a command to turn it off in Sakutto. Change shortcuts opens Chrome’s shortcut editor. Browser-assigned keys work even while a text field is focused. If a command is Not set, open the editor and assign a key."
-  },
-  "shortcutHelpFirefox": {
-    "message": "Uncheck a command to turn it off in Sakutto. Change shortcuts opens Firefox’s own editor. Keys assigned there work even while a text field is focused. On install or update, Firefox restores an empty never-assigned command when possible; a key you cleared stays cleared."
   },
   "shortcutChange": {
     "message": "Change shortcuts"
@@ -666,6 +648,12 @@
   "modelHeading": {
     "message": "Model"
   },
+  "translationModelsHeading": {
+    "message": "Translation"
+  },
+  "modelStorageHeading": {
+    "message": "Storage"
+  },
   "modelStandard": {
     "message": "Standard (0.8B)"
   },
@@ -716,9 +704,6 @@
   },
   "modelStorageCopyFolder": {
     "message": "Copy from shared folder"
-  },
-  "modelStorageIntro": {
-    "message": "Choose where the model is stored. Existing models move with the choice."
   },
   "modelStorageFilesNote": {
     "message": "The PLaMo translation model (GGUF) and the on-device OCR models (ONNX) are both stored here. OCR files go into ocr-* subfolders; without a shared folder, both stay in this browser.",
@@ -859,7 +844,7 @@
     "message": "Glossary"
   },
   "glossaryHelp": {
-    "message": "Write one “source,translation” pair per line. Choose a site to use the list only there."
+    "message": "Write one \"source,translation\" pair per line"
   },
   "glossaryGlobal": {
     "message": "All sites"
@@ -876,6 +861,9 @@
   "siteRulesHeading": {
     "message": "Per-site translation"
   },
+  "githubCodeCommentsOnly": {
+    "message": "Translate only code comments in GitHub files"
+  },
   "siteRuleAsk": {
     "message": "Ask each time"
   },
@@ -889,7 +877,7 @@
     "message": "Remove"
   },
   "noSiteRules": {
-    "message": "No per-site settings yet."
+    "message": "Sites you add appear here"
   },
   "siteHostLabel": {
     "message": "Host name"
@@ -932,9 +920,6 @@
   },
   "tierCpu4": {
     "message": "CPU (4 threads)"
-  },
-  "tierHelp": {
-    "message": "Automatic picks the mode that fits this PC."
   },
   "slowDeviceHint": {
     "message": "PLaMo is slow on this PC. Each paragraph appears as the model finishes it."
@@ -1068,6 +1053,44 @@
     "message": "Chrome's built-in translator covers $LANGUAGES$ on pages only; typed text is never sent to it.",
     "placeholders": {
       "languages": {
+        "content": "$1"
+      }
+    }
+  },
+  "typedModeLabel": {
+    "message": "Translation mode"
+  },
+  "typedModeText": {
+    "message": "Text"
+  },
+  "typedPdfHeading": {
+    "message": "Translate a PDF"
+  },
+  "typedPdfLead": {
+    "message": "Open a PDF from this device in the reader. It is read locally, and the pages use the same PLaMo model as text."
+  },
+  "typedPdfDrop": {
+    "message": "Drop a PDF here, or choose a file."
+  },
+  "typedPdfReading": {
+    "message": "Preparing the PDF…"
+  },
+  "typedPdfOpened": {
+    "message": "Opened in a new reader tab."
+  },
+  "typedPdfNotPdf": {
+    "message": "This file is not a PDF. Choose a PDF file."
+  },
+  "typedPdfStoreFailed": {
+    "message": "The PDF could not be saved for the reader. Try again."
+  },
+  "typedPdfOpenFailed": {
+    "message": "The PDF was saved, but the reader tab could not be opened. Try again."
+  },
+  "typedPdfChromeOnlyUnavailable": {
+    "message": "PDF translation into $LANGUAGE$ needs Chrome's built-in translator, which this browser does not provide. Choose another language.",
+    "placeholders": {
+      "language": {
         "content": "$1"
       }
     }
@@ -1214,9 +1237,6 @@
       }
     }
   },
-  "composeHelp": {
-    "message": "While a message box is focused, the あA button (or the shortcut) previews a translation of what you are typing. Japanese drafts go to English (or to the target language above); other drafts use that target. Nothing is replaced until you choose Replace."
-  },
   "composeTitle": {
     "message": "Draft translation"
   },
@@ -1264,28 +1284,51 @@
     }
   },
   "composeIconSetting": {
-    "message": "Show the あA button on message boxes"
+    "message": "Show the translate button in text boxes"
   },
-  "composeIconSettingHelp": {
-    "message": "The shortcut and the right-click menu still work when the button is hidden."
+  "composeHowToWatch": {
+    "message": "Watch how it works"
+  },
+  "composeIconDialogTitle": {
+    "message": "Turn on for all sites"
+  },
+  "composeIconDialogOnHeading": {
+    "message": "When on"
+  },
+  "composeIconDialogOnItems": {
+    "message": "The translate button appears as soon as you select a text box\nThe selection translate button appears as soon as you select text\nAdding a site to automatic translation needs no per-site permission"
+  },
+  "composeIconDialogOffHeading": {
+    "message": "When off"
+  },
+  "composeIconDialogOffItems": {
+    "message": "On every page you open, you need to start it with the shortcut or the right-click menu"
+  },
+  "composeIconDialogNote": {
+    "message": "Your browser will ask for access to all sites."
+  },
+  "composeIconDialogEnable": {
+    "message": "Turn on"
+  },
+  "composeIconDialogCancel": {
+    "message": "Cancel"
   },
   "composeTargetSetting": {
-    "message": "Draft translation target"
+    "message": "Translate your writing into"
   },
   "composeTargetAuto": {
-    "message": "Auto (Japanese drafts go to the other language of the pair; otherwise the page target)"
-  },
-  "composeTargetSettingHelp": {
-    "message": "The language you last picked in the compose preview is remembered here."
+    "message": "Auto ($PAIR$)",
+    "placeholders": {
+      "pair": {
+        "content": "$1"
+      }
+    }
   },
   "composeTargetLabel": {
     "message": "Target"
   },
   "composeInstantSetting": {
-    "message": "Translate and replace with one shortcut press"
-  },
-  "composeInstantSettingHelp": {
-    "message": "Skip the preview: one shortcut press translates the draft and replaces it. Undo is still available."
+    "message": "Replace without preview"
   },
   "composeNeedSetup": {
     "message": "PLaMo is not ready yet. Open setup to agree to the licence and download the model."
@@ -1328,10 +1371,7 @@
     "message": "Auto"
   },
   "composePlacementSetting": {
-    "message": "Draft translation bar position"
-  },
-  "composePlacementSettingHelp": {
-    "message": "The default for every site. Drag the ⋮⋮ grip on the bar to park it anywhere on this page. The ⋯ menu can also override this for that site only."
+    "message": "Translation bar position"
   },
   "composePlacementAbove": {
     "message": "Above the message box"
@@ -1384,9 +1424,6 @@
   "engineSourceLocalServer": {
     "message": "Local server (experimental)"
   },
-  "engineSourceHelp": {
-    "message": "The default is the built-in engine on this device."
-  },
   "localServerUrlLabel": {
     "message": "Server URL"
   },
@@ -1417,6 +1454,9 @@
   "localServerPresetLmStudio": {
     "message": "LM Studio"
   },
+  "localServerPresetOllama": {
+    "message": "Ollama"
+  },
   "localServerPresetHelp": {
     "message": "Presets only fill the URL."
   },
@@ -1427,13 +1467,21 @@
     "message": "The browser did not grant access to this address."
   },
   "localServerHelp": {
-    "message": "Sends Sakutto's prompt to an OpenAI-compatible server on this computer, such as mlx_lm.server or LM Studio."
+    "message": "Sends Sakutto's prompt to an OpenAI-compatible server on this computer, such as mlx_lm.server, LM Studio, or Ollama."
   },
   "localServerUnreachable": {
     "message": "Could not reach the local server. Open Settings and check that it is running."
   },
   "localServerModelMissing": {
     "message": "The server has no matching model. Load a model or pick one in Settings."
+  },
+  "localServerOllamaOrigins": {
+    "message": "Ollama rejected this browser extension's origin. Set OLLAMA_ORIGINS=$ORIGIN$, restart Ollama, then test again.",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
   },
   "localServerTimeout": {
     "message": "The local server timed out. The original text was kept."
@@ -1484,7 +1532,7 @@
     "message": "Settings can turn on an experimental local server. Page text then goes only to the address you set, and accuracy is not guaranteed."
   },
   "localServerUrlHelp": {
-    "message": "mlx_lm.server defaults to port 8080. LM Studio defaults to port 1234."
+    "message": "mlx_lm.server defaults to port 8080, LM Studio to 1234, and Ollama to 11434."
   },
   "localServerModelHelp": {
     "message": "The model name loaded on that server."
@@ -1498,9 +1546,6 @@
   "videoCaptionsSetting": {
     "message": "Translate video captions"
   },
-  "videoCaptionsSettingHelp": {
-    "message": "When this is on, YouTube (including live) and X videos that already have captions are translated on your device as they play. Chrome asks for access to those sites when you turn the setting on. You can add other sites below if they expose captions in a standard way. Videos with no captions stay silent. If a line cannot be translated reliably, the original stays."
-  },
   "videoCaptionsDisplayLabel": {
     "message": "Caption display"
   },
@@ -1509,9 +1554,6 @@
   },
   "videoCaptionsReplace": {
     "message": "Translated captions only"
-  },
-  "videoCaptionsDisplayHelp": {
-    "message": "Keeping the original line makes it easier to study and to catch a bad translation."
   },
   "videoCaptionsLabel": {
     "message": "Translated captions"
@@ -1538,67 +1580,61 @@
     "message": "Access to x.com was not granted, so X post translation stays off."
   },
   "videoCaptionsShowOriginalSetting": {
-    "message": "Show original caption line"
+    "message": "Also show the original captions"
   },
   "videoCaptionsOriginalToggleSetting": {
-    "message": "Show the hide-original button on the player"
-  },
-  "videoCaptionsOriginalToggleHelp": {
-    "message": "When this is off, the button stays off the video. You can still switch original and translation from this page."
+    "message": "Show the original-caption button on the player"
   },
   "videoCaptionsSizeLabel": {
     "message": "Caption size"
   },
-  "videoCaptionsSizeHelp": {
-    "message": "The size follows the player, including fullscreen and theater. Drag the slider to preview."
-  },
   "translationPopupSizeLabel": {
     "message": "Translation popup text size"
   },
-  "translationPopupSizeHelp": {
-    "message": "Changes the text size in hover, selection, and compose translation popups. Video captions use their own size setting."
+  "settingsPageBar": {
+    "message": "Show the page translation bar"
+  },
+  "settingsPageBarDescription": {
+    "message": "When off, normal progress and completion messages stay hidden. Errors that need attention still appear."
+  },
+  "pageBarHide": {
+    "message": "Hide the page translation bar"
+  },
+  "pageBarHidden": {
+    "message": "Page translation bar hidden. You can turn it back on in Settings."
   },
   "translationRevealLabel": {
     "message": "How page translations appear"
   },
-  "translationRevealHelp": {
-    "message": "The sentence option is the default: it shows each sentence as soon as it is translated, keeping the block's height until the end. A paragraph that takes long is shown as it is translated, and in bilingual mode the translated line grows sentence by sentence. The smooth option keeps a paragraph's original text until its translation is finished, then swaps it in one short motion, so the page does not jump while it is translated."
-  },
   "translationRevealSmooth": {
-    "message": "Swap each paragraph once it is finished"
+    "message": "Each paragraph"
   },
   "translationRevealSentence": {
-    "message": "Show each sentence as soon as it is translated"
+    "message": "Each sentence"
   },
   "translationRevealStream": {
-    "message": "Show text as it is translated (as before)"
+    "message": "As it comes"
   },
   "plainTextLineBreaksLabel": {
-    "message": "Line breaks in the translation"
-  },
-  "plainTextLineBreaksHelp": {
-    "message": "Pasted documents, OCR text, and book excerpts often break mid-sentence. Those breaks are joined for translation; only sentence ends, headings, and blank lines appear as breaks in the translation. The last option also marks each line break in the typed-text source box (↵ marks breaks inside a sentence) so you can spot and fix them before translating. Page translation is unchanged."
+    "message": "Line breaks in pasted text"
   },
   "plainTextLineBreaksNone": {
-    "message": "Do not add breaks (default)"
+    "message": "No breaks"
   },
   "plainTextLineBreaksKeep": {
     "message": "Break between paragraphs"
   },
   "plainTextLineBreaksBlank": {
-    "message": "Two line breaks at each source break (an empty line)"
+    "message": "Blank line between paragraphs"
   },
   "plainTextLineBreaksWider": {
-    "message": "Paragraph breaks in the translation, plus break marks in the source box"
+    "message": "Break between paragraphs and mark line breaks"
   },
   "typedSourceBreakLegend": {
     "message": "↵ marks a line break inside a sentence; a thin line marks a break the translation keeps."
   },
   "videoCaptionsCustomSitesLabel": {
-    "message": "Custom caption sites"
-  },
-  "videoCaptionsCustomSitesHelp": {
-    "message": "Add a domain that is not YouTube or X. Translation works only when the site exposes captions as HTML5 video tracks, WebVTT, or a visible caption element. Sites that draw captions only as custom graphics are not supported. Access is requested for that domain when you add it."
+    "message": "Other video sites"
   },
   "videoCaptionsCustomHostPlaceholder": {
     "message": "example.com"
@@ -1620,9 +1656,6 @@
   },
   "videoCaptionsPositionReset": {
     "message": "Reset position"
-  },
-  "videoCaptionsPositionHelp": {
-    "message": "Press and hold a translated caption to move it. YouTube and X remember their own spots, including fullscreen and theater. This puts the caption back at the bottom of the player."
   },
   "pdfOverflow": {
     "message": "$COUNT$ parts did not fit on the page. Open the marker to read the translation.",
@@ -1680,10 +1713,7 @@
     "message": "Mail translation needs permission to access the mail site."
   },
   "settingsGmailBanner": {
-    "message": "Offer to translate Gmail and Outlook messages"
-  },
-  "settingsGmailBannerHelp": {
-    "message": "When this is on, an opened Gmail or Outlook message written in another language shows a small banner above its body. The message is translated only after you click. Sakutto needs access to the mail site; grant it from the popup or the site list."
+    "message": "Translate Gmail and Outlook messages"
   },
   "gmailBannerTranslated": {
     "message": "Translated: $SOURCE$ → $TARGET$",
@@ -1732,12 +1762,6 @@
   "settingsGmailNeverLangs": {
     "message": "Never translate these languages"
   },
-  "settingsGmailNoAutoLangs": {
-    "message": "No languages set to always translate."
-  },
-  "settingsGmailNoNeverLangs": {
-    "message": "No languages set to never translate."
-  },
   "settingsGmailClearLangs": {
     "message": "Clear"
   },
@@ -1745,11 +1769,11 @@
     "message": "Remove"
   },
   "allSitesSetting": {
-    "message": "Make Sakutto ready as soon as a page opens (recommended)",
+    "message": "Turn on Sakutto for all sites (recommended)",
     "description": "Options toggle that asks for optional http/https host access once."
   },
   "allSitesSettingHelp": {
-    "message": "Sakutto starts with the weakest permissions it can, so while this is off, the selection button and in-page shortcuts only work on a page after you use the Sakutto icon, right-click menu, or a keyboard shortcut there once. For a smoother experience, we recommend turning this on. Allow access to all sites once and Sakutto works on every page right after it opens. YouTube subtitle translation and the mail translation banner also work without asking for each site. Translation still happens only on your device, and you can revoke this anytime by turning it off.",
+    "message": "When on, selection translation works on every page as soon as it opens",
     "description": "One-line explanation of the all-sites toggle."
   },
   "allSitesPermissionDenied": {
@@ -1785,16 +1809,8 @@
     "description": "Label for the high-accuracy PP-OCR tier."
   },
   "ocrModelsHeading": {
-    "message": "On-device OCR",
+    "message": "Text recognition (OCR)",
     "description": "Heading for PP-OCR model management."
-  },
-  "ocrModelsDescription": {
-    "message": "PP-OCRv6 recognizes text in scanned PDFs and images on this device. Choosing a tier downloads its detector and recognizer.",
-    "description": "Explanation of OCR tiers and downloads."
-  },
-  "ocrTierSwitchHint": {
-    "message": "Switching tiers downloads the selected models. Other tiers stay on this device until you delete them.",
-    "description": "Explains tier switching and old model cleanup."
   },
   "onboardingOcrNote": {
     "message": "Also downloads the standard on-device OCR models ($SIZE$) for scanned PDFs and images.",
@@ -1910,5 +1926,71 @@
   "onboardingOcrReady": {
     "message": "OCR model: already on this device",
     "description": "OCR line of the onboarding download status, shown when the OCR model is already stored."
+  },
+  "privacyNetworkHeading": {
+    "message": "Network connections and data"
+  },
+  "modelSharedFolderHeading": {
+    "message": "How the shared folder works"
+  },
+  "optionsNavLabel": {
+    "message": "Contents"
+  },
+  "optionsNavTranslate": {
+    "message": "Translation"
+  },
+  "optionsNavSites": {
+    "message": "Sites"
+  },
+  "optionsNavCompose": {
+    "message": "Text box translation"
+  },
+  "optionsNavMail": {
+    "message": "Mail"
+  },
+  "optionsNavCaptions": {
+    "message": "Video captions"
+  },
+  "optionsNavAbout": {
+    "message": "About Sakutto"
+  },
+  "siteRuleAutoLabel": {
+    "message": "Auto-translate"
+  },
+  "cacheLabel": {
+    "message": "Translation cache"
+  },
+  "videoCaptionsPositionLabel": {
+    "message": "Caption position"
+  },
+  "optionsNavMedia": {
+    "message": "Mail and video"
+  },
+  "optionsShortcutKeys": {
+    "message": "Key assignments"
+  },
+  "optionsModelMissing": {
+    "message": "Download a model to start translating"
+  },
+  "optionsOpenModels": {
+    "message": "Download a model"
+  },
+  "optionsFolderHint": {
+    "message": "When asked, choose \"Allow on every visit\" in Chrome\nIn Edge, choose \"Ask every time I access\" (it is allowed automatically from then on)"
+  },
+  "optionsNavTyped": {
+    "message": "Translate text"
+  },
+  "optionsOnboardingLabel": {
+    "message": "Getting started"
+  },
+  "optionsPopupPreviewKicker": {
+    "message": "Translation"
+  },
+  "optionsPopupPreviewBody": {
+    "message": "This is a preview of the translation popup."
+  },
+  "optionsOpen": {
+    "message": "Open"
   }
 }

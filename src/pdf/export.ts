@@ -1,5 +1,3 @@
-import fontkit from '@pdf-lib/fontkit';
-import { PDFDocument } from 'pdf-lib';
 import type { Box } from './geometry';
 import {
   BODY_MIN_FONT_SIZE,
@@ -40,6 +38,17 @@ export interface ExportBlock {
   singleLine?: boolean | undefined;
 }
 
+/** One search-layer line, with its baseline in top-left page coordinates (points). */
+export interface ExportTextLine {
+  text: string;
+  x: number;
+  y: number;
+  size: number;
+  width?: number;
+  /** Clockwise rotation of the painted baseline, in degrees. */
+  rotation?: number;
+}
+
 export interface ExportPage {
   index: number;
   width: number;
@@ -48,6 +57,8 @@ export interface ExportPage {
   image: Uint8Array;
   /** Every non-empty session translation on the page, including overflowed blocks. */
   texts: readonly string[];
+  /** Positioned search text collected when compositing the page. */
+  textLines?: readonly ExportTextLine[];
   /** Kept for cached bench layouts; the PDF writer no longer uses blocks to draw. */
   blocks?: readonly ExportBlock[] | undefined;
 }
@@ -239,43 +250,17 @@ export function exportIncludesAllTranslations(
  * reader composited its own translated covers onto it. The bundled face is embedded only
  * for an invisible text layer so a reader can still search and copy a translation. Nothing
  * here fetches a URL or re-lays text out, so a document already on the device stays there.
+ *
+ * The writer itself is loaded lazily: this module is imported as soon as a PDF is opened, and
+ * it must not drag pdf-lib/fontkit into that first load. The dynamic import below runs only
+ * when an export is actually requested, which is the same spelling the OCR host uses for its
+ * runtime chunk, so the reader page needs no manifest or web-accessible-resource changes.
  */
 export async function buildTranslatedPdf(options: TranslatedPdfOptions): Promise<Uint8Array> {
-  const document = await PDFDocument.create();
-  document.registerFontkit(fontkit);
-  if (options.title) document.setTitle(options.title);
+  // Refuse an empty snapshot before paying for the writer's chunk at all.
   if (options.pages.length === 0) throw new Error('no pages to export');
-
-  // The whole face is embedded, rather than a runtime subset: fontkit's subsetter silently
-  // mis-maps some CJK glyphs in the faces that cover both kana and Latin. It is never used
-  // to paint a visible glyph, only to make the search layer extractable.
-  const font = await document.embedFont(options.font, { subset: false });
-
-  for (const source of options.pages) {
-    const page = document.addPage([source.width, source.height]);
-    const image = await document.embedPng(source.image);
-    page.drawImage(image, { x: 0, y: 0, width: source.width, height: source.height });
-
-    // Search/copy support only. Opacity zero leaves the raster as the single visible source
-    // of truth; the positions are approximate because the screenshot owns the layout.
-    const texts: readonly string[] = source.texts ?? [];
-    for (const [index, translation] of texts.entries()) {
-      const text = translation.trim();
-      if (text.length === 0) continue;
-      try {
-        page.drawText(text, {
-          x: 1,
-          y: Math.max(0.5, source.height - 1 - (index % 8)),
-          size: 1,
-          font,
-          opacity: 0,
-        });
-      } catch {
-        // A glyph outside the face cannot be encoded; the raster still shows it.
-      }
-    }
-  }
-  return document.save();
+  const { writeTranslatedPdf } = await import('./export-writer');
+  return writeTranslatedPdf(options);
 }
 
 export function pngBytesFromDataUrl(dataUrl: string): Uint8Array {

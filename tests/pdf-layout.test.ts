@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { extractPage, type PdfPage } from '@/pdf/extract';
 import type { FigureAreas } from '@/pdf/figures';
 import { hasSourceProse } from '@/pdf/language';
-import { groupLines, type TextPiece } from '@/pdf/lines';
+import { groupLines, lineFrom, type TextPiece } from '@/pdf/lines';
 import {
   isCodeToken,
   isMisclassifiedFigureProse,
@@ -14,6 +14,7 @@ import {
   layoutPage,
   looksLikeCodeLine,
   orphanLineCount,
+  peelTrailingTableFootnotes,
 } from '@/pdf/layout';
 import { openPdfBytes } from './support/open-fixture-pdf';
 import {
@@ -60,6 +61,205 @@ function piece(
     displayed: 0,
   };
 }
+
+describe('figure captions overlapped by plot text', () => {
+  it('rejoins caption fragments across rows and keeps axis text and ticks in the artwork', () => {
+    const plot = (text: string, x: number, baseline: number, width: number) => ({
+      ...piece(text, x, baseline, width),
+      fontName: 'plot',
+    });
+    const lines = [
+      lineFrom([
+        piece('Fig. 2.', 48, 220, 28, { bold: true }),
+        piece('The instrument spectrum for the central galaxy.', 80, 220, 196),
+        plot('2', 104, 218.5, 5),
+      ]),
+      lineFrom([piece('(Left) Observed data and', 280, 220, 110), plot('6.6', 300, 218.5, 10)]),
+      lineFrom([
+        piece('the best-fit', 48, 232, 50),
+        { ...piece('bapec', 102, 232, 25, { italic: true }), fontName: 'italic' },
+        piece('model are shown. (Right) The same spectrum,', 131, 232, 258),
+        plot('Energy (keV)', 160, 228, 53),
+        plot('Energy (keV)', 310, 228, 53),
+      ]),
+      lineFrom([piece('zoomed into the iron line.', 48, 244, 116)]),
+      lineFrom([piece('Alt text: The panels show spectra and residuals.', 48, 256, 310)]),
+    ];
+    const layout = layoutPage(lines);
+
+    expect(
+      layout.blocks.filter((block) => block.role === 'caption').map((block) => block.text),
+    ).toEqual([
+      'Fig. 2. The instrument spectrum for the central galaxy. (Left) Observed data and the best-fit bapec model are shown. (Right) The same spectrum, zoomed into the iron line.',
+    ]);
+    expect(layout.blocks.some((block) => block.text.startsWith('Alt text:'))).toBe(true);
+    expect(
+      layout.skipped.filter((block) => block.role === 'figure-label').map((block) => block.text),
+    ).toEqual(['2', '6.6', 'Energy (keV)', 'Energy (keV)']);
+    expect(orphanLineCount(lines, layout)).toBe(0);
+  });
+
+  it('splits off a small repeated legend but retains a short uppercase caption ending', () => {
+    const lines = [
+      lineFrom([
+        piece('Figure 5: Candidate-neighbor selection strategies used by', 54, 186, 241),
+        { ...piece('Candidate neighbors', 90, 186, 41, { em: 5 }), fontName: 'legend-left' },
+        { ...piece('Candidate neighbors', 96, 186, 41, { em: 5 }), fontName: 'legend-right' },
+      ]),
+      lineFrom([
+        piece('NAP and FNAP.', 54, 198, 64),
+        { ...piece('Non-Isolated Nodes', 90, 196, 38, { em: 5 }), fontName: 'legend-left' },
+      ]),
+    ];
+    const layout = layoutPage(lines);
+
+    expect(layout.blocks.map((block) => [block.role, block.text])).toEqual([
+      ['caption', 'Figure 5: Candidate-neighbor selection strategies used by NAP and FNAP.'],
+    ]);
+    expect(orphanLineCount(lines, layout)).toBe(0);
+  });
+
+  it.each([
+    { position: 'above', baseline: 190, order: ['caption', 'prose', 'prose'] },
+    { position: 'below', baseline: 330, order: ['prose', 'prose', 'caption'] },
+  ])(
+    'recovers a full-width caption with mixed fonts $position two columns of prose',
+    ({ baseline, order }) => {
+      const lines = [
+        lineFrom([
+          piece('Figure 4: Comparison of the measured spectrum and the', 49, baseline, 228),
+          { ...piece('bapec', 281, baseline, 26, { italic: true }), fontName: 'italic' },
+          piece('model across both panels.', 311, baseline, 260),
+          { ...piece('Energy (keV)', 98, baseline - 2, 54), fontName: 'plot' },
+          { ...piece('Energy (keV)', 360, baseline - 2, 54), fontName: 'plot' },
+        ]),
+        lineFrom([
+          piece('(Right)', 49, baseline + 12, 34, { bold: true }),
+          piece('Detail of the iron line.', 87, baseline + 12, 106),
+        ]),
+        ...groupLines([
+          piece('Language modeling is a long-standing research topic', 49, 260, 252),
+          piece('that dates back to the 1950s, and the field has', 49, 272, 252),
+          piece('and the systems people build with them, in one place.', 319, 260, 252),
+          piece('These models are large-scale and pre-trained on text.', 319, 272, 252),
+        ]),
+      ];
+      const layout = layoutPage(lines, { images: [] }, { width: 620, height: 792, index: 3 });
+      const caption = layout.blocks.find((block) => block.role === 'caption');
+
+      expect(caption?.text).toBe(
+        'Figure 4: Comparison of the measured spectrum and the bapec model across both panels. (Right) Detail of the iron line.',
+      );
+      expect(caption?.column).toBe(-1);
+      expect(layout.blocks.map((block) => block.role)).toEqual(order);
+      expect(
+        layout.blocks.filter((block) => block.role === 'prose').map((block) => block.box.x),
+      ).toEqual([49, 319]);
+      expect(layout.skipped.filter((block) => block.role === 'figure-label')).toHaveLength(2);
+      expect(orphanLineCount(lines, layout)).toBe(0);
+    },
+  );
+
+  it.each([
+    { spacing: 'without an established interval', baseline: 202, opening: false },
+    { spacing: 'at the same established interval', baseline: 214, opening: true },
+    { spacing: 'after the interval increases', baseline: 216, opening: true },
+  ])('keeps an aligned body paragraph separate $spacing', ({ baseline, opening }) => {
+    const caption = 'Figure 6: The measured spectra fill the measure.';
+    const body = 'This body paragraph must not join the caption.';
+    const lines = [
+      lineFrom([
+        piece(opening ? 'Figure 6: The measured spectra' : caption, 49, 190, 500),
+        { ...piece('Energy (keV)', 98, 188, 54), fontName: 'plot' },
+        { ...piece('Energy (keV)', 360, 188, 54), fontName: 'plot' },
+      ]),
+      ...(opening ? [lineFrom([piece('fill the measure.', 49, 202, 500)])] : []),
+      lineFrom([piece(body, 49, baseline, 280)]),
+    ];
+    const layout = layoutPage(lines);
+
+    expect(layout.blocks.map((block) => [block.role, block.text])).toEqual([
+      ['caption', caption],
+      ['prose', body],
+    ]);
+    expect(layout.skipped.filter((block) => block.role === 'figure-label')).toHaveLength(2);
+    expect(orphanLineCount(lines, layout)).toBe(0);
+  });
+
+  it.each(['overlapping plot text', 'a hanging indent', 'larger body text below'])(
+    'keeps a second caption sentence at ordinary leading with %s',
+    (evidence) => {
+      const first = 'Figure 7: The measured spectrum fills the first measure.';
+      const last = 'The best-fit model is shown with residuals below.';
+      const left = 49;
+      const hanging = evidence === 'a hanging indent';
+      const largerBody = evidence === 'larger body text below';
+      const plot = (text: string, x: number, baseline: number) => ({
+        ...piece(text, x, baseline, 54),
+        fontName: 'plot',
+      });
+      const lines = [
+        lineFrom([
+          ...(hanging
+            ? [
+                piece('Figure 7:', left, 190, 35, { bold: true }),
+                piece('The measured spectrum fills the first measure.', 88, 190, 461),
+              ]
+            : [piece(first, left, 190, 500)]),
+          plot('Energy (keV)', 98, 188),
+          plot('Energy (keV)', 360, 188),
+        ]),
+        lineFrom([
+          piece(last, hanging ? 88 : left, 202, 280),
+          ...(evidence === 'overlapping plot text' ? [plot('Residuals', 100, 201)] : []),
+        ]),
+        lineFrom([
+          piece('The discussion continues in the main text.', left, 216, 300, {
+            em: largerBody ? 12 : 10,
+          }),
+        ]),
+        ...(largerBody
+          ? [
+              lineFrom([
+                piece('The body explains how the measurements were obtained.', left, 230, 320, {
+                  em: 12,
+                }),
+              ]),
+            ]
+          : []),
+      ];
+      const layout = layoutPage(lines);
+
+      expect(
+        layout.blocks.filter((block) => block.role === 'caption').map((block) => block.text),
+      ).toEqual([`${first} ${last}`]);
+      expect(
+        layout.blocks.some(
+          (block) =>
+            block.role !== 'caption' &&
+            block.text.startsWith('The discussion continues in the main text.'),
+        ),
+      ).toBe(true);
+      expect(orphanLineCount(lines, layout)).toBe(0);
+    },
+  );
+
+  it('does not remove an inline alternate font without repeated overlapping labels', () => {
+    const lines = [
+      lineFrom([
+        piece('Figure 5: The estimates for the main', 54, 186, 160),
+        { ...piece('energy band', 218, 186, 59, { italic: true }), fontName: 'italic' },
+        piece('are shown.', 281, 186, 47),
+      ]),
+    ];
+    const layout = layoutPage(lines);
+
+    expect(layout.blocks.map((block) => block.text)).toEqual([
+      'Figure 5: The estimates for the main energy band are shown.',
+    ]);
+    expect(layout.skipped).toHaveLength(0);
+  });
+});
 
 describe('groupLines', () => {
   it('puts pieces on one baseline into one line', () => {
@@ -414,6 +614,76 @@ describe('layoutPage', () => {
     expect(texts).toContain('Value');
   });
 
+  it('keeps small table footnote lines together as prose after the last table row', () => {
+    const em = 7;
+    const pieces = [
+      piece('Attack', 109, 100, 35, { em }),
+      piece('Rate', 179, 100, 22, { em }),
+      piece('Score', 212, 100, 24, { em }),
+      piece('Prompt Injection', 109, 108, 48, { em }),
+      piece('50.59%', 179, 108, 22, { em }),
+      piece('41.18%', 212, 108, 22, { em }),
+      piece('Malicious Agent Tool', 109, 116, 63, { em }),
+      piece('100.00%', 179, 116, 25, { em }),
+      piece('71.76%', 212, 116, 22, { em }),
+      piece(
+        'All: the 340 attack instances. No attack: the 85 instances without attack. ASR:',
+        58,
+        130,
+        226,
+        { em },
+      ),
+      piece(
+        'attack success rate. TSR: task success rate (resolved SWE-bench tasks). FPR:',
+        59,
+        138,
+        224,
+        { em },
+      ),
+      piece(
+        'false positive rate (benign tool calls with at least one blocking event). TFR: tool',
+        59,
+        146,
+        232,
+        { em },
+      ),
+      piece('failure rate (benign tool calls failed by the defense).', 59, 154, 150, { em }),
+    ];
+    const layout = layoutPage(groupLines(pieces), { images: [] }, { width: 612, height: 792 });
+    const footnotes = layout.blocks.filter((block) => block.text.startsWith('All: the 340'));
+    expect(footnotes).toHaveLength(1);
+    expect(footnotes[0]).toMatchObject({ role: 'prose' });
+    expect(footnotes[0]?.text).toContain('failure rate (benign tool calls failed by the defense).');
+  });
+
+  it('does not peel table body rows as footnotes when no multi-cell table row anchors the table', () => {
+    // No row splits into two short cells, so the peeling step has no last table row to start
+    // from. Without the guard it would start at the top and move the whole body into prose.
+    const rows = groupLines([
+      piece(
+        'This table body row is one long line and does not qualify as a multi-cell row.',
+        40,
+        100,
+        360,
+      ),
+      piece(
+        'Another long table body row that also has no second cell to anchor the table.',
+        40,
+        112,
+        360,
+      ),
+      piece(
+        'A third long table body row that would otherwise be peeled as footnote prose.',
+        40,
+        124,
+        360,
+      ),
+    ]).map((line) => [line]);
+    const before = rows.map((row) => row.map((line) => line.text));
+    expect(peelTrailingTableFootnotes(rows)).toEqual([]);
+    expect(rows.map((row) => row.map((line) => line.text))).toEqual(before);
+  });
+
   it('keeps a Japanese paragraph as prose even when pdf.js reports monospace', () => {
     const lines = groupLines([
       piece('本文は日本語の段落であり、ソースコードの掲載ではない。', 40, 100, 280, {
@@ -555,6 +825,75 @@ describe('layoutPage', () => {
     expect(layout.blocks[1]?.text).toBe('A reader who wants an article and reads on for a while.');
   });
 
+  it.each([
+    ['6 Theoretical Analysis', '6.1 Communication Cost', true],
+    ['6 理論解析', '6.1 通信コスト', true],
+    ['6 Reconstruction', '6.1 3D Reconstruction', true],
+    ['6 Clustering', '6.1 k-Means', true],
+    ['3 SEMREUSE: SYSTEM DESIGN', '3.1 Framework Overview', true],
+    ['8 DISCUSSION & FUTURE WORK', '8.1 Generalization & Limitations', true],
+    ['1 A Section Title', '12 Models in Practice', false],
+  ])('tests the numbered heading boundary between %s and %s', (parent, next, separate) => {
+    const lines = groupLines([
+      piece('The first paragraph sets out the purpose of this experiment.', 40, 82, 240, { em: 9 }),
+      piece(parent, 40, 100, 119, { em: 10.9 }),
+      piece(next, 40, 115.7, 133, { em: 10.9 }),
+      piece('The analysis describes the cost of a single query.', 40, 135, 240, { em: 9 }),
+      piece('It compares its cost with that of the original technique.', 40, 146, 235, { em: 9 }),
+    ]);
+    const { blocks } = layoutPage(lines);
+    expect(blocks.filter(({ role }) => role === 'heading').map(({ text }) => text)).toEqual(
+      separate ? [parent, next] : [`${parent} ${next}`],
+    );
+  });
+
+  it('translates a numbered parent heading when spacing already separates its subsection', () => {
+    const parent = '3 SEMREUSE: SYSTEM DESIGN';
+    const child = '3.1 Framework Overview';
+    const lines = groupLines([
+      piece('The first paragraph sets out the purpose of this experiment.', 40, 87, 240, { em: 9 }),
+      piece(parent, 40, 100, 119, { em: 10.9 }),
+      piece(child, 40, 117, 133, { em: 10.9 }),
+      piece('The analysis describes the cost of a single query.', 40, 130, 240, { em: 9 }),
+      piece('It compares its cost with that of the original technique.', 40, 141, 235, { em: 9 }),
+      piece('It compares the systems across several measured examples.', 40, 152, 235, { em: 9 }),
+      piece('Finally it reports the measured accuracy of each method.', 40, 163, 232, { em: 9 }),
+    ]);
+    const { blocks } = layoutPage(lines);
+    expect(blocks.filter(({ role }) => role === 'heading').map(({ text }) => text)).toEqual([
+      parent,
+      child,
+    ]);
+  });
+
+  it('still keeps an unpaired numbered row of values out of translation', () => {
+    const text = '3 TS 0.87 0.62 0.58';
+    const lines = groupLines([
+      piece('The first paragraph sets out the purpose of this experiment.', 40, 82, 240, { em: 9 }),
+      piece(text, 40, 100, 119, { em: 10.9 }),
+      piece('The analysis describes the cost of a single query.', 40, 124, 240, { em: 9 }),
+      piece('It compares its cost with that of the original technique.', 40, 135, 235, { em: 9 }),
+    ]);
+    const { blocks, skipped } = layoutPage(lines);
+    expect(blocks.some((block) => block.text.includes(text))).toBe(false);
+    expect(skipped.some((block) => block.text === text)).toBe(true);
+  });
+
+  it('keeps a wrapped parent heading together and separates the following subsection', () => {
+    const lines = groupLines([
+      piece('3.2 A Longer Section Title', 40, 100, 155, { em: 11 }),
+      piece('That Wraps Onto Another Line', 40, 114, 155, { em: 11 }),
+      piece('3.2.1 Results of the Experiment', 40, 128, 158, { em: 11 }),
+      piece('The discussion starts with a description of the test.', 40, 152, 250),
+      piece('It continues with the results below.', 40, 164, 180),
+    ]);
+    const { blocks } = layoutPage(lines);
+    expect(blocks.filter(({ role }) => role === 'heading').map(({ text }) => text)).toEqual([
+      '3.2 A Longer Section Title That Wraps Onto Another Line',
+      '3.2.1 Results of the Experiment',
+    ]);
+  });
+
   it('reports the body size as the size most letters are set in', () => {
     const lines = groupLines([
       piece('A title that is set large', 40, 80, 260, { em: 18 }),
@@ -689,7 +1028,10 @@ describe('layoutPage', () => {
     expect(references[1]?.text).toContain('[4]');
   });
 
-  it('keeps reference columns when the shorter column starts entries with only authors', () => {
+  it.each([
+    ['G. Author,', 'A. B. Researcher,'],
+    ['J.-P. Dupont,', 'A. de Roux,'],
+  ])('keeps reference columns with short author lines such as %s and %s', (first, second) => {
     const reference = (
       number: number,
       x: number,
@@ -708,8 +1050,8 @@ describe('layoutPage', () => {
       ...Array.from({ length: 7 }, (_, index) =>
         reference(index + 1, 53, 100 + index * 37, 'left'),
       ).flat(),
-      ...reference(24, 312, 101, 'right', 'G. Author,'),
-      ...reference(25, 312, 138, 'right', 'A. B. Researcher,'),
+      ...reference(24, 312, 101, 'right', first),
+      ...reference(25, 312, 138, 'right', second),
     ]);
     const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 4 });
     const references = layout.blocks.filter((block) => /^\[\d+\]/u.test(block.text));
@@ -720,6 +1062,177 @@ describe('layoutPage', () => {
       expect(block.text).not.toContain(side === 'left' ? 'right column' : 'left column');
     }
     expect(new Set(references.map((block) => block.column)).size).toBe(2);
+  });
+
+  it('splits a reference column beside a staggered appendix column', () => {
+    const lines = groupLines([
+      ...Array.from({ length: 6 }, (_, index) => [
+        piece(
+          `[${index + 1}] A. Author and B. Writer, "Paper title ${index + 1},"`,
+          53,
+          100 + index * 22,
+          245,
+          { em: 8 },
+        ),
+        piece(
+          `Proceedings of the Conference, pp. ${index + 1}0–${index + 1}9, 2026.`,
+          60,
+          109 + index * 22,
+          238,
+          {
+            em: 8,
+          },
+        ),
+      ]).flat(),
+      ...Array.from({ length: 10 }, (_, index) =>
+        piece(
+          `Appendix proof line ${index + 1} explains the convergence bound in the right column.`,
+          312,
+          103 + index * 12,
+          245,
+          { em: 9.5 },
+        ),
+      ),
+    ]);
+    const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 5 });
+    const references = layout.blocks.filter((block) => /^\[\d+\]/u.test(block.text));
+    expect(references).toHaveLength(6);
+    for (const block of references) {
+      expect(block.box.x + block.box.width).toBeLessThan(306);
+      expect(block.text).not.toContain('Appendix proof line');
+    }
+    expect(new Set(layout.blocks.map((block) => block.column))).toEqual(new Set([0, 1]));
+  });
+
+  it('splits a full reference column beside a short trailing right column', () => {
+    const lines = groupLines([
+      ...Array.from({ length: 14 }, (_, index) => [
+        piece(
+          `[${index + 1}] C. Researcher and D. Scientist, "Reference entry ${index + 1},"`,
+          53,
+          80 + index * 22,
+          245,
+          { em: 8 },
+        ),
+        piece(`Journal of Testing, vol. ${index + 1}, pp. 1–10, 2026.`, 60, 89 + index * 22, 238, {
+          em: 8,
+        }),
+      ]).flat(),
+      piece('[15] E. Final, "Trailing reference in the short right column,"', 312, 83, 245, {
+        em: 8,
+      }),
+      piece('Workshop Notes, pp. 10–15, 2026.', 319, 92, 238, { em: 8 }),
+      piece('Acknowledgments follow the final bibliography entry on this page.', 312, 105, 245, {
+        em: 8,
+      }),
+    ]);
+    const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 9 });
+    const leftRefs = layout.blocks.filter(
+      (block) => block.box.x < 306 && /^\[\d+\]/u.test(block.text),
+    );
+    expect(leftRefs).toHaveLength(14);
+    for (const block of leftRefs) {
+      expect(block.box.x + block.box.width).toBeLessThan(306);
+      expect(block.text).not.toContain('Trailing reference');
+    }
+    expect(new Set(layout.blocks.map((block) => block.column))).toEqual(new Set([0, 1]));
+  });
+
+  it('does not slice through hanging-indent reference starts into a wider continuation gap', () => {
+    const lines = groupLines([
+      ...Array.from({ length: 8 }, (_, index) => [
+        piece(
+          `[${index + 1}] A. Author and B. Writer, "Left column paper title ${index + 1},"`,
+          58,
+          80 + index * 22,
+          240,
+          { em: 8 },
+        ),
+        piece(`Conference Proceedings, pp. 1–10, 2026.`, 68, 89 + index * 22, 230, { em: 8 }),
+      ]).flat(),
+      ...Array.from({ length: 8 }, (_, index) => [
+        piece(
+          `[${index + 20}] C. Researcher and D. Scientist, "Right column title ${index + 1},"`,
+          312,
+          83 + index * 22,
+          242,
+          { em: 8 },
+        ),
+        piece(
+          `Extended hanging-indent continuation line in the right column.`,
+          326,
+          92 + index * 22,
+          228,
+          { em: 8 },
+        ),
+      ]).flat(),
+    ]);
+    const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 9 });
+    const rightRefs = layout.blocks.filter(
+      (block) => block.box.x >= 306 && /^\[\d+\]/u.test(block.text),
+    );
+    expect(rightRefs).toHaveLength(8);
+    for (const block of rightRefs) {
+      expect(block.text).toContain('Extended hanging-indent continuation line');
+      expect(block.column).toBe(1);
+    }
+    expect(new Set(layout.blocks.map((block) => block.column))).toEqual(new Set([0, 1]));
+  });
+
+  it('defers staggered reference gutter cuts when narrow cells of a full-width table straddle the midpoint', () => {
+    const lines = groupLines([
+      // Full-width table at the top with a centered column straddling x=306.
+      piece('Method', 60, 80, 50, { em: 8 }),
+      piece('Dataset', 170, 80, 45, { em: 8 }),
+      piece('EER', 298, 80, 20, { em: 8 }),
+      piece('TAR', 400, 80, 30, { em: 8 }),
+      piece('AUC', 500, 80, 30, { em: 8 }),
+      piece('Model A', 60, 92, 50, { em: 8 }),
+      piece('HGD', 170, 92, 45, { em: 8 }),
+      piece('0.96 ± 0.51', 286, 92, 48, { em: 8 }),
+      piece('98.2', 400, 92, 30, { em: 8 }),
+      piece('99.9', 500, 92, 30, { em: 8 }),
+      piece('Model B', 60, 104, 50, { em: 8 }),
+      piece('HGD', 170, 104, 45, { em: 8 }),
+      piece('1.21 ± 0.28', 288, 104, 46, { em: 8 }),
+      piece('97.5', 400, 104, 30, { em: 8 }),
+      piece('99.1', 500, 104, 30, { em: 8 }),
+      piece('Model C', 60, 116, 50, { em: 8 }),
+      piece('HGD', 170, 116, 45, { em: 8 }),
+      piece('6.45 ± 0.88', 288, 116, 46, { em: 8 }),
+      piece('91.4', 400, 116, 30, { em: 8 }),
+      piece('95.2', 500, 116, 30, { em: 8 }),
+      // Large horizontal gap, then two-column body + references below.
+      ...Array.from({ length: 14 }, (_, index) =>
+        piece(
+          `Left column conclusion sentence ${index + 1} summarizes the experimental evaluation.`,
+          53,
+          200 + index * 11,
+          240,
+          { em: 8 },
+        ),
+      ),
+      ...Array.from({ length: 6 }, (_, index) => [
+        piece(
+          `[${index + 1}] A. Author and B. Writer, "Reference title ${index + 1},"`,
+          314,
+          205.5 + index * 22,
+          240,
+          { em: 8 },
+        ),
+        piece(`Proceedings of Testing, pp. 1–10, 2026.`, 322, 216.5 + index * 22, 232, { em: 8 }),
+      ]).flat(),
+    ]);
+    const layout = layoutPage(lines, undefined, { width: 612, height: 792, index: 10 });
+    const tableBlocks = layout.blocks.filter((block) => block.box.y < 140);
+    // The full-width table above the gap should stay in one band (column 0), not be split across columns.
+    expect(new Set(tableBlocks.map((block) => block.column))).toEqual(new Set([0]));
+    const rightRefs = layout.blocks.filter((block) => /^\[\d+\]/u.test(block.text));
+    expect(rightRefs).toHaveLength(6);
+    for (const block of rightRefs) {
+      expect(block.box.x).toBeGreaterThan(306);
+      expect(block.text).not.toContain('Left column conclusion');
+    }
   });
 
   it.each([
@@ -871,6 +1384,69 @@ describe('layoutPage', () => {
     expect(kept.some((text) => text.includes('retention factor'))).toBe(true);
     expect(layout.skipped.some((block) => block.role === 'equation')).toBe(true);
   });
+
+  it.each([
+    { number: '(8)', index: 't,B', operatorWidth: 14, keepsOperand: true },
+    { number: '(8)', index: 't-1', operatorWidth: 14, keepsOperand: true },
+    { number: '(8)', index: 't,B', operatorWidth: 19, keepsOperand: true },
+    { number: '(3.14a)', index: 't,B', operatorWidth: 14, keepsOperand: true },
+    { number: '(A.2)', index: 't,B', operatorWidth: 14, keepsOperand: true },
+    { number: null, index: 't,B', operatorWidth: 14, keepsOperand: false },
+    { number: '(8)', index: 't,B', operatorWidth: null, keepsOperand: false },
+  ])(
+    'classifies a detached operand with $number, index $index and operator width $operatorWidth',
+    ({ number, index, operatorWidth, keepsOperand }) => {
+      const variables = [
+        piece('c', 190, 499, 5, { italic: true, em: 11 }),
+        piece(index, 195, 502, 12, { em: 8 }),
+        piece('x', 208, 499, 6, { italic: true, em: 11 }),
+        piece('tB', 214, 502, 9, { em: 8 }),
+      ];
+      const superscripts = [piece('f', 201, 494, 4, { em: 8 }), piece('f', 214, 494, 4, { em: 8 })];
+      const operators =
+        operatorWidth === null
+          ? []
+          : [
+              piece('∑', 135, 489, 14),
+              piece('∑', 154, 489, 14),
+              piece('∑', 172, 489, operatorWidth),
+            ];
+      const layout = layoutPage(
+        groupLines([
+          piece('The integer linear program is defined as follows.', 71, 475, 310),
+          piece('min z =', 92, 499, 41, { em: 11 }),
+          ...operators,
+          ...variables,
+          ...superscripts,
+          ...(number === null ? [] : [piece(number, 510, 499, 14, { em: 11 })]),
+          piece('f∈F t∈V', 135, 511, 75, { em: 8 }),
+          piece('Constraints (9) require each job to be scheduled once.', 71, 537, 320),
+        ]),
+        { images: [] },
+        { width: 595, height: 842, index: 3 },
+      );
+
+      const piecesOf = (blocks: typeof layout.blocks) =>
+        blocks.flatMap(({ lines }) => lines.flatMap(({ pieces }) => pieces));
+      const equationPieces = piecesOf(layout.skipped.filter(({ role }) => role === 'equation'));
+      const translatedPieces = piecesOf(layout.blocks);
+
+      if (keepsOperand) {
+        expect(equationPieces).toEqual(expect.arrayContaining(variables));
+        for (const glyph of [...variables, ...superscripts]) {
+          expect(translatedPieces).not.toContain(glyph);
+        }
+      } else {
+        for (const glyph of variables) {
+          expect(equationPieces).not.toContain(glyph);
+        }
+        expect(translatedPieces).toEqual(expect.arrayContaining(variables));
+      }
+      expect(layout.blocks.some(({ text }) => text.startsWith('The integer'))).toBe(true);
+      expect(layout.blocks.some(({ text }) => text.startsWith('Constraints (9)'))).toBe(true);
+    },
+  );
+
   it('keeps a sentence that mentions a variable', () => {
     // The same page's prose names `q`, `k` and `v` in the math face. A rule that only looked
     // at the math share would call this line an equation and leave the paragraph untranslated.

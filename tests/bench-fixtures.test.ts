@@ -141,7 +141,7 @@ describe('bench fixtures', () => {
     const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
     const claims: Array<[string, string]> = [
       ['README.md', `${words[count] ?? String(count)} fixtures`],
-      ['README.ja.md', `${String(count)} つのページ`],
+      ['README.ja.md', count >= 10 ? `${String(count)} 個のページ` : `${String(count)} つのページ`],
     ];
     for (const [file, claim] of claims) {
       const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');

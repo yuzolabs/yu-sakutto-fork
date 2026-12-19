@@ -593,6 +593,28 @@ describe('reading and replacing compose text', () => {
     expect(focusedComposeField(document)).toBeNull();
   });
 
+  it('keeps open-shadow focus ahead of readable frames and falls back after focus moves', () => {
+    const host = document.createElement('div');
+    const frame = document.createElement('iframe');
+    frame.setAttribute('srcdoc', '');
+    document.body.replaceChildren(host, frame);
+    const shadow = host.attachShadow({ mode: 'open' });
+    const box = document.createElement('textarea');
+    shadow.append(box);
+    const inner = document.implementation.createHTMLDocument();
+    const draft = inner.createElement('textarea');
+    inner.body.append(draft);
+    Object.defineProperty(frame, 'contentDocument', { value: inner });
+    Object.defineProperty(inner, 'activeElement', { value: draft });
+
+    box.focus();
+    expect(focusedComposeField(document)).toBe(box);
+    frame.focus();
+    expect(focusedComposeField(document)).toBe(draft);
+    draft.readOnly = true;
+    expect(focusedComposeField(document)).toBeNull();
+  });
+
   it('climbs from a focused Slate span to the contenteditable textbox', () => {
     const editor = mountSlate('hello');
     const span = editor.querySelector('[data-slate-node="text"]');

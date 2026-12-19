@@ -17,10 +17,11 @@ Sakutto
 - wllama — MIT License — Copyright (c) 2024 Xuan Son NGUYEN。全文: licenses/wllama-LICENSE.txt
 - Emscripten runtime — MIT / University of Illinois/NCSA Open Source License — Copyright (c) 2010-2014 Emscripten authors。全文: licenses/emscripten-LICENSE.txt
 - Dawn emdawnwebgpu JavaScript library — BSD-3-Clause — Copyright 2017-2026 The Dawn & Tint Authors。全文: licenses/dawn-LICENSE.txt
-- pdf.js — Apache License 2.0 — Copyright Mozilla Foundation。全文: vendor/pdfjs/LICENSE-pdfjs.txt。あわせて CMaps（vendor/pdfjs/LICENSE-cmaps.txt）、標準フォントの代替（vendor/pdfjs/LICENSE-foxit.txt、vendor/pdfjs/LICENSE-liberation.txt）、画像デコーダー（vendor/pdfjs/wasm/LICENSE_JBIG2、vendor/pdfjs/wasm/LICENSE_PDFJS_JBIG2、vendor/pdfjs/wasm/LICENSE_OPENJPEG、vendor/pdfjs/wasm/LICENSE_PDFJS_OPENJPEG）、カラーマネジメント（vendor/pdfjs/wasm/LICENSE_QCMS、vendor/pdfjs/wasm/LICENSE_PDFJS_QCMS）を同梱します。
-- ONNX Runtime 1.31.1 — MIT License — Copyright (c) Microsoft Corporation。全文: licenses/onnxruntime-LICENSE.txt。WASM と JavaScript を拡張パッケージに含みます。
+- pdf.js — Apache License 2.0 — Copyright Mozilla Foundation。全文: vendor/pdfjs/LICENSE-pdfjs.txt。あわせて CMaps（vendor/pdfjs/LICENSE-cmaps.txt）と標準フォントの代替（vendor/pdfjs/LICENSE-foxit.txt、vendor/pdfjs/LICENSE-liberation.txt）を同梱します。
+- WarpOCR 0.1.2 — MIT License — Copyright (c) 2026 jammaru。https://github.com/jammaru/WarpOCR。全文: licenses/warpocr-LICENSE.txt。エンジンは拡張パッケージの OCR チャンクにコンパイルして同梱します。
 - pdf-lib 1.17.1 と @pdf-lib/fontkit 1.1.1（依存を含む）— MIT / 0BSD — 翻訳後の PDF の書き出しにバンドルします。全文: licenses/pdf-lib-ThirdPartyNotices.txt。
 - M PLUS 1p Regular（google/fonts の ofl/mplus1p）— SIL Open Font License 1.1 — 全文: licenses/MPLUS1p-OFL.txt。書き出す PDF に埋め込む日本語フォントです。
+- @lucide/svelte 1.81.0（Lucide のアイコン）— ISC License — Copyright (c) 2026 Lucide Icons and Contributors。Feather 由来のアイコンは MIT License — Copyright (c) 2013-present Cole Bemis。全文: licenses/lucide-LICENSE.txt。設定画面のナビゲーションや操作アイコンにバンドルします。
 
 ベンチ用の文章:
 - scripts/bench/fixtures/kyoto.html は、英語版 Wikipedia の記事「Kyoto」を改変したローカル計測用の写しです。拡張パッケージには含めません。`scripts/verify-package.ts` は、zip に `kyoto.html` または `scripts/bench/` が入っていると失敗します。

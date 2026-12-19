@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { browser } from 'wxt/browser';
-  import type { ModelId } from '@/engine/model/catalog';
+  import type { ModelId } from '@sakutto/models/catalog';
   import {
     folderRecordsModel,
     sharedFolderNeedsPermission,

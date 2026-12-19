@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildTranslationPrompt } from '@/engine/prompt/pfml3';
+import { buildTranslationPrompt } from '@sakutto/core/engine/prompt/pfml3';
 import { warmup } from '@/engine/offscreen/host';
 import { amdWave64SafePath } from '@/shared/webgpu-adapter';
 import { FakeRuntime } from './support/fakes';
 
 const RUNTIME_SOURCE = readFileSync(
-  new URL('../src/engine/in-browser/runtime.ts', import.meta.url),
+  new URL('../packages/runtime-wllama/src/runtime.ts', import.meta.url),
   'utf8',
 );
 const PATCH_0015 = readFileSync(

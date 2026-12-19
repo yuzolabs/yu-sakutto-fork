@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { EngineError } from '@/engine/errors';
-import { copyModelFile, uniquePartPath, type CopyModelRequest } from '@/engine/model/copy';
-import { sha256Hex } from '@/engine/model/sha256';
+import { EngineError } from '@sakutto/core/engine/errors';
+import { copyModelFile, uniquePartPath, type CopyModelRequest } from '@sakutto/models/copy';
+import { sha256Hex } from '@sakutto/core/engine/model/sha256';
 import { bytesOf, MemoryFileStore } from './support/fakes';
 
 const PAYLOAD = bytesOf('hello world!');

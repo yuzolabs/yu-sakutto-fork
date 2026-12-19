@@ -14,7 +14,7 @@ import {
 } from '@/dom/compose';
 import type { PageEngine } from '@/dom/session';
 import type { ComposePreferences } from '@/dom/compose';
-import { modelChangedError } from '@/engine/errors';
+import { modelChangedError } from '@sakutto/core/engine/errors';
 
 vi.mock('wxt/browser', () => ({
   browser: {
@@ -589,6 +589,37 @@ describe('compose controller', () => {
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
     );
     expect((document.querySelector('sakutto-compose') as HTMLElement).hidden).toBe(true);
+  });
+
+  it('refreshes the icon while typing without scanning the page for frames on every input', () => {
+    const field = document.createElement('input');
+    const other = document.createElement('textarea');
+    document.body.append(field, other);
+    start();
+    field.focus();
+    const icon = document.querySelector('sakutto-write');
+    if (!(icon instanceof HTMLElement)) throw new Error('missing icon');
+    const query = vi.spyOn(document, 'querySelectorAll');
+    try {
+      for (const char of 'hello') {
+        field.value += char;
+        field.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      }
+      expect(icon.hidden).toBe(false);
+      expect(query).not.toHaveBeenCalledWith('*');
+      expect(query).not.toHaveBeenCalledWith('iframe');
+
+      // An autofill event from a different field must not move the icon off the
+      // focused field or reuse a previous eligibility decision.
+      field.autocomplete = 'one-time-code';
+      other.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      expect(icon.hidden).toBe(true);
+      field.autocomplete = 'off';
+      field.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      expect(icon.hidden).toBe(false);
+    } finally {
+      query.mockRestore();
+    }
   });
 
   it('hides the icon on a search box and when the setting is off', () => {

@@ -97,7 +97,9 @@ describe('folder grant gate', () => {
     expect(capture).toBeGreaterThan(-1);
     expect(content.indexOf('void sessionPromise.then', capture)).toBeGreaterThan(capture);
     expect(content).toContain('run(message.command, selection)');
-    expect(content).toContain('session.translateSelection(selection.text, selection.rect)');
+    expect(content).toContain(
+      'session.translateSelection(selection.text, selection.rect, true, selection.range)',
+    );
   });
 
   it('keeps a deferred command until the page accepts it', () => {

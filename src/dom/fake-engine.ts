@@ -1,7 +1,11 @@
-import type { OcrResult } from '@/engine/ocr/types';
-import type { TranslateOptions, TranslateSegment, TranslationChunk } from '@/engine/types';
+import type { OcrResult } from '@sakutto/ocr/types';
+import type {
+  TranslateOptions,
+  TranslateSegment,
+  TranslationChunk,
+} from '@sakutto/core/engine/types';
 
-const PLACEHOLDER = /(<\/?i\d+>)/;
+const PLACEHOLDER = /(<\/?(?:i\d+|b|i|u|s|span|strong|small|sub|sup)>)/;
 /**
  * E2E-only knobs. The page can ask the fake engine to echo marker-like tokens that were
  * left in the source (a defect the ASR harness must catch) and can count pure sound-tag

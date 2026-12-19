@@ -54,7 +54,7 @@ async function refreshShortcutUi(page: Page): Promise<void> {
 
 async function openOptions(extension: Awaited<ReturnType<typeof loadExtension>>): Promise<Page> {
   const options = await extension.context.newPage();
-  await options.goto(`chrome-extension://${extension.extensionId}/options.html`);
+  await options.goto(`chrome-extension://${extension.extensionId}/options.html#s-shortcuts`);
   return options;
 }
 
@@ -182,6 +182,24 @@ test.describe('unset shortcut notice', () => {
       await expect(notice).toBeVisible();
       await expect(notice).toContainText('Shortcuts are not set');
       await expect(options.locator('kbd').first()).toHaveText('Not set');
+      const alignment = await options.evaluate(() => {
+        const label = document.querySelector('.binding .name')?.getBoundingClientRect();
+        const toggle = document.querySelector('.binding .switch')?.getBoundingClientRect();
+        const noticeText = document
+          .querySelector('[data-sakutto="shortcut-unset-notice"] span')
+          ?.getBoundingClientRect();
+        const noticeButton = document
+          .querySelector('[data-sakutto="open-shortcut-settings"]')
+          ?.getBoundingClientRect();
+        if (!label || !toggle || !noticeText || !noticeButton) return null;
+        return {
+          leftDiff: Math.abs(label.left - noticeText.left),
+          rightDiff: Math.abs(toggle.right - noticeButton.right),
+        };
+      });
+      expect(alignment).not.toBeNull();
+      expect(alignment!.leftDiff).toBeLessThanOrEqual(1);
+      expect(alignment!.rightDiff).toBeLessThanOrEqual(1);
       const changeShortcuts = options.getByRole('button', { name: 'Change shortcuts' });
       await expect(changeShortcuts).toHaveCount(0);
 

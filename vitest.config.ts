@@ -26,11 +26,13 @@ export default defineConfig({
     conditions: ['browser'],
     alias: {
       '@': resolve(import.meta.dirname, 'src'),
+      // Root-level OCR tests mock the engine that @sakutto/ocr depends on.
+      warpocr: resolve(import.meta.dirname, 'packages/ocr/node_modules/warpocr/dist/index.js'),
     },
   },
   test: {
     environment: 'node',
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.ts', 'packages/**/*.test.ts'],
     pool: 'threads',
   },
 });

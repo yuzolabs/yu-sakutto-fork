@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { translationPriority } from '@/dom/priority';
-import { PriorityQueue } from '@/engine/queue/priority-queue';
-import { JobScheduler } from '@/engine/queue/scheduler';
+import { PriorityQueue } from '@sakutto/core/engine/queue/priority-queue';
+import { JobScheduler } from '@sakutto/core/engine/queue/scheduler';
 
 describe('PriorityQueue', () => {
   it('returns lower priority values first and preserves FIFO order within a priority', () => {
@@ -509,17 +509,17 @@ describe('JobScheduler in staged mode', () => {
     await jobs.endAll();
   });
 
-  it('lets the rest of the page join a large first screen after the staged start', async () => {
+  it('lets the rest of the page join a first screen larger than eight bodies after the staged start', async () => {
     const scheduler = new JobScheduler(16, 'staged');
     const jobs = heldJobs(scheduler);
-    for (let index = 0; index < 8; index += 1) jobs.add(`screen-${index}`, SCREEN_PROSE);
+    for (let index = 0; index < 9; index += 1) jobs.add(`screen-${index}`, SCREEN_PROSE);
     for (let index = 0; index < 10; index += 1) jobs.add(`near-${index}`, NEAR_PROSE);
 
     jobs.produceRunning();
     expect(jobs.started).toEqual(['screen-0', 'screen-1', 'screen-2', 'screen-3']);
     jobs.produceRunning();
     expect(scheduler.runningCount).toBe(16);
-    expect(jobs.started).toContain('near-7');
+    expect(jobs.started).toContain('near-6');
 
     await jobs.endAll();
   });
@@ -661,7 +661,7 @@ describe('JobScheduler in staged mode', () => {
     };
   }
 
-  it('lets a live caption cancel the running page jobs and take a free slot at once', async () => {
+  it('lets a live caption take a free slot at once without cancelling unrelated running jobs', async () => {
     const scheduler = new JobScheduler(16, 'staged');
     const page = preemptedPage(scheduler);
     page.produceAll();
@@ -669,20 +669,21 @@ describe('JobScheduler in staged mode', () => {
     expect(page.started).toHaveLength(6);
 
     page.live();
-    expect(page.cancelled()).toBe(6);
+    expect(page.cancelled()).toBe(0);
     expect(page.started.at(-1)).toBe('live');
 
+    page.endAll();
     await scheduler.waitForIdle();
   });
 
-  it('starts a live caption ahead of the page once a full stage has been cancelled', async () => {
+  it('starts a live caption ahead of the page by cancelling only one worse job when a stage is full', async () => {
     const scheduler = new JobScheduler(16, 'staged');
     const page = preemptedPage(scheduler);
     page.produceFirst();
     expect(page.started).toHaveLength(4);
 
     page.live();
-    expect(page.cancelled()).toBe(4);
+    expect(page.cancelled()).toBe(1);
     expect(page.started).toHaveLength(4);
 
     await settle();

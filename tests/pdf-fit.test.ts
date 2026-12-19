@@ -124,6 +124,27 @@ function expectLinesFit(lines: readonly string[], width: number, size: number): 
 }
 
 describe('fitText', () => {
+  it('fits a compact Japanese label without enlarging a font below 4.8pt', () => {
+    const request = {
+      box: box(0, 0, 8.2, 8.5),
+      growBudget: 0,
+      fontSize: 4,
+      lineHeight: 1.3,
+      width: 8.2,
+      measure: (text: string, size: number) => text.length * size,
+      role: 'label' as const,
+    };
+    const compact = { ...request, compactLabel: true };
+    const text = '漢字仮名';
+    expect(fitText(request, text, 'ja').fits).toBe(false);
+    expect(fitText(compact, text, 'ja')).toMatchObject({
+      fits: true,
+      fontSize: 4,
+      lines: ['漢字', '仮名'],
+    });
+    expect(fitText(compact, 'ab cd', 'en')).toEqual(fitText(request, 'ab cd', 'en'));
+  });
+
   it('fails closed when kinsoku cannot clear a head-forbidden mark', () => {
     expect(hasKinsokuHeadViolation(['あ', '。', 'か'])).toBe(true);
     const wrapped = wrapText('あ。か', 5, (value) => measure(value, 10), true);

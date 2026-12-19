@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PdfSession } from '@/pdf/session';
 import {
   focusedPdfPage,
   PdfOcrModelMissingError,
@@ -7,9 +8,12 @@ import {
   type ReaderLabels,
 } from '@/pdf/reader';
 import type { PdfDocument, PdfPage } from '@/pdf/extract';
+import { paintedSourceEdges } from '@/pdf/raster-export';
 import type { PdfEngine } from '@/pdf/session';
 import { ocrPageTimeoutMs } from '@/engine/offscreen/protocol';
-import type { OcrResult } from '@/engine/ocr/types';
+import type { AssetStatus } from '@sakutto/models/asset';
+import type { OcrTier } from '@sakutto/models/ocr-catalog';
+import type { OcrResult } from '@sakutto/ocr/types';
 
 const labels: ReaderLabels = {
   translate: 'Translate',
@@ -290,6 +294,14 @@ function intersect(host: HTMLElement, top = 20): void {
   );
 }
 
+function leaveBand(host: HTMLElement): void {
+  const record = observerRecords[0];
+  record?.callback(
+    [{ target: host, isIntersecting: false } as unknown as IntersectionObserverEntry],
+    record as unknown as IntersectionObserver,
+  );
+}
+
 function stubCanvas(): void {
   HTMLCanvasElement.prototype.getContext = (() => ({
     setTransform: () => undefined,
@@ -344,6 +356,273 @@ describe('PdfReader viewport observer', () => {
     vi.unstubAllGlobals();
     document.head.replaceChildren();
     document.body.replaceChildren();
+  });
+
+  it('tracks the larger visible page inside the preload band, without scanning the book', () => {
+    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    vi.stubGlobal('innerHeight', 400);
+    stubCanvas();
+
+    const frames: FrameRequestCallback[] = [];
+    const schedule = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((callback) => frames.push(callback));
+    const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined);
+    const focus = vi.spyOn(PdfSession.prototype, 'focusPage');
+    let scroll = 0;
+    let reads = 0;
+    const bounds = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        reads += 1;
+        return viewportRect(Number(this.dataset.page ?? 0) * 300 - scroll);
+      });
+    const toolbar = document.createElement('header');
+    // At scroll 80 page 1 covers 200px and page 2 covers 180px, but 50px of page 1
+    // are behind the sticky toolbar. Neither page crossed the observer's preload margin.
+    toolbar.getBoundingClientRect = () => viewportRect(-230);
+    const root = document.createElement('div');
+    const reader = new PdfReader(root, geometries(100), {
+      document: fakeDocument({ count: 0 }, 100),
+      engine: silentEngine,
+      toolbar,
+      labels,
+      targetLanguage: 'ja',
+      form: 'plain',
+      onProgress: () => undefined,
+    });
+    try {
+      const fire = () => window.dispatchEvent(new Event('scroll'));
+      focus.mockClear();
+      reads = 0;
+      scroll = 40;
+      fire();
+      scroll = 80;
+      fire();
+      expect(reads).toBe(0);
+      expect(frames).toHaveLength(1);
+      frames.shift()?.(0);
+      expect(focus).toHaveBeenCalledExactlyOnceWith(1);
+      expect(reads).toBeLessThan(10);
+      fire();
+      frames.shift()?.(16);
+      expect(focus).toHaveBeenCalledTimes(1);
+      scroll = 0;
+      fire();
+      frames.shift()?.(32);
+      expect(focus).toHaveBeenLastCalledWith(0);
+      fire();
+      const pending = schedule.mock.results.at(-1)?.value;
+      reader.destroy();
+      expect(cancel).toHaveBeenCalledWith(pending);
+      const count = schedule.mock.calls.length;
+      fire();
+      expect(schedule).toHaveBeenCalledTimes(count);
+    } finally {
+      reader.destroy();
+      bounds.mockRestore();
+      focus.mockRestore();
+      schedule.mockRestore();
+      cancel.mockRestore();
+    }
+  });
+
+  it('keeps short pages drawn across focus changes and releases on a distant exit', async () => {
+    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    vi.stubGlobal('innerHeight', 800);
+    stubCanvas();
+    let scroll = 0;
+    const bounds = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return new DOMRect(0, Number(this.dataset.page ?? 0) * 100 - scroll, 500, 80);
+      });
+    const root = document.createElement('div');
+    const renders = { count: 0 };
+    const stale = Promise.withResolvers<void>();
+    const cancel = vi.fn();
+    const reader = new PdfReader(
+      root,
+      geometries(12).map((g) => ({ ...g, width: 500, height: 80 })),
+      {
+        document: {
+          ...fakeDocument(renders, 12),
+          getPage: async (number) => ({
+            ...fakePage(renders),
+            render: () => {
+              renders.count += 1;
+              return number === 12 && !cancel.mock.calls.length
+                ? { promise: stale.promise, cancel }
+                : { promise: Promise.resolve() };
+            },
+          }),
+        },
+        engine: silentEngine,
+        labels,
+        targetLanguage: 'ja',
+        form: 'plain',
+        onProgress: () => undefined,
+      },
+    );
+    try {
+      const last = pageHost(root, 11);
+      const width = () =>
+        last.querySelector<HTMLCanvasElement>('.sakutto-page__pane--translated canvas')?.width;
+      await vi.waitFor(() => expect(renders.count).toBe(12));
+      for (scroll of [100, 400, 0]) {
+        window.dispatchEvent(new Event('scroll'));
+        await new Promise((resolve) => window.requestAnimationFrame(resolve));
+        expect(width()).toBeGreaterThan(0);
+      }
+      leaveBand(last);
+      expect(width()).toBe(0);
+      expect(cancel).toHaveBeenCalledOnce();
+      intersect(last, 1000);
+      await vi.waitFor(() => expect(width()).toBeGreaterThan(0));
+      stale.reject(new Error('late failure after re-entry'));
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+      expect(last.dataset.renderFailed).toBeUndefined();
+      expect(width()).toBeGreaterThan(0);
+      expect(renders.count).toBe(13);
+    } finally {
+      stale.resolve();
+      reader.destroy();
+      bounds.mockRestore();
+    }
+  });
+
+  it('parses the newly visible scan next without duplicating in-flight OCR', async () => {
+    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    vi.stubGlobal('innerHeight', 400);
+    ocrCanvas();
+    const waiting = Promise.withResolvers<void>();
+    const recognize = vi.fn(async () => {
+      await waiting.promise;
+      return scannedResult;
+    });
+    const extracted: number[] = [];
+    let scroll = 0;
+    const bounds = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return viewportRect(Number(this.dataset.page ?? 0) * 300 - scroll);
+      });
+    const reader = new PdfReader(document.createElement('div'), geometries(4), {
+      ocr: { recognize },
+      document: {
+        ...fakeDocument({ count: 0 }, 4),
+        getPage: async (number) => ({
+          ...fakePage({ count: 0 }),
+          getTextContent: async () => {
+            extracted.push(number);
+            return { items: [], styles: {} };
+          },
+        }),
+      },
+      engine: silentEngine,
+      labels,
+      targetLanguage: 'ja',
+      form: 'plain',
+      onProgress: () => undefined,
+    });
+    try {
+      await vi.waitFor(() => expect(recognize).toHaveBeenCalledOnce());
+      scroll = 560;
+      window.dispatchEvent(new Event('scroll'));
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+      expect(extracted).toEqual([1]);
+      waiting.resolve();
+      await vi.waitFor(() => expect(reader.parsedPages()).toHaveLength(4));
+      expect(recognize).toHaveBeenCalledTimes(4);
+      expect(extracted.slice(0, 2)).toEqual([1, 3]);
+      expect(extracted.toSorted()).toEqual([1, 2, 3, 4]);
+    } finally {
+      reader.destroy();
+      waiting.resolve();
+      bounds.mockRestore();
+    }
+  });
+
+  it('can prefetch forward after inspecting an unparsed reference on the previous page', async () => {
+    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    vi.stubGlobal('innerHeight', 400);
+    stubCanvas();
+
+    let focused = 2;
+    const bounds = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return viewportRect(this.dataset.page === String(focused) ? 20 : 3000);
+      });
+    const idleCallbacks: Array<() => void> = [];
+    vi.stubGlobal('requestIdleCallback', (callback: () => void) => idleCallbacks.push(callback));
+    const previous = Promise.withResolvers<void>();
+    const later = Promise.withResolvers<void>();
+    const extracted: number[] = [];
+    const document_: PdfDocument = {
+      numPages: 6,
+      getPage: async (number) => ({
+        ...fakePage({ count: 0 }),
+        getTextContent: async () => {
+          extracted.push(number);
+          if (number === 2) await previous.promise;
+          if (number === 5) await later.promise;
+          const text =
+            number === 2
+              ? '[53] A. Example, “What matters'
+              : number === 3
+                ? 'in learning from demonstrations,” in Conference on Robot Learning, 2021.'
+                : '';
+          return {
+            items: text
+              ? [
+                  {
+                    str: text,
+                    transform: [10, 0, 0, 10, 12, number === 2 ? 20 : 257],
+                    width: 176,
+                    height: 10,
+                    fontName: 'F1',
+                  },
+                ]
+              : [],
+            styles: {},
+          };
+        },
+      }),
+      getMetadata: async () => null,
+      loadingTask: { destroy: async () => undefined },
+    };
+    const root = document.createElement('div');
+    document.body.append(root);
+    const reader = new PdfReader(root, geometries(6), {
+      document: document_,
+      engine: silentEngine,
+      labels,
+      targetLanguage: 'ja',
+      form: 'plain',
+      onProgress: () => undefined,
+    });
+    try {
+      reader.start();
+      await vi.waitFor(() => expect(extracted).toEqual([3, 2]));
+      // While the previous page is being inspected, jump past the next page.
+      focused = 4;
+      intersect(pageHost(root, focused));
+      previous.resolve();
+      await vi.waitFor(() => expect(extracted).toContain(5));
+      expect(idleCallbacks).toHaveLength(1);
+      idleCallbacks[0]?.();
+      await vi.waitFor(() => expect(extracted).toEqual([3, 2, 5, 4]));
+    } finally {
+      reader.destroy();
+      previous.resolve();
+      later.resolve();
+      bounds.mockRestore();
+    }
   });
 
   it('observes the window, not #pages, and redraws visible pages on resize', async () => {
@@ -848,6 +1127,7 @@ describe('PdfReader viewport observer', () => {
     for (let index = 0; index < pages; index += 1) {
       placeHost(pageHost(root, index), index === 9 ? 10 : 2400 + index * 400);
     }
+    leaveBand(pageHost(root, 2));
     intersect(pageHost(root, 9), 10);
     const dropped = Date.now();
     while (cancelled[2] === 0 && Date.now() - dropped < 1000) {
@@ -1054,6 +1334,327 @@ describe('PdfReader viewport observer', () => {
     // The backed-off page must not starve the page behind it.
     expect(requested).toContain(2);
     reader.destroy();
+  });
+
+  describe('scanned page model availability', () => {
+    const status = (
+      state: AssetStatus<OcrTier>['state'],
+      id: OcrTier = 'standard',
+    ): AssetStatus<OcrTier> => ({ id, state, progress: 0.5, received: 5, total: 10 });
+
+    function scan(inspect: (tier: OcrTier) => Promise<AssetStatus<OcrTier> | null>, count = 1) {
+      vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+      vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+      ocrCanvas();
+      const root = document.createElement('div');
+      Object.defineProperty(root, 'clientWidth', { configurable: true, get: () => 520 });
+      document.body.append(root);
+      const renders = { count: 0 };
+      const download = vi.fn(async () => true);
+      const recognize = vi.fn(async () => scannedResult);
+      const reader = new PdfReader(root, geometries(count), {
+        document: fakeDocument(renders, count),
+        engine: silentEngine,
+        labels,
+        targetLanguage: 'ja',
+        form: 'plain',
+        onProgress: () => undefined,
+        onOcrDownload: download,
+        ocr: { tier: 'standard', inspect, recognize },
+      });
+      return { reader, renders, recognize, download, root };
+    }
+
+    it.each(['absent', 'partial', 'downloading', 'verifying'] as const)(
+      'stops after a confirmed miss for a %s bundle and resumes all pages on readiness',
+      async (state) => {
+        vi.useFakeTimers();
+        const inspect = vi.fn(async () => status(state));
+        const { reader, root, renders, recognize, download } = scan(inspect, 3);
+        recognize.mockRejectedValueOnce(new PdfOcrModelMissingError('Need OCR'));
+        try {
+          reader.start();
+          await vi.advanceTimersByTimeAsync(65_000);
+          expect(reader.parsedPages()).toEqual([0, 1, 2]);
+          // Three display rasters plus only the first recognition, never a full retry per scan.
+          expect(renders.count).toBe(4);
+          expect(recognize).toHaveBeenCalledOnce();
+          expect(inspect).toHaveBeenCalledTimes(6);
+          expect(download).not.toHaveBeenCalled();
+          expect(root.querySelectorAll('[data-ocr-model-missing="true"]')).toHaveLength(3);
+          const busy = state === 'downloading' || state === 'verifying';
+          const buttons = [...root.querySelectorAll<HTMLButtonElement>('.sakutto-ocr-download')];
+          expect(buttons).toHaveLength(3);
+          expect(buttons.every((button) => button.disabled === busy)).toBe(true);
+          if (busy) expect(root.querySelector('.sakutto-ocr-progress')?.textContent).toBe('50%');
+          buttons[0]?.click();
+          expect(download).toHaveBeenCalledTimes(busy ? 0 : 1);
+          reader.updateOcrDownload(status('ready', 'high'));
+          await vi.advanceTimersByTimeAsync(0);
+          expect(renders.count).toBe(4);
+          reader.updateOcrDownload(status('ready'));
+          await vi.advanceTimersByTimeAsync(0);
+          expect(recognize).toHaveBeenCalledTimes(4);
+          expect(renders.count).toBe(7);
+          expect(root.querySelectorAll('.sakutto-ocr-download')).toHaveLength(0);
+          expect(reader.coverage(2)[0]?.sourceText).toBe(scannedResult.text);
+        } finally {
+          reader.destroy();
+          vi.useRealTimers();
+        }
+      },
+    );
+
+    it.each(['reader', 'another tab'] as const)(
+      'does not block installed OCR on file verification broadcasts from the %s',
+      async (source) => {
+        vi.useFakeTimers();
+        const inspect = vi.fn(() => new Promise<null>(() => undefined));
+        const { reader, root, recognize, renders } = scan(inspect, 3);
+        // Reading the installed weights also emits verifying, without a following ready.
+        const readFiles = () => {
+          reader.updateOcrDownload(status('verifying'));
+          reader.updateOcrDownload(status('verifying'));
+        };
+        if (source === 'another tab') readFiles();
+        else
+          recognize.mockImplementationOnce(async () => {
+            readFiles();
+            return scannedResult;
+          });
+        try {
+          reader.start();
+          await vi.advanceTimersByTimeAsync(0);
+          expect(recognize).toHaveBeenCalledTimes(3);
+          expect(renders.count).toBe(6);
+          expect(inspect).not.toHaveBeenCalled();
+          expect(root.querySelectorAll('.sakutto-ocr-download')).toHaveLength(0);
+        } finally {
+          reader.destroy();
+          vi.useRealTimers();
+        }
+      },
+    );
+
+    it.each(['ready', 'loaded', 'loading'] as const)(
+      'resumes even without a ready broadcast if the host reports %s',
+      async (state) => {
+        vi.useFakeTimers();
+        const inspect = vi.fn(async () => status(state)).mockResolvedValueOnce(status('verifying'));
+        const { reader, recognize, root } = scan(inspect, 3);
+        recognize.mockRejectedValueOnce(new PdfOcrModelMissingError('Need OCR'));
+        try {
+          reader.start();
+          await vi.advanceTimersByTimeAsync(0);
+          expect(recognize).toHaveBeenCalledOnce();
+          expect(root.querySelectorAll('.sakutto-ocr-download')).toHaveLength(3);
+          await vi.advanceTimersByTimeAsync(65_000);
+          expect(inspect).toHaveBeenCalledTimes(2);
+          expect(recognize).toHaveBeenCalledTimes(4);
+          expect(root.querySelectorAll('.sakutto-ocr-download')).toHaveLength(0);
+        } finally {
+          reader.destroy();
+          vi.useRealTimers();
+        }
+      },
+    );
+
+    it.each(['ready', 'tier', 'reshow', 'destroy'] as const)(
+      'does not wait for or accept a stale check after %s',
+      async (mode) => {
+        vi.useFakeTimers();
+        const pending = Promise.withResolvers<AssetStatus<OcrTier>>();
+        const inspect = vi.fn(() => pending.promise);
+        const { reader, recognize, root, renders } = scan(inspect, 3);
+        recognize.mockRejectedValueOnce(new PdfOcrModelMissingError('Need OCR'));
+        try {
+          reader.start();
+          await vi.advanceTimersByTimeAsync(0);
+          expect(inspect).toHaveBeenCalledOnce();
+          expect(renders.count).toBe(4);
+          expect(root.querySelectorAll('.sakutto-ocr-download')).toHaveLength(3);
+          if (mode === 'ready') reader.updateOcrDownload(status('ready'));
+          if (mode === 'tier') reader.setOcrTier('high');
+          if (mode === 'reshow') {
+            reader.setVisible(false);
+            reader.setVisible(true);
+          }
+          if (mode === 'destroy') reader.destroy();
+          await vi.advanceTimersByTimeAsync(0);
+          expect(recognize).toHaveBeenCalledTimes(mode === 'destroy' ? 1 : 4);
+          pending.resolve(status('absent'));
+          await vi.advanceTimersByTimeAsync(65_000);
+          expect(root.querySelectorAll('.sakutto-ocr-download')).toHaveLength(0);
+          expect(inspect).toHaveBeenCalledOnce();
+          expect(recognize).toHaveBeenCalledTimes(mode === 'destroy' ? 1 : 4);
+        } finally {
+          if (mode !== 'destroy') reader.destroy();
+          vi.useRealTimers();
+        }
+      },
+    );
+
+    it.each(['ready', 'loaded', 'tier', 'reshow'] as const)(
+      'retires all download prompts before slow recognition resumes on %s',
+      async (mode) => {
+        vi.useFakeTimers();
+        const { reader, recognize, root, download } = scan(async () => status('absent'), 3);
+        const pending = Promise.withResolvers<OcrResult>();
+        recognize.mockRejectedValueOnce(new PdfOcrModelMissingError('Need OCR'));
+        recognize.mockImplementationOnce(() => pending.promise);
+        try {
+          reader.start();
+          await vi.advanceTimersByTimeAsync(0);
+          const queued = pageHost(root, 2);
+          const stale = queued.querySelector<HTMLButtonElement>('.sakutto-ocr-download');
+          expect(stale?.disabled).toBe(false);
+          if (mode === 'ready') {
+            reader.updateOcrDownload(status('downloading'));
+            expect(queued.querySelector('.sakutto-ocr-progress')?.textContent).toBe('50%');
+          }
+          if (mode === 'tier') reader.setOcrTier('high');
+          else if (mode === 'reshow') {
+            reader.setVisible(false);
+            reader.setVisible(true);
+          } else reader.updateOcrDownload(status(mode));
+          expect(root.querySelectorAll('.sakutto-ocr-prompt')).toHaveLength(0);
+          await vi.advanceTimersByTimeAsync(15_000);
+          expect(recognize).toHaveBeenCalledTimes(2);
+          expect(queued.dataset.ocrFailed).toBeUndefined();
+          expect(queued.dataset.pageEmpty).not.toBe('true');
+          stale?.click();
+          expect(download).not.toHaveBeenCalled();
+          pending.resolve(scannedResult);
+          await vi.advanceTimersByTimeAsync(0);
+          expect(reader.coverage(2)[0]?.sourceText).toBe(scannedResult.text);
+        } finally {
+          pending.resolve(scannedResult);
+          reader.destroy();
+          vi.useRealTimers();
+        }
+      },
+    );
+
+    it('ignores a late failure and a detached button after a fresh miss', async () => {
+      vi.useFakeTimers();
+      const { reader, recognize, root, download } = scan(async () => status('absent'));
+      const response = Promise.withResolvers<boolean>();
+      recognize.mockRejectedValue(new PdfOcrModelMissingError('Need OCR'));
+      download.mockImplementationOnce(() => response.promise);
+      try {
+        reader.start();
+        await vi.advanceTimersByTimeAsync(0);
+        const stale = root.querySelector<HTMLButtonElement>('.sakutto-ocr-download');
+        stale?.click();
+        expect(download).toHaveBeenCalledOnce();
+        reader.retryOcr();
+        await vi.advanceTimersByTimeAsync(0);
+        response.resolve(false);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(root.querySelector('.sakutto-ocr-message')?.textContent).toBe('Need OCR');
+        const fresh = root.querySelector<HTMLButtonElement>('.sakutto-ocr-download');
+        expect(fresh?.disabled).toBe(false);
+        stale?.dispatchEvent(new MouseEvent('click'));
+        expect(download).toHaveBeenCalledOnce();
+        fresh?.click();
+        expect(download).toHaveBeenCalledTimes(2);
+      } finally {
+        response.resolve(false);
+        reader.destroy();
+        vi.useRealTimers();
+      }
+    });
+
+    it('bounds retries when the status and recognition disagree', async () => {
+      vi.useFakeTimers();
+      const inspect = vi.fn(async () => status('ready'));
+      const { reader, recognize, root } = scan(inspect, 3);
+      recognize.mockRejectedValue(new PdfOcrModelMissingError('Need OCR'));
+      try {
+        reader.start();
+        await vi.advanceTimersByTimeAsync(65_000);
+        expect(inspect).toHaveBeenCalledTimes(6);
+        expect(recognize.mock.calls.length).toBeLessThanOrEqual(7);
+        expect(root.querySelectorAll('.sakutto-ocr-download')).toHaveLength(3);
+      } finally {
+        reader.destroy();
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps download progress ahead of an outdated status check after a click', async () => {
+      vi.useFakeTimers();
+      const pending = Promise.withResolvers<AssetStatus<OcrTier>>();
+      const { reader, recognize, root, download } = scan(() => pending.promise, 3);
+      recognize.mockRejectedValueOnce(new PdfOcrModelMissingError('Need OCR'));
+      try {
+        reader.start();
+        await vi.advanceTimersByTimeAsync(0);
+        const button = root.querySelector<HTMLButtonElement>('.sakutto-ocr-download');
+        button?.click();
+        expect(download).toHaveBeenCalledOnce();
+        reader.updateOcrDownload(status('downloading'));
+        pending.resolve(status('absent'));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(button?.disabled).toBe(true);
+        expect(root.querySelector('.sakutto-ocr-progress')?.textContent).toBe('50%');
+      } finally {
+        reader.destroy();
+        vi.useRealTimers();
+      }
+    });
+
+    it('does not inspect a readable page or delay a native page behind missing scans', async () => {
+      vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+      vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+      ocrCanvas();
+      const root = document.createElement('div');
+      document.body.append(root);
+      const renders = { count: 0 };
+      const inspect = vi.fn(async () => status('absent'));
+      const recognize = vi.fn(async () => {
+        throw new PdfOcrModelMissingError('Need OCR');
+      });
+      const order: string[] = [];
+      const reader = new PdfReader(root, geometries(3), {
+        document: {
+          ...fakeDocument(renders),
+          getPage: async (n) => mixedScanPage(renders, n === 2),
+        },
+        engine: silentEngine,
+        labels,
+        targetLanguage: 'ja',
+        form: 'plain',
+        onProgress: ({ parsed }) => {
+          if (parsed) order.push(String(parsed));
+        },
+        ops: { transform: 1, paintImageXObject: 2 },
+        ocr: {
+          inspect: async () => {
+            order.push('inspect');
+            return inspect();
+          },
+          recognize,
+        },
+      });
+      try {
+        reader.start();
+        await vi.waitFor(() => expect(reader.parsedPages()).toEqual([0, 1, 2]));
+        expect(order.indexOf('1')).toBeLessThan(order.indexOf('inspect'));
+        expect(inspect).toHaveBeenCalledOnce();
+        expect(recognize).toHaveBeenCalledOnce();
+        for (const index of [0, 1, 2]) {
+          expect(pageHost(root, index).querySelector('.sakutto-page__text')?.textContent).toContain(
+            'Native prose outside the raster figure.',
+          );
+          expect(pageHost(root, index).dataset.ocrModelMissing).toBe(
+            index === 1 ? 'true' : undefined,
+          );
+        }
+      } finally {
+        reader.destroy();
+      }
+    });
   });
 
   it('re-queues a model-missing page after its retry budget runs out and OCR becomes ready', async () => {
@@ -1404,6 +2005,62 @@ describe('PdfReader viewport observer', () => {
     reader.destroy();
   });
 
+  it.each(['overlay', 'compare', 'bilingual'])(
+    'exports every page without warming off-screen %s viewer canvases',
+    async (mode) => {
+      vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+      vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+      vi.stubGlobal('innerHeight', 400);
+      const bounds = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          return viewportRect(this.dataset.page === '0' ? 20 : 3000);
+        });
+      const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+        setTransform: () => undefined,
+        fillRect: () => undefined,
+        drawImage: () => undefined,
+        save: () => undefined,
+        beginPath: () => undefined,
+        rect: () => undefined,
+        clip: () => undefined,
+        restore: () => undefined,
+      } as unknown as CanvasRenderingContext2D);
+      const encode = vi
+        .spyOn(HTMLCanvasElement.prototype, 'toDataURL')
+        .mockReturnValue('data:image/png;base64,AQ==');
+      const root = document.createElement('div');
+      document.body.append(root);
+      const renders = { count: 0 };
+      const reader = new PdfReader(root, geometries(6), {
+        document: fakeDocument(renders, 6),
+        engine: silentEngine,
+        labels,
+        targetLanguage: 'ja',
+        form: 'plain',
+        onProgress: () => undefined,
+      });
+      try {
+        if (mode === 'compare') reader.setCompare(true);
+        if (mode === 'bilingual') reader.setBilingual(true);
+        await reader.prepareExport({ timeoutMs: 2000 });
+        const before = renders.count;
+        const pages = await reader.exportRasterPages();
+        expect(pages.map((page) => page.index)).toEqual([0, 1, 2, 3, 4, 5]);
+        // One high-resolution render per page. A second, viewer-sized render would stay
+        // allocated even after the download and would prevent this later lazy draw.
+        expect(renders.count - before).toBe(6);
+        intersect(pageHost(root, 5));
+        await vi.waitFor(() => expect(renders.count - before).toBe(7));
+      } finally {
+        reader.destroy();
+        encode.mockRestore();
+        context.mockRestore();
+        bounds.mockRestore();
+      }
+    },
+  );
+
   it('toggles a side-by-side original and translated layout', () => {
     vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
     vi.stubGlobal('ResizeObserver', FakeResizeObserver);
@@ -1579,6 +2236,93 @@ describe('PdfReader viewport observer', () => {
     reader.destroy();
   });
 
+  it('places source edge strips at the same coordinates used by PDF export', async () => {
+    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      setTransform: () => undefined,
+      fillRect: () => undefined,
+      measureText: (text: string) => ({ width: text.length * 6 }),
+    } as unknown as CanvasRenderingContext2D);
+    const page: PdfPage = {
+      ...fakePage({ count: 0 }),
+      getViewport: ({ scale }) => ({
+        width: 612 * scale,
+        height: 792 * scale,
+        transform: [scale, 0, 0, -scale, 0, 792 * scale],
+      }),
+      getTextContent: async () => ({
+        items: [
+          ['Left column prose extends a little past the cutoff.', 79.2, 620, 224.04],
+          ['The following sentence continues at the same width.', 79.2, 608, 224.04],
+          ['Right column prose begins well inside its column.', 322, 620, 218],
+          ['The second line of the right column ends here.', 322, 608, 218],
+        ].map(([str, x, y, width]) => ({
+          str: String(str),
+          transform: [10, 0, 0, 10, Number(x), Number(y)],
+          width: Number(width),
+          height: 10,
+          fontName: 'F1',
+        })),
+        styles: {},
+      }),
+    };
+    const root = document.createElement('div');
+    Object.defineProperty(root, 'clientWidth', { value: 750 });
+    document.body.append(root);
+    const reader = new PdfReader(root, [{ index: 0, width: 612, height: 792 }], {
+      document: {
+        numPages: 1,
+        getPage: async () => page,
+        getMetadata: async () => null,
+        loadingTask: { destroy: async () => undefined },
+      },
+      engine: {
+        async *translate(segments) {
+          for (const segment of segments) yield { id: segment.id, final: '翻訳された段落です。' };
+        },
+      },
+      labels,
+      targetLanguage: 'ja',
+      form: 'plain',
+      ops: {},
+      onProgress: () => undefined,
+    });
+    try {
+      reader.start();
+      const host = pageHost(root, 0);
+      intersect(host, 20);
+      await vi.waitFor(() => {
+        expect(host.querySelectorAll('.sakutto-cover[data-state="done"]')).toHaveLength(2);
+      });
+      const [left, right] = host.querySelectorAll<HTMLElement>('.sakutto-cover');
+      const background = left?.previousElementSibling;
+      if (!left || !right || !(background instanceof HTMLElement)) {
+        throw new Error('expected covers for both columns');
+      }
+      expect(background.className).toBe('sakutto-cover-background');
+      const strips = [...background.querySelectorAll<HTMLElement>('div')];
+      const patches = paintedSourceEdges.get(left);
+      expect(strips).toHaveLength(2);
+      expect(patches).toHaveLength(2);
+      for (const [index, strip] of strips.entries()) {
+        const patch = patches?.[index];
+        expect(
+          Number.parseFloat(background.style.left) + Number.parseFloat(strip.style.left),
+        ).toBeCloseTo(patch?.x ?? NaN, 2);
+        expect(
+          Number.parseFloat(background.style.top) + Number.parseFloat(strip.style.top),
+        ).toBeCloseTo(patch?.y ?? NaN, 2);
+        expect(Number.parseFloat(strip.style.width)).toBeCloseTo(patch?.width ?? NaN, 2);
+        expect(Number.parseFloat(strip.style.height)).toBeCloseTo(patch?.height ?? NaN, 2);
+      }
+      expect(paintedSourceEdges.has(right)).toBe(false);
+    } finally {
+      reader.destroy();
+      vi.restoreAllMocks();
+    }
+  });
+
   it('paints an L-shaped polygon clip-path and inline spacer around a floated badge image', async () => {
     vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
     vi.stubGlobal('ResizeObserver', FakeResizeObserver);
@@ -1685,6 +2429,147 @@ describe('PdfReader viewport observer', () => {
     expect(cover.textContent).toContain('ユニットとは');
 
     reader.destroy();
+  });
+
+  it('does not rewrite a finished cover when an unrelated block streams, but repaints on zoom', async () => {
+    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      setTransform: () => undefined,
+      fillRect: () => undefined,
+      measureText: (text: string) => ({ width: text.length * 6 }),
+    } as unknown as CanvasRenderingContext2D);
+
+    let releaseSecond!: () => void;
+    const secondGate = new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    });
+    const engine: PdfEngine = {
+      async *translate(segments) {
+        for (const segment of segments) {
+          if (segment.text.includes('Second')) {
+            yield { id: segment.id, textDelta: '第二段落' };
+            await secondGate;
+            yield { id: segment.id, final: '第二段落の翻訳です。' };
+          } else {
+            yield { id: segment.id, final: '第一段落の翻訳です。' };
+          }
+        }
+      },
+    };
+    const page: PdfPage = {
+      ...fakePage({ count: 0 }),
+      getViewport: ({ scale }) => ({
+        width: 612 * scale,
+        height: 792 * scale,
+        transform: [scale, 0, 0, -scale, 0, 792 * scale],
+      }),
+      getTextContent: async () => ({
+        items: [
+          {
+            str: 'First paragraph of source text for testing.',
+            transform: [10, 0, 0, 10, 79.2, 620],
+            width: 254,
+            height: 10,
+            fontName: 'F1',
+          },
+          {
+            str: 'Second paragraph of source text for testing.',
+            transform: [10, 0, 0, 10, 79.2, 400],
+            width: 254,
+            height: 10,
+            fontName: 'F1',
+          },
+        ],
+        styles: {},
+      }),
+    };
+
+    let width = 750;
+    const root = document.createElement('div');
+    Object.defineProperty(root, 'clientWidth', { configurable: true, get: () => width });
+    document.body.append(root);
+    const reader = new PdfReader(root, [{ index: 0, width: 612, height: 792 }], {
+      document: {
+        numPages: 1,
+        getPage: async () => page,
+        getMetadata: async () => null,
+        loadingTask: { destroy: async () => undefined },
+      },
+      engine,
+      labels,
+      targetLanguage: 'ja',
+      form: 'plain',
+      ops: {},
+      onProgress: () => undefined,
+    });
+    try {
+      reader.start();
+      const host = pageHost(root, 0);
+      intersect(host, 20);
+      const covers = (): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('.sakutto-cover')];
+      const byText = (part: string): HTMLElement => {
+        const cover = covers().find((node) => node.textContent?.includes(part));
+        if (!cover) throw new Error(`expected cover containing ${part}`);
+        return cover;
+      };
+
+      // First block finishes while the second is still streaming its partial text.
+      await vi.waitFor(() => {
+        expect(byText('第一段落').dataset.state).toBe('done');
+        expect(byText('第二段落').dataset.state).toBe('running');
+        expect(byText('第二段落').textContent).toBe('第二段落');
+      });
+      const firstCover = byText('第一段落');
+      const secondCover = byText('第二段落');
+      const firstTextNode = firstCover.firstChild;
+      const secondTextNode = secondCover.firstChild;
+      expect(firstTextNode).toBeInstanceOf(Text);
+
+      // Count every DOM mutation inside the finished first cover from here on.
+      const mutations: MutationRecord[] = [];
+      const observer = new MutationObserver((records) => {
+        mutations.push(...records);
+      });
+      observer.observe(firstCover, {
+        childList: true,
+        characterData: true,
+        attributes: true,
+        subtree: true,
+      });
+
+      releaseSecond();
+
+      // The second block finishes; its own cover updates to the final text.
+      await vi.waitFor(() => {
+        expect(byText('第二段落の翻訳です。').dataset.state).toBe('done');
+      });
+      // Let MutationObserver delivery (a microtask) drain before reading the record.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      observer.disconnect();
+
+      // Metric proof: the unchanged first block was not rewritten at all.
+      expect(firstCover.isConnected).toBe(true);
+      expect(firstCover.textContent).toBe('第一段落の翻訳です。');
+      expect(firstCover.firstChild).toBe(firstTextNode);
+      expect(mutations).toHaveLength(0);
+      expect(byText('第二段落の翻訳です。')).toBe(secondCover);
+      expect(secondCover.textContent).toBe('第二段落の翻訳です。');
+      expect(secondCover.firstChild).not.toBe(secondTextNode);
+
+      // Zoom (scale change) is a real invalidation: the same cover must repaint.
+      const fontSizeBefore = firstCover.style.fontSize;
+      width = 420;
+      resizeCallback?.([], {} as ResizeObserver);
+      await vi.waitFor(() => {
+        expect(firstCover.firstChild).not.toBe(firstTextNode);
+        expect(firstCover.style.fontSize).not.toBe(fontSizeBefore);
+      });
+      expect(firstCover.textContent).toBe('第一段落の翻訳です。');
+    } finally {
+      reader.destroy();
+      vi.restoreAllMocks();
+    }
   });
 });
 

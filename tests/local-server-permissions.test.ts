@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_LOCAL_SERVER_URL, primaryOriginPattern } from '@/engine/local-server/url';
+import {
+  DEFAULT_LOCAL_SERVER_URL,
+  primaryOriginPattern,
+} from '@sakutto/core/engine/local-server/url';
 
 /**
  * Firefox drops the user-gesture flag after any awaited extension call. Chrome still

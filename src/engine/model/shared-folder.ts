@@ -1,4 +1,4 @@
-import { SELECTABLE_MODEL_IDS, getModel, isModelId, type ModelId } from './catalog';
+import { SELECTABLE_MODEL_IDS, getModel, isModelId, type ModelId } from '@sakutto/models/catalog';
 import { isFirefoxBuild } from '@/shared/browser';
 import { isRecord } from '@/shared/object';
 import { isPermissionDenied } from './file-store';

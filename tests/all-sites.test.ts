@@ -633,20 +633,23 @@ describe('background wiring', () => {
 
 describe('options toggle wiring', () => {
   it('reports the grant only after the registration sync has resolved', () => {
-    const source = readFileSync(new URL('../src/ui/SettingsFields.svelte', import.meta.url), {
-      encoding: 'utf8',
-    });
+    const source = readFileSync(
+      new URL('../src/entrypoints/options/AllSitesSetting.svelte', import.meta.url),
+      {
+        encoding: 'utf8',
+      },
+    );
     const body = source.slice(source.indexOf('function setAllSites'), source.indexOf('onMount('));
     expect(body).toContain('await requestAllSitesAccess()');
     expect(body).toContain('await revokeAllSitesAccess()');
     // A checked control means the bundle is registered, not just that the prompt was
     // answered — the e2e spec reads it as the moment to assert the live registration.
     expect(body.indexOf('await syncAllSitesContentScripts();')).toBeLessThan(
-      body.indexOf('allSitesGranted = true;'),
+      body.indexOf('allSitesAccess.granted = true;'),
     );
     const revoke = body.indexOf('await revokeAllSitesAccess()');
     expect(body.indexOf('await syncAllSitesContentScripts();', revoke)).toBeLessThan(
-      body.indexOf('allSitesGranted = false;', revoke),
+      body.indexOf('allSitesAccess.granted = false;', revoke),
     );
   });
 });

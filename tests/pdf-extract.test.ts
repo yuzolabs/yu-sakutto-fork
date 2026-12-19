@@ -2,9 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { layoutPage } from '@sakutto/pdf';
 import { extractPage, normalizeGlyphRun, placeTextItem, type PdfPage } from '@/pdf/extract';
 import { groupByBaseline, gutterCandidates, staggeredGutterCandidates } from '@/pdf/gaps';
-import { layoutPage, orphanLineCount } from '@/pdf/layout';
+import { orphanLineCount } from '@/pdf/layout';
 import {
   clippedPaintWidth,
   coverPaintLayout,
@@ -53,6 +54,59 @@ describe('placeTextItem', () => {
     expect(placed.box.width).toBeCloseTo(36);
     expect(placed.baseline).toBeCloseTo(300);
   });
+
+  it.each([
+    {
+      textTransform: [0, 20, -20, 0, 38, 219],
+      box: { x: 18, y: 219, width: 20, height: 354 },
+      baseline: 38,
+      displayed: 270,
+    },
+    {
+      textTransform: [0, -20, 20, 0, 38, 573],
+      box: { x: 38, y: 219, width: 20, height: 354 },
+      baseline: 38,
+      displayed: 90,
+    },
+    {
+      textTransform: [-20, 0, 0, -20, 400, 573],
+      box: { x: 46, y: 219, width: 354, height: 20 },
+      baseline: 219,
+      displayed: 180,
+    },
+  ])(
+    'maps rotated text along its writing direction ($displayed°)',
+    ({ textTransform, box, baseline, displayed }) => {
+      const stamp = { ...item('arXiv stamp', 0, 0, 354, 20), transform: textTransform };
+      const viewport = { width: 612, height: 792 };
+      const expected = { box, baseline, displayed, size: 20 };
+      expect(placeTextItem(stamp, { ...viewport, transform: [1, 0, 0, -1, 0, 792] })).toMatchObject(
+        expected,
+      );
+      expect(placeTextItem(stamp, viewport)).toMatchObject(expected);
+    },
+  );
+
+  it.each([
+    { direction: 20, originY: 219, x: 18, height: 20 },
+    { direction: -20, originY: 573, x: 38, height: 20 },
+    { direction: 20, originY: 219, x: 18, height: 0 },
+    { direction: -20, originY: 573, x: 38, height: 0 },
+  ])(
+    'keeps a positive width when the em vector is missing ($direction, height $height)',
+    ({ direction, originY, x, height }) => {
+      const stamp = {
+        ...item('arXiv stamp', 0, 0, 354, height),
+        transform: [0, direction, 0, 0, 38, originY],
+      };
+      const placed = placeTextItem(stamp, {
+        width: 612,
+        height: 792,
+        transform: [1, 0, 0, -1, 0, 792],
+      });
+      expect(placed).toMatchObject({ box: { x, y: 219, width: 20, height: 354 }, size: 20 });
+    },
+  );
 
   it('maps a /Rotate 90 glyph onto the viewport instead of off the page', () => {
     // MediaBox 300×200, rotated 90°: viewport is 200×300. A run at (250, 40) in PDF
@@ -162,6 +216,39 @@ function fakePage(
   };
 }
 
+it.each([
+  { axisX: 275, figuresExpected: 1 },
+  { axisX: 105, figuresExpected: 0 },
+])(
+  'preserves the figure coverage decision for a rotated label at $axisX',
+  async ({ axisX, figuresExpected }) => {
+    const page = fakePage(
+      [
+        item('3.0', 170, 520, 14),
+        item('log T [K]', 155, 504, 44),
+        { ...item('Intensity', 0, 0, 54), transform: [0, 12, -12, 0, axisX, 502] },
+        item('The first paragraph outside the plot.', 60, 400, 180),
+        item('The following paragraph outside it.', 60, 360, 180),
+      ],
+      { width: 600, height: 800 },
+    );
+    const ops = { rectangle: 1, fill: 2 };
+    page.getOperatorList = async () => ({
+      fnArray: Array.from({ length: 6 }, () => [ops.rectangle, ops.fill]).flat(),
+      argsArray: Array.from({ length: 6 }, (_, i) => [[80 + i, 480 + i, 200, 100], []]).flat(),
+    });
+    const { lines, figures } = await extractPage(page, 0, ops);
+    expect(lines.find((line) => line.text === 'Intensity')?.box).toMatchObject({
+      x: axisX - 12,
+      width: 12,
+    });
+    expect(figures.images).toHaveLength(figuresExpected);
+    if (!figuresExpected) return;
+    const layout = layoutPage(lines, figures, { width: 600, height: 800, index: 0 });
+    expect(layout.blocks.some((block) => /3\.0|log T/u.test(block.text))).toBe(false);
+  },
+);
+
 const BODY_LINES = Array.from({ length: 12 }, (_, index) => {
   const number = String(index + 1).padStart(2, '0');
   return `Line ${number} of the sample body.`;
@@ -170,6 +257,50 @@ const BODY_LINES = Array.from({ length: 12 }, (_, index) => {
 function columnItems(): ReturnType<typeof item>[] {
   return BODY_LINES.map((text, index) => item(text, 50, 520 - index * 14, 180, 10));
 }
+
+it.each(['ABCDEF+CMEX10', 'CMEX7', 'CMEX8', 'ABCDEF+CMEX9-Regular'])(
+  'restores raw %s glyphs on the surrounding equation baseline',
+  async (fontName) => {
+    const cmex = (text: string, x: number, f: number, width: number) => ({
+      ...item(text, x, f, width, 10),
+      fontName: 'F2',
+    });
+    const page = fakePage(
+      [
+        item('The sum ', 45, 500, 41, 10),
+        cmex('L', 86, 507.5, 11),
+        cmex('\0', 97, 508, 4),
+        item('L', 101, 500, 7, 10),
+        cmex('\x01', 108, 508, 4),
+        item(' is defined below.', 112, 500, 80, 10),
+      ],
+      { width: 400, height: 600 },
+    );
+    page.commonObjs.get = (name) => ({ name: name === 'F2' ? fontName : 'CMR10' });
+    const result = await extractPage(page, 0);
+    expect(result.lines.map((line) => line.text)).toEqual(['The sum ⨁(L) is defined below.']);
+  },
+);
+
+it('restores the legacy CMEX summation without shifting it or changing a Latin P', async () => {
+  const page = fakePage(
+    [
+      { ...item('P', 45, 500, 11, 10), fontName: 'F2' },
+      item('x', 56, 500, 7, 10),
+      item('P', 70, 500, 7, 10),
+    ],
+    { width: 400, height: 600 },
+  );
+  page.commonObjs.get = (name) => ({ name: name === 'F2' ? 'ABCDEF+CMEX10' : 'CMR10' });
+
+  const result = await extractPage(page, 0);
+  expect(result.lines).toHaveLength(1);
+  expect(result.lines[0]?.pieces).toMatchObject([
+    { text: '∑', baseline: 100, box: { x: 45, y: 90 } },
+    { text: 'x', baseline: 100 },
+    { text: 'P', baseline: 100 },
+  ]);
+});
 
 describe('extractPage CJK body fonts', () => {
   it('does not mark WenQuanYi Micro Hei Japanese body as a listing', async () => {
@@ -248,6 +379,7 @@ describe('glyph run normalization', () => {
     expect(normalizeGlyphRun('e\ufb03cient\u00a0model')).toBe('efficient model');
     expect(normalizeGlyphRun('instruc\u00adtion')).toBe('instruction');
     expect(normalizeGlyphRun('caf\u00e9')).toBe('café');
+    expect(normalizeGlyphRun('q ∈ P\0 }')).toBe('q ∈ P }');
   });
 });
 

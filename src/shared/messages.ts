@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import { readRuntimeLastError } from './runtime-last-error';
-import { isModelId, type ModelId } from '@/engine/model/catalog';
+import { isModelId, type ModelId } from '@sakutto/models/catalog';
 import { isSharedFolderStatus, type SharedFolderStatus } from '@/engine/model/folder-status';
 import {
   isEngineStatus,
@@ -9,18 +9,19 @@ import {
   type ModelStatus,
 } from '@/shared/engine-status';
 import { isEngineCapabilities, type EngineCapabilities } from './capabilities';
-import type { EngineKind } from '@/engine/types';
-import type { OcrTier } from '@/engine/ocr/catalog';
+import type { EngineKind } from '@sakutto/core/engine/types';
+import type { OcrTier } from '@sakutto/models/ocr-catalog';
 import {
   isOcrFailureResponse,
   ocrRecognitionTimeoutMs,
   type OcrFailureCode,
   type OcrImagePayload,
 } from '@/engine/offscreen/protocol';
-import type { OcrResult } from '@/engine/ocr/types';
-import type { AssetStatus } from '@/engine/model/asset';
+import type { OcrResult } from '@sakutto/ocr/types';
+import type { AssetStatus } from '@sakutto/models/asset';
 import { isOcrResult, isOcrStatus } from './ocr';
 import { isSiteHost, type SiteAuto } from '@/dom/sites';
+import { isPdfOpenResult, type PdfOpenResult, type PdfOpenStoredRequest } from './pdf';
 import type { QualitySample } from './quality';
 import { isQualitySample } from './quality';
 import type { DisplayMode, TierPreference } from './settings';
@@ -622,6 +623,25 @@ export async function requestShortcutSnapshot(): Promise<ShortcutQueryResult | n
     return isShortcutQueryResult(response) ? response : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Asks the background to open the reader on a PDF the typed page wrote to OPFS itself.
+ *
+ * Only the id crosses the runtime message. The document bytes stay in the extension's
+ * private file system, so a file near `MAX_PDF_BYTES` is not limited by message size.
+ */
+export async function requestOpenStoredPdf(id: string): Promise<PdfOpenResult> {
+  try {
+    const response: unknown = await browser.runtime.sendMessage({
+      type: 'pdf:open-stored',
+      id,
+    } satisfies PdfOpenStoredRequest);
+    return isPdfOpenResult(response) ? response : { opened: false, reason: 'open-failed' };
+  } catch {
+    readRuntimeLastError();
+    return { opened: false, reason: 'open-failed' };
   }
 }
 

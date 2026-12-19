@@ -4,7 +4,7 @@ vi.mock('wxt/browser', () => ({
   browser: { i18n: { getMessage: () => '', getUILanguage: () => 'en' } },
 }));
 
-const { DEFAULT_OCR_TIER, OCR_TIER_CATALOG } = await import('@/engine/ocr/catalog');
+const { DEFAULT_OCR_TIER, OCR_TIER_CATALOG } = await import('@sakutto/models/ocr-catalog');
 const { formatByteSize } = await import('@/ui/format');
 const { ocrDownloadLabel, ocrDownloadProgressLabel, ocrTierOf } = await import('@/ui/ocr-download');
 

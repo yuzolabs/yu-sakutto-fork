@@ -46,6 +46,7 @@ export async function resetExtensionStorage(
     captionCustomHosts?: string[];
     translationPopupSize?: number;
     translationPopupWidth?: number;
+    selectionReplace?: boolean;
     translationReveal?: 'stream' | 'smooth' | 'sentence';
     gmailTranslateBanner?: boolean;
     gmailAutoTranslateLangs?: string[];
@@ -59,6 +60,7 @@ export async function resetExtensionStorage(
   const captionCustomHosts = options.captionCustomHosts ?? [];
   const translationPopupSize = options.translationPopupSize ?? 100;
   const translationPopupWidth = options.translationPopupWidth ?? 0;
+  const selectionReplace = options.selectionReplace === true;
   const translationReveal = options.translationReveal ?? 'smooth';
   const gmailTranslateBanner = options.gmailTranslateBanner !== false;
   const gmailAutoTranslateLangs = options.gmailAutoTranslateLangs ?? [];
@@ -68,6 +70,7 @@ export async function resetExtensionStorage(
     targetLanguage,
     form: 'polite',
     display: 'replace',
+    selectionReplace,
     consent: null,
     highQualityDismissed: false,
     glossary: [],
@@ -105,6 +108,32 @@ export async function resetExtensionStorage(
     gmailNeverTranslateLangs,
   };
 
+  // The background worker seeds default settings on startup when storage is empty. Under
+  // load that write can land after this one and clobber it, so compare the whole object
+  // and rewrite until the value stays stable across a window. Once this write is the
+  // value in storage the startup seeding becomes a no-op, so the loop converges.
+  const canonicalize = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(canonicalize)
+      : value !== null && typeof value === 'object'
+        ? Object.fromEntries(
+            Object.entries(value as Record<string, unknown>)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([key, entry]) => [key, canonicalize(entry)]),
+          )
+        : value;
+  // chrome.storage sorts object keys on write, so compare key-order-independent JSON.
+  const expected = JSON.stringify(canonicalize(settings));
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const readSettingsJson = async () => {
+    const stored = await worker.evaluate(async () => {
+      const chrome = (globalThis as unknown as { chrome: ExtensionChrome }).chrome;
+      const value = await chrome.storage.local.get('settings');
+      return (value.settings ?? null) as Record<string, unknown> | null;
+    });
+    return stored === null ? null : JSON.stringify(canonicalize(stored));
+  };
+
   for (let attempt = 0; attempt < 20; attempt += 1) {
     await worker.evaluate(
       async ({ settings }) => {
@@ -115,39 +144,13 @@ export async function resetExtensionStorage(
       },
       { settings },
     );
-    const stored = await worker.evaluate(async () => {
-      const chrome = (globalThis as unknown as { chrome: ExtensionChrome }).chrome;
-      const value = await chrome.storage.local.get('settings');
-      return value.settings as
-        | {
-            translateVideoCaptions?: boolean;
-            translateXBody?: boolean;
-            targetLanguage?: string;
-            gmailTranslateBanner?: boolean;
-          }
-        | undefined;
-    });
-    if (
-      stored?.translateVideoCaptions === translateVideoCaptions &&
-      stored.translateXBody === translateXBody &&
-      stored.targetLanguage === targetLanguage &&
-      stored.gmailTranslateBanner === gmailTranslateBanner
-    ) {
-      await new Promise((resolve) => setTimeout(resolve, 40));
-      const again = await worker.evaluate(async () => {
-        const chrome = (globalThis as unknown as { chrome: ExtensionChrome }).chrome;
-        const value = await chrome.storage.local.get('settings');
-        return value.settings as
-          { translateVideoCaptions?: boolean; gmailTranslateBanner?: boolean } | undefined;
-      });
-      if (
-        again?.translateVideoCaptions === translateVideoCaptions &&
-        again.gmailTranslateBanner === gmailTranslateBanner
-      ) {
-        return;
-      }
+    if ((await readSettingsJson()) !== expected) {
+      await pause(50);
+      continue;
     }
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await pause(150);
+    if ((await readSettingsJson()) === expected) return;
+    await pause(50);
   }
   throw new Error('extension settings did not stick');
 }

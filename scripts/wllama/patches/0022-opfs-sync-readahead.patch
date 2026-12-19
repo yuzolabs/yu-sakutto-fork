@@ -1,0 +1,224 @@
+diff --git a/cpp/wllama-fs.h b/cpp/wllama-fs.h
+index 5832b20..13a27de 100644
+--- a/cpp/wllama-fs.h
++++ b/cpp/wllama-fs.h
+@@ -16,7 +16,7 @@ namespace wllama_fs
+   bool ready = false;
+   bool use_async = false;
+ 
+-  static const size_t CACHE_SIZE = 1024 * 1024; // 1 MB read-ahead
++  static const size_t CACHE_SIZE = 4 * 1024 * 1024; // 4 MB read-ahead
+ 
+   std::vector<uint8_t> cache_data;
+   size_t cache_start = 0;
+@@ -46,10 +46,24 @@ namespace wllama_fs
+ // Thin stub — real implementation lives in llama-cpp.js to avoid
+ // C++ formatter mangling the JS syntax inside EM_ASYNC_JS macros.
+ 
++EM_JS(double, js_file_read_sync, (const char *path_ptr, double offset, double req_size, void *out_ptr), {
++  return typeof _wllama_js_file_read_sync === 'function'
++    ? _wllama_js_file_read_sync(UTF8ToString(Number(path_ptr) >>> 0), offset, req_size, Number(out_ptr) >>> 0)
++    : -1;
++});
++
+ EM_ASYNC_JS(size_t, js_file_read, (const char *path_ptr, size_t offset, size_t req_size, void *out_ptr), {
+-  return await _wllama_js_file_read(UTF8ToString(Number(path_ptr)), Number(offset), Number(req_size), Number(out_ptr));
++  return await _wllama_js_file_read(UTF8ToString(Number(path_ptr) >>> 0), Number(offset), Number(req_size), Number(out_ptr) >>> 0);
+ });
+ 
++static inline size_t wllama_read_chunk(const char *path, size_t offset, size_t req_size, void *out_ptr)
++{
++  double sync_n = js_file_read_sync(path, (double)offset, (double)req_size, out_ptr);
++  if (sync_n >= 0.0)
++    return (size_t)sync_n;
++  return (size_t)js_file_read(path, offset, req_size, out_ptr);
++}
++
+ extern "C"
+ {
+   FILE *__real_fopen(const char *path, const char *mode);
+@@ -109,7 +123,7 @@ extern "C"
+     // Large reads (>= 1 MB): write directly into ptr, skip cache entirely.
+     if (req_bytes >= wllama_fs::CACHE_SIZE)
+     {
+-      size_t actual = (size_t)js_file_read(
++      size_t actual = wllama_read_chunk(
+           nit->second.c_str(), fpos, req_bytes, ptr);
+       if (actual == 0)
+         return 0;
+@@ -128,7 +142,7 @@ extern "C"
+ 
+     // Cache miss: fetch a full CACHE_SIZE block from main thread.
+     wllama_fs::cache_data.resize(wllama_fs::CACHE_SIZE);
+-    size_t actual = (size_t)js_file_read(
++    size_t actual = wllama_read_chunk(
+         nit->second.c_str(), fpos, wllama_fs::CACHE_SIZE,
+         wllama_fs::cache_data.data());
+ 
+diff --git a/src/utils.ts b/src/utils.ts
+index 883d7ae..209d208 100644
+--- a/src/utils.ts
++++ b/src/utils.ts
+@@ -344,6 +344,7 @@ export interface WorkerRunOptions {
+   compat: boolean;
+   noWebGPU?: boolean;
+   webgpuDebug?: string;
++  webgpuCachedProbe?: string;
+   moduleUrl: string;
+ }
+ 
+diff --git a/src/worker.ts b/src/worker.ts
+index 5f14782..13e4bdc 100644
+--- a/src/worker.ts
++++ b/src/worker.ts
+@@ -110,6 +110,12 @@ export class ProxyToWorker {
+         'string'
+           ? (globalThis as { __SAKUTTO_WEBGPU_DEBUG__: string }).__SAKUTTO_WEBGPU_DEBUG__
+           : undefined,
++      webgpuCachedProbe:
++        typeof (globalThis as { __SAKUTTO_WEBGPU_CACHED_PROBE__?: unknown })
++          .__SAKUTTO_WEBGPU_CACHED_PROBE__ === 'string'
++          ? (globalThis as { __SAKUTTO_WEBGPU_CACHED_PROBE__: string })
++              .__SAKUTTO_WEBGPU_CACHED_PROBE__
++          : undefined,
+       moduleUrl: compat
+         ? this.resources.compatModuleUrl
+         : this.resources.moduleUrl,
+@@ -131,10 +137,13 @@ export class ProxyToWorker {
+     const nativeFiles: ({ id: number } & (typeof ggufFiles)[number])[] = [];
+     for (const file of ggufFiles) {
+       const needAllocBuffer = !this.useAsyncFile; // only alloc if mmap is used
++      const rawOpfsPath = (file.blob as Blob & { __sakuttoOpfsPath?: unknown }).__sakuttoOpfsPath;
++      const opfsPath = Array.isArray(rawOpfsPath) ? (rawOpfsPath as string[]) : undefined;
+       const id = await this.fileAlloc(
+         file.name,
+         file.blob.size,
+-        needAllocBuffer
++        needAllocBuffer,
++        opfsPath
+       );
+       nativeFiles.push({ id, ...file });
+       if (this.useAsyncFile) {
+@@ -211,11 +220,12 @@ export class ProxyToWorker {
+   private async fileAlloc(
+     fileName: string,
+     size: number,
+-    allocBuffer: boolean
++    allocBuffer: boolean,
++    opfsPath?: string[]
+   ): Promise<number> {
+     const result = await this.pushTask({
+       verb: 'fs.alloc',
+-      args: [fileName, size, allocBuffer],
++      args: opfsPath ? [fileName, size, allocBuffer, opfsPath] : [fileName, size, allocBuffer],
+       callbackId: this.taskId++,
+     });
+     return result.fileId;
+diff --git a/src/workers-code/llama-cpp.js b/src/workers-code/llama-cpp.js
+index d0792b5..bc9e538 100644
+--- a/src/workers-code/llama-cpp.js
++++ b/src/workers-code/llama-cpp.js
+@@ -274,6 +274,72 @@ let pendingReadReject = null;
+ 
+ const _stripModelsPrefix = (path) => path.replace(/^\/?models\//, '');
+ 
++const syncAccessHandles = new Map();
++let syncReadScratch = null;
++const SYNC_SCRATCH_CHUNK = 4 * 1024 * 1024;
++
++const closeSyncAccessHandles = () => {
++  for (const entry of syncAccessHandles.values()) {
++    try { entry.handle.close(); } catch (_) {}
++  }
++  syncAccessHandles.clear();
++  syncReadScratch = null;
++};
++
++const openSyncAccessHandle = async (name, opfsPath) => {
++  if (!Array.isArray(opfsPath) || opfsPath.length === 0) return;
++  if (typeof navigator === 'undefined' || !navigator.storage || typeof navigator.storage.getDirectory !== 'function') return;
++  try {
++    let dir = await navigator.storage.getDirectory();
++    for (let i = 0; i < opfsPath.length - 1; i++) {
++      dir = await dir.getDirectoryHandle(opfsPath[i], { create: false });
++    }
++    const fh = await dir.getFileHandle(opfsPath[opfsPath.length - 1], { create: false });
++    let handle;
++    try {
++      handle = await fh.createSyncAccessHandle({ mode: 'read-only' });
++    } catch (_) {
++      handle = await fh.createSyncAccessHandle();
++    }
++    const size = handle.getSize();
++    syncAccessHandles.set(name, { handle, size });
++  } catch (_) {
++    // Seamlessly fall back to async Blob read
++  }
++};
++
++const _wllama_js_file_read_sync = (path, offset, req_size, out_ptr) => {
++  const name = _stripModelsPrefix(path);
++  const entry = syncAccessHandles.get(name);
++  if (!entry) return -1;
++  try {
++    const want = Math.min(req_size, entry.size - offset);
++    if (want <= 0) return 0;
++    const chunkLen = Math.min(want, SYNC_SCRATCH_CHUNK);
++    if (!syncReadScratch || syncReadScratch.byteLength < chunkLen) {
++      syncReadScratch = new Uint8Array(chunkLen);
++    }
++    const heap = getHeapU8();
++    let total = 0;
++    while (total < want) {
++      const toRead = Math.min(want - total, syncReadScratch.byteLength);
++      const view = toRead === syncReadScratch.byteLength
++        ? syncReadScratch
++        : syncReadScratch.subarray(0, toRead);
++      const n = entry.handle.read(view, { at: offset + total });
++      if (n <= 0) break;
++      heap.set(n === toRead ? view : view.subarray(0, n), out_ptr + total);
++      total += n;
++      if (n < toRead) break;
++    }
++    return total;
++  } catch (_) {
++    try { entry.handle.close(); } catch (__) {}
++    syncAccessHandles.delete(name);
++    return -1;
++  }
++};
++
+ // Called from EM_ASYNC_JS stub in wllama-fs.h (path is already a JS string)
+ const _wllama_js_file_read = async (path, offset, req_size, out_ptr) => {
+   const name = _stripModelsPrefix(path);
+@@ -388,6 +454,10 @@ const runAction = async (data) => {
+     msg({ callbackId, result: outputBuffer }, [outputBuffer.buffer]);
+   } catch (err) {
+     handleError(err);
++  } finally {
++    if (argAction === 'load') {
++      closeSyncAccessHandles();
++    }
+   }
+ };
+ 
+@@ -475,7 +545,11 @@ onmessage = async (e) => {
+     const argFilename = args[0];
+     const argSize = args[1];
+     const argAllocBuffer = args[2];
++    const argOpfsPath = args[3];
+     try {
++      if (argOpfsPath && !argAllocBuffer) {
++        await openSyncAccessHandle(argFilename, argOpfsPath);
++      }
+       // create blank file
+       const emptyBuffer = new ArrayBuffer(0);
+       Module['FS_createDataFile'](
+@@ -526,6 +600,7 @@ onmessage = async (e) => {
+   }
+ 
+   if (verb === 'wllama.exit') {
++    closeSyncAccessHandles();
+     await runWasmCall(callbackId, async () => {
+       try {
+         const result = await wllamaExit();

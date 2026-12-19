@@ -1,4 +1,4 @@
-import type { ComputeTier } from '../in-browser/backend';
+import type { ComputeTier } from '@sakutto/core/engine/in-browser/backend';
 
 /**
  * Native CPU measurements put 2B at about 3.5× the 0.8B paragraph.

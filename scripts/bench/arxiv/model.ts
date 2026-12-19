@@ -20,10 +20,27 @@ export type Paper = { id: string; title: string; category: string };
 export type Finding = { kind: Kind; role: string; detail: string; snippet?: string };
 export type PageResult =
   { page: number; metrics: PageMetrics; findings: Finding[] } | { page: number; error: string };
+export type ExportedPageDiff = {
+  page: number;
+  beforePdf?: string;
+  afterPdf?: string;
+  beforePng?: string;
+  afterPng?: string;
+  beforeChanges?: number;
+  afterChanges?: number;
+};
+export type ExportedPdfLinks = {
+  after?: string;
+  before?: string;
+  afterPng?: string;
+  beforePng?: string;
+  pages?: ExportedPageDiff[];
+};
 export type PaperResult = Paper & {
   hash: string | null;
   numPages: number | null;
   pages: PageResult[];
+  exportedPdf?: ExportedPdfLinks;
   error?: string;
 };
 
@@ -61,6 +78,18 @@ export const RULES = {
   fontTolerance: 0.01,
 } as const;
 
+export type RunRules = Omit<typeof RULES, 'stub'> & { stub: string };
+
+export type TranslatorSummary = {
+  mode: 'stub' | 'local-server';
+  model?: string;
+  serverUrl?: string;
+  cachePath?: string;
+  hits?: number;
+  misses?: number;
+  failed?: number;
+};
+
 export type Run = {
   schema: 1;
   timestamp: string;
@@ -77,7 +106,8 @@ export type Run = {
     limit: number | null;
     offline: boolean;
   };
-  rules: typeof RULES;
+  rules: RunRules;
+  translator?: TranslatorSummary;
   build?: {
     mode: 'standard' | 'fake';
     version: string;

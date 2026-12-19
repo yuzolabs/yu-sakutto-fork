@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { browser } from 'wxt/browser';
-  import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID, getModel } from '@/engine/model/catalog';
-  import { DEFAULT_OCR_TIER, OCR_TIER_CATALOG, type OcrTier } from '@/engine/ocr/catalog';
-  import type { AssetStatus } from '@/engine/model/asset';
+  import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID, getModel } from '@sakutto/models/catalog';
+  import { DEFAULT_OCR_TIER, OCR_TIER_CATALOG, type OcrTier } from '@sakutto/models/ocr-catalog';
+  import type { AssetStatus } from '@sakutto/models/asset';
   import { combinedSetupProgress } from '@/shared/ocr';
   import { FOLDER_PERMISSION_ERROR } from '@/engine/model/folder-permission';
   import {
@@ -12,7 +12,7 @@
     type SharedFolderStatus,
   } from '@/engine/model/folder-status';
   import { isModelIntegrityError } from '@/engine/model/manager';
-  import { isAbortError } from '@/engine/errors';
+  import { isAbortError } from '@sakutto/core/engine/errors';
   import {
     copySharedFolderFilesToOpfs,
     type FolderCopyProgress,

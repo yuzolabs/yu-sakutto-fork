@@ -1,4 +1,4 @@
-import { SELECTABLE_MODEL_IDS, type ModelId } from './catalog';
+import { SELECTABLE_MODEL_IDS, type ModelId } from '@sakutto/models/catalog';
 import type { ModelFileStore } from './file-store';
 import {
   folderAccessNeedsRestore,

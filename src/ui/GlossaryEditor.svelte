@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { GlossaryEntry } from '@/engine/types';
-  import { parseGlossary, serializeGlossary } from '@/shared/glossary';
+  import type { GlossaryEntry } from '@sakutto/core/engine/types';
+  import { parseGlossary, serializeGlossary } from '@sakutto/core/shared/glossary';
   import { t } from '@/shared/i18n';
 
   interface Props {
@@ -55,34 +55,45 @@
   rows="6"
   aria-label={t('glossaryHeading')}
   aria-describedby={describedBy}
+  placeholder="source,target"
   bind:value={text}
   onblur={commit}
   spellcheck="false"></textarea>
 <div class="row-actions">
-  <label class="link-button file">
+  <label class="button secondary file">
     {t('glossaryImport')}
     <input type="file" accept=".csv,text/csv" onchange={importFile} />
   </label>
-  <button class="link-button" type="button" onclick={exportFile}>{t('glossaryExport')}</button>
+  <button class="button secondary" type="button" onclick={exportFile}>{t('glossaryExport')}</button>
 </div>
 
 <style>
   textarea {
     width: 100%;
-    min-height: 120px;
-    padding: 8px 10px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-    color: var(--text);
+    min-height: 112px;
+    padding: 10px 12px;
+    border: 1px solid var(--opt-control-border, var(--border));
+    border-radius: 8px;
+    background: transparent;
+    color: var(--opt-text, var(--text));
     font: inherit;
+    font-size: 13px;
+    line-height: 1.5;
     resize: vertical;
+    transition: border-color 0.12s;
+  }
+
+  textarea:focus-visible {
+    border-color: var(--accent);
+    outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    outline-offset: 0;
   }
 
   .row-actions {
     display: flex;
-    gap: var(--space-3);
-    margin-top: var(--space-2);
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 8px;
   }
 
   .file {

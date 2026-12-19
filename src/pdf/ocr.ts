@@ -1,7 +1,7 @@
 import { ocrPageTimeoutMs } from '@/engine/offscreen/protocol';
-import type { OcrTier } from '@/engine/ocr/catalog';
-import { groupReadingLines } from '@/engine/ocr/order';
-import type { ImageDataLike, OcrQuad, OcrRegion, OcrResult, ReadingLine } from '@/engine/ocr/types';
+import type { OcrTier } from '@sakutto/models/ocr-catalog';
+import { groupReadingLines } from '@sakutto/ocr/order';
+import type { ImageDataLike, OcrQuad, OcrRegion, OcrResult, ReadingLine } from '@sakutto/ocr/types';
 import { isImageOnlyPage, normalizeGlyphRun, type ExtractedPage } from './extract';
 import { CJK_MAJORITY, cjkRatio } from './fonts';
 import { rasterCoverage, withoutPageBackground, type FigureAreas } from './figures';

@@ -46,7 +46,10 @@ describe('segment source', () => {
     expect(model.source).toContain('Search');
     expect(model.source).toContain('models');
     expect(model.source).not.toContain('search');
-    expect(model.children).toHaveLength(0);
+    // Between two words the icon is an empty tag: it says where the glyph goes, and its frame
+    // holds no text slot, so nothing the model writes can reach the ligature.
+    expect(model.source).toBe('Search <i1></i1> models');
+    expect(model.children.map((child) => child.gaps.length)).toEqual([0]);
   });
 
   it('never builds a writable segment for the caption overlay host', () => {

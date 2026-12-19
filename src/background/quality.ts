@@ -1,5 +1,5 @@
 import type { EngineClient } from '@/background/engine-client';
-import { DEFAULT_MODEL_ID } from '@/engine/model/catalog';
+import { DEFAULT_MODEL_ID } from '@sakutto/models/catalog';
 import { loadQualitySample, saveQualitySample, type QualitySample } from '@/shared/quality';
 
 let pending: Promise<QualitySample | null> | null = null;

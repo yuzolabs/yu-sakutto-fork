@@ -27,11 +27,7 @@ import {
   columnOrderAccuracy,
   blockIoU,
 } from '../scripts/bench/ocr-metrics.ts';
-import {
-  scaleOcrImage,
-  otsuBinarizeOcrImage,
-  contrastOcrImage,
-} from '../src/engine/ocr/preprocess.ts';
+import { scaleOcrImage, otsuBinarizeOcrImage, contrastOcrImage } from '@sakutto/ocr/preprocess';
 
 const quad = (x: number, y: number, width: number, height: number): BenchQuad => [
   { x, y },

@@ -294,7 +294,7 @@ test.describe('video captions', () => {
       expect(Number.parseFloat(moved.top)).toBeLessThan(50);
 
       const options = await extension.context.newPage();
-      await options.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await options.goto(`chrome-extension://${extension.extensionId}/options.html#s-media`);
       const toggle = options.locator('[data-sakutto="video-captions"]');
       await expect(toggle).toBeVisible();
       await expect(toggle).toBeChecked();
@@ -759,7 +759,7 @@ test.describe('video captions', () => {
     try {
       await resetExtensionStorage(extension.worker);
       const options = await extension.context.newPage();
-      await options.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await options.goto(`chrome-extension://${extension.extensionId}/options.html#s-media`);
       const toggle = options.locator('[data-sakutto="video-captions"]');
       await expect(toggle).toBeVisible();
       await stubPopupCaptionPermission(options, false, { hang: true });
@@ -769,7 +769,7 @@ test.describe('video captions', () => {
 
       const again = await extension.context.newPage();
       await stubCaptionPermissionBeforeLoad(again, true);
-      await again.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await again.goto(`chrome-extension://${extension.extensionId}/options.html#s-media`);
       await expect(again.locator('[data-sakutto="video-captions"]')).toBeChecked();
       expect(await readTranslateVideoCaptions(extension.worker)).toBe(true);
       await again.close();
@@ -783,7 +783,7 @@ test.describe('video captions', () => {
     try {
       await resetExtensionStorage(extension.worker);
       const options = await extension.context.newPage();
-      await options.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await options.goto(`chrome-extension://${extension.extensionId}/options.html#s-media`);
       const toggle = options.locator('[data-sakutto="video-captions"]');
       await expect(toggle).toBeVisible();
       await stubPopupCaptionPermission(options, true);
@@ -847,7 +847,7 @@ test.describe('video captions', () => {
     try {
       await resetExtensionStorage(extension.worker);
       const options = await extension.context.newPage();
-      await options.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await options.goto(`chrome-extension://${extension.extensionId}/options.html#s-media`);
       const toggle = options.locator('[data-sakutto="video-captions"]');
       await expect(toggle).toBeVisible();
       await stubPopupCaptionPermission(options, false);

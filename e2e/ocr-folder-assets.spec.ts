@@ -59,7 +59,7 @@ test('OCR weights are written into the shared folder and reused from it', async 
     await seedStandardOcrModels(extension);
     const page = await extension.context.newPage();
     try {
-      await page.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
       await plantLicenseConsent(page);
       await chooseEmptySharedFolder(page);
       const copied = await page.evaluate(async () => {
@@ -119,7 +119,7 @@ test('a missing folder grant blocks OCR downloads instead of falling back to OPF
   try {
     const page = await extension.context.newPage();
     try {
-      await page.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
       await chooseEmptySharedFolder(page);
       // Fake-engine 'denied' stands in for a restore prompt the user dismissed: the tab cannot
       // turn it into a grant, so the action must stop with the permission warning.
@@ -132,7 +132,7 @@ test('a missing folder grant blocks OCR downloads instead of falling back to OPF
       await page.getByRole('button', { name: 'Standard OCR Download' }).click();
       await expect(
         page
-          .locator('.ocr-models')
+          .getByRole('region', { name: 'Text recognition (OCR)' })
           .getByText('Sakutto needs permission to read the shared model folder.'),
       ).toBeVisible();
       await expect.poll(async () => listOcrFiles(page, 'browser'), { timeout: 15_000 }).toEqual([]);
@@ -155,7 +155,7 @@ test('a Settings download writes OCR weights into an empty chosen folder', async
   try {
     const page = await extension.context.newPage();
     try {
-      await page.goto(`chrome-extension://${extension.extensionId}/options.html`);
+      await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
       await chooseEmptySharedFolder(page);
       await page.getByRole('button', { name: 'Standard OCR Download' }).click();
       await expect

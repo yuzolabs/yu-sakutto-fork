@@ -1,8 +1,8 @@
-import { abortError } from '../errors';
-import type { BackendSelection } from '../in-browser/backend';
+import { abortError } from '@sakutto/core/engine/errors';
+import type { BackendSelection } from '@sakutto/core/engine/in-browser/backend';
 import type { LlamaRuntime } from '../in-browser/runtime';
 import type { LoadedModel } from '../model/manager';
-import type { ModelId } from '../model/catalog';
+import type { ModelId } from '@sakutto/models/catalog';
 
 /**
  * True when the loaded runtime can retry a collapsed piece itself. A second

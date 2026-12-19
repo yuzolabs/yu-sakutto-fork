@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MODEL_ID } from '@/engine/model/catalog';
+import { DEFAULT_MODEL_ID } from '@sakutto/models/catalog';
 import type { ModelStatus } from '@/shared/engine-status';
 import {
   advanceModelStatus,

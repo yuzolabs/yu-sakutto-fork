@@ -89,6 +89,15 @@ export function stripPlaceholderTokens(value: string): string {
   return value.replace(/<\/?i\d+\s*>?/g, '');
 }
 
+/**
+ * Removes placeholder-looking tokens a plaintext source did not contain. Plaintext can
+ * literally show `<i1>` in a code sample, so those characters are not cleanup noise there.
+ */
+export function stripPlaceholderTokensNotInSource(value: string, source: string): string {
+  const kept = new Set(source.match(/<\/?i\d+\s*>?/g) ?? []);
+  return value.replace(/<\/?i\d+\s*>?/g, (token) => (kept.has(token) ? token : ''));
+}
+
 function hasStrayPlaceholder(output: string, allowed: ReadonlySet<string>): boolean {
   const rest = output.replace(/<\/?(i\d+)>/g, (match, id: string) =>
     allowed.has(id) ? '' : match,

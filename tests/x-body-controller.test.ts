@@ -37,6 +37,8 @@ const labels: OverlayLabels = {
   barPartial: () => '',
   barOriginal: 'Show original',
   barAlways: 'Always translate this site',
+  barHide: 'Hide',
+  barHidden: 'Hidden',
   barAlwaysOn: '',
 };
 

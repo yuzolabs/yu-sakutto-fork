@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { browser } from 'wxt/browser';
-import { translateViaBackground } from '@/shared/translation-client';
-import type { TranslateOptions, TranslationChunk } from '@/engine/types';
+import { resetTranslationPortForTests, translateViaBackground } from '@/shared/translation-client';
+import type { TranslateOptions, TranslationChunk } from '@sakutto/core/engine/types';
 import { FakePort, flushTasks } from './support/ports';
 
 vi.mock('wxt/browser', () => ({
@@ -9,6 +9,11 @@ vi.mock('wxt/browser', () => ({
 }));
 
 const connect = vi.mocked(browser.runtime.connect);
+
+afterEach(() => {
+  resetTranslationPortForTests();
+  connect.mockReset();
+});
 
 function options(signal = new AbortController().signal): TranslateOptions {
   return { tgt: 'ja', form: 'polite', priority: 10, signal };
@@ -84,5 +89,114 @@ describe('translateViaBackground', () => {
     controller.abort();
     await expect(pending).resolves.toEqual([]);
     expect(port.messagesOfType('cancel')).toHaveLength(1);
+  });
+
+  it('multiplexes concurrent requests over one persistent port and routes chunks by requestId', async () => {
+    const port = new FakePort({ name: 'sakutto:translate' });
+    connect.mockReturnValue(port.port);
+
+    const first = collect(translateViaBackground([{ id: 'a', text: 'One.' }], options()));
+    const second = collect(translateViaBackground([{ id: 'b', text: 'Two.' }], options()));
+    await flushTasks();
+
+    expect(connect).toHaveBeenCalledTimes(1);
+    const starts = port.messagesOfType('start') as Array<{ requestId: string }>;
+    expect(starts).toHaveLength(2);
+    const [firstId, secondId] = starts.map((message) => message.requestId);
+
+    port.emit({
+      type: 'chunk',
+      requestId: secondId,
+      chunk: { id: 'b', textDelta: '二', engine: 'plamo' },
+    });
+    port.emit({
+      type: 'chunk',
+      requestId: firstId,
+      chunk: { id: 'a', textDelta: '一', engine: 'plamo' },
+    });
+    port.emit({
+      type: 'chunk',
+      requestId: secondId,
+      chunk: { id: 'b', final: '二', engine: 'plamo' },
+    });
+    port.emit({ type: 'done', requestId: secondId });
+    port.emit({
+      type: 'chunk',
+      requestId: firstId,
+      chunk: { id: 'a', final: '一', engine: 'plamo' },
+    });
+    port.emit({ type: 'done', requestId: firstId });
+
+    await expect(first).resolves.toEqual([
+      { id: 'a', textDelta: '一', engine: 'plamo' },
+      { id: 'a', final: '一', engine: 'plamo' },
+    ]);
+    await expect(second).resolves.toEqual([
+      { id: 'b', textDelta: '二', engine: 'plamo' },
+      { id: 'b', final: '二', engine: 'plamo' },
+    ]);
+
+    const third = collect(translateViaBackground([{ id: 'c', text: 'Three.' }], options()));
+    await flushTasks();
+    expect(connect).toHaveBeenCalledTimes(1);
+    const thirdStart = port.messagesOfType('start').at(-1) as { requestId: string };
+    port.emit({
+      type: 'chunk',
+      requestId: thirdStart.requestId,
+      chunk: { id: 'c', final: '三', engine: 'plamo' },
+    });
+    port.emit({ type: 'done', requestId: thirdStart.requestId });
+    await expect(third).resolves.toEqual([{ id: 'c', final: '三', engine: 'plamo' }]);
+    expect(connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels one multiplexed request without cancelling another on the same port', async () => {
+    const port = new FakePort({ name: 'sakutto:translate' });
+    connect.mockReturnValue(port.port);
+    const firstController = new AbortController();
+
+    const first = collect(
+      translateViaBackground([{ id: 'a', text: 'One.' }], options(firstController.signal)),
+    );
+    const second = collect(translateViaBackground([{ id: 'b', text: 'Two.' }], options()));
+    await flushTasks();
+
+    const starts = port.messagesOfType('start') as Array<{ requestId: string }>;
+    const [firstId, secondId] = starts.map((message) => message.requestId);
+    firstController.abort();
+
+    await expect(first).resolves.toEqual([]);
+    expect(port.messagesOfType('cancel')).toEqual([{ type: 'cancel', requestId: firstId }]);
+
+    port.emit({
+      type: 'chunk',
+      requestId: secondId,
+      chunk: { id: 'b', final: '二', engine: 'plamo' },
+    });
+    port.emit({ type: 'done', requestId: secondId });
+    await expect(second).resolves.toEqual([{ id: 'b', final: '二', engine: 'plamo' }]);
+  });
+
+  it('reconnects lazily after the persistent port disconnects', async () => {
+    const firstPort = new FakePort({ name: 'sakutto:translate' });
+    const secondPort = new FakePort({ name: 'sakutto:translate' });
+    connect.mockReturnValueOnce(firstPort.port).mockReturnValueOnce(secondPort.port);
+
+    const failed = collect(translateViaBackground([{ id: 'a', text: 'One.' }], options()));
+    await flushTasks();
+    firstPort.disconnect();
+    await expect(failed).rejects.toMatchObject({ code: 'offscreen-unavailable' });
+
+    const recovered = collect(translateViaBackground([{ id: 'b', text: 'Two.' }], options()));
+    await flushTasks();
+    expect(connect).toHaveBeenCalledTimes(2);
+    const start = secondPort.messagesOfType('start')[0] as { requestId: string };
+    secondPort.emit({
+      type: 'chunk',
+      requestId: start.requestId,
+      chunk: { id: 'b', final: '二', engine: 'plamo' },
+    });
+    secondPort.emit({ type: 'done', requestId: start.requestId });
+    await expect(recovered).resolves.toEqual([{ id: 'b', final: '二', engine: 'plamo' }]);
   });
 });

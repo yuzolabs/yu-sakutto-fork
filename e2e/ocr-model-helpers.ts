@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { OCR_TIER_CATALOG } from '../src/engine/ocr/catalog';
+import { OCR_TIER_CATALOG } from '@sakutto/models/ocr-catalog';
 import type { LoadedExtension } from './extension';
 
 /**

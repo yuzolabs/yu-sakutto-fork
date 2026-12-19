@@ -1,5 +1,10 @@
-import type { AssetStatus } from '@/engine/model/asset';
-import { DEFAULT_OCR_TIER, OCR_TIER_CATALOG, isOcrTier, type OcrTier } from '@/engine/ocr/catalog';
+import type { AssetStatus } from '@sakutto/models/asset';
+import {
+  DEFAULT_OCR_TIER,
+  OCR_TIER_CATALOG,
+  isOcrTier,
+  type OcrTier,
+} from '@sakutto/models/ocr-catalog';
 import { t } from '@/shared/i18n';
 import { formatByteSize } from './format';
 

@@ -10,6 +10,7 @@ import { RELEASE_VERSION, releaseTag, releaseVersions } from './version.ts';
 
 type Job = { active: boolean; log: string; report?: string; error?: string };
 const reportRoute = /^\/reports\/([a-f0-9-]{36})\/(index\.html|browser\.png)$/u;
+const pdfRoute = /^\/pdfs\/([A-Za-z0-9._-]+\.(?:pdf|png))$/u;
 type Reproduction = {
   version: string;
   id: string;
@@ -97,9 +98,21 @@ export async function serveDashboard(
       });
       return response.end(html);
     }
+    if (method === 'GET' && path === '/diff.html') {
+      const file = await readFile(join(output, 'diff.html'));
+      return response
+        .writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+        .end(file);
+    }
     if (method === 'GET' && (path === '/browser.png' || reportPath?.[2] === 'browser.png')) {
       const file = await readFile(join(reportDirectory(path), 'browser.png'));
       return response.writeHead(200, { 'Content-Type': 'image/png' }).end(file);
+    }
+    const pdfName = pdfRoute.exec(path)?.[1];
+    if (method === 'GET' && pdfName && !pdfName.includes('..')) {
+      const file = await readFile(join(output, 'pdfs', pdfName));
+      const contentType = pdfName.endsWith('.png') ? 'image/png' : 'application/pdf';
+      return response.writeHead(200, { 'Content-Type': contentType }).end(file);
     }
     if (request.headers['x-sakutto-token'] !== token)
       return send(response, 403, { error: 'Invalid session token.' });

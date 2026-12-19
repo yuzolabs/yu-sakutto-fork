@@ -1,8 +1,13 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { isBrokenTranslation } from '@/engine/text/degenerate';
+import { abortError } from '@sakutto/core/engine/errors';
+import { isBrokenTranslation } from '@sakutto/core/engine/text/degenerate';
 import type { PageEngine } from '@/dom/session';
-import type { TranslateOptions, TranslateSegment, TranslationChunk } from '@/engine/types';
+import type {
+  TranslateOptions,
+  TranslateSegment,
+  TranslationChunk,
+} from '@sakutto/core/engine/types';
 import {
   CAPTION_LIVE_PRIORITY,
   CAPTION_PLAYHEAD_PRIORITY,
@@ -209,6 +214,32 @@ describe('caption translator', () => {
     expect(translator.getCached('The station opens at dawn.', options)).toBeUndefined();
   });
 
+  it('reports engine preemption as aborted so the cue can be retried', async () => {
+    let calls = 0;
+    const translator = new CaptionTranslator({
+      async *translate(segments) {
+        calls += 1;
+        if (calls === 1) throw abortError();
+        for (const segment of segments) {
+          yield {
+            id: segment.id,
+            final: `訳:${segment.text}`,
+            engine: 'plamo' as const,
+          };
+        }
+      },
+    });
+    const options = { tgt: 'ja', form: 'polite' as const };
+    await expect(
+      translator.translateCueResult(cue('Tickets please.'), options, 1),
+    ).resolves.toEqual({ aborted: true });
+    expect(translator.getCached('Tickets please.', options)).toBeUndefined();
+    await expect(translator.translateCue(cue('Tickets please.'), options, 1)).resolves.toBe(
+      '訳:Tickets please.',
+    );
+    expect(calls).toBe(2);
+  });
+
   it('prefetches a longer window on the GPU tier than on CPU', () => {
     expect(captionPrefetchWindowMs('g')).toBeGreaterThan(captionPrefetchWindowMs('c4'));
     expect(captionPrefetchWindowMs('c8')).toBeGreaterThan(captionPrefetchWindowMs(null));
@@ -399,7 +430,7 @@ describe('caption translator', () => {
   });
 
   it.each(['Opus 55.', 'Opus.', 'Opus ⟦N:B⟧.', 'Opus ⟦N:A⟧ ⟦N:A⟧.'])(
-    'uses the exact source fallback for hostile numeric output %s',
+    'falls back to the exact source for hostile numeric output %s without caching it',
     async (output) => {
       let calls = 0;
       const translator = new CaptionTranslator(
@@ -416,9 +447,14 @@ describe('caption translator', () => {
       await expect(translator.translateCue(cue('Opus 5.5.'), options, 2)).resolves.toBe(
         'Opus 5.5.',
       );
-      expect(translator.getCached('Opus 5.5.', options)).toBe('Opus 5.5.');
-      await translator.translateCue(cue('Opus 5.5.'), options, 2);
-      expect(calls).toBe(1);
+      expect(translator.getCached('Opus 5.5.', options)).toBeUndefined();
+      expect(translator.getFallback('Opus 5.5.', options)).toBe('Opus 5.5.');
+      await expect(translator.translateCue(cue('Opus 5.5.'), options, 2)).resolves.toBe(
+        'Opus 5.5.',
+      );
+      expect(translator.getCached('Opus 5.5.', options)).toBeUndefined();
+      expect(translator.getFallback('Opus 5.5.', options)).toBe('Opus 5.5.');
+      expect(calls).toBe(2);
     },
   );
 
@@ -493,5 +529,89 @@ describe('caption translator', () => {
     expect(packed.elapsed).toBeGreaterThan(delayMs * 8);
     // Packed 12-line window vs playhead-only, 25ms/job fake engine (see TTF report).
     expect(playhead.elapsed).toBeGreaterThan(0);
+  });
+
+  it('keeps contextual in-flight entries in retainEntries and aborts others', async () => {
+    const aborted: string[] = [];
+    const gates = new Map<string, () => void>();
+    const translator = new CaptionTranslator(
+      engineOf(async function* (segments, options) {
+        const text = segments[0]?.text ?? '';
+        const key = `${options.context ?? ''}=>${text}`;
+        await new Promise<void>((resolve, reject) => {
+          gates.set(key, resolve);
+          options.signal.addEventListener(
+            'abort',
+            () => {
+              aborted.push(key);
+              reject(new DOMException('Aborted', 'AbortError'));
+            },
+            { once: true },
+          );
+        });
+        yield {
+          id: segments[0]?.id ?? 'x',
+          final: `訳:${key}`,
+          engine: 'plamo' as const,
+        };
+      }),
+    );
+    const keepOptions = { tgt: 'ja', form: 'polite' as const, context: 'Prev line.' };
+    const dropOptions = { tgt: 'ja', form: 'polite' as const, context: 'Other line.' };
+    const kept = translator.translateCue(cue('It was light.'), keepOptions, CAPTION_LIVE_PRIORITY);
+    const dropped = translator.translateCue(
+      cue('It was light.'),
+      dropOptions,
+      CAPTION_LIVE_PRIORITY,
+    );
+
+    translator.retainEntries([{ text: 'It was light.', options: keepOptions }]);
+    gates.get('Prev line.=>It was light.')?.();
+
+    await expect(dropped).resolves.toBeNull();
+    await expect(kept).resolves.toBe('訳:Prev line.=>It was light.');
+    expect(aborted).toEqual(['Other line.=>It was light.']);
+  });
+
+  it('prefetches cues with per-cue contextual options', async () => {
+    const seen: Array<{ text: string; context?: string | undefined }> = [];
+    const translator = new CaptionTranslator(
+      engineOf((segments, options) => {
+        seen.push({ text: segments[0]?.text ?? '', context: options.context });
+        return segments.map((segment) => ({
+          id: segment.id,
+          final: `訳:${options.context ?? 'none'}:${segment.text}`,
+          engine: 'plamo' as const,
+        }));
+      }),
+    );
+    const cues = [
+      cue('The box weighed almost nothing.', 0),
+      cue('It was light.', 2000),
+      cue('Carry it gently.', 4000),
+    ];
+    const optionsFor = (target: CaptionCue) => {
+      const index = cues.findIndex((candidate) => candidate.id === target.id);
+      const previous = index > 0 ? cues[index - 1]?.text : undefined;
+      return {
+        tgt: 'ja',
+        form: 'polite' as const,
+        ...(previous ? { context: previous } : {}),
+      };
+    };
+
+    translator.prefetch(cues, 0, optionsFor, 'g', 1, new Set([cues[0]!.id]));
+    await vi.waitFor(() => {
+      expect(translator.getCached('It was light.', optionsFor(cues[1]!))).toBe(
+        '訳:The box weighed almost nothing.:It was light.',
+      );
+      expect(translator.getCached('Carry it gently.', optionsFor(cues[2]!))).toBe(
+        '訳:It was light.:Carry it gently.',
+      );
+    });
+    expect(seen).toEqual([
+      { text: 'It was light.', context: 'The box weighed almost nothing.' },
+      { text: 'Carry it gently.', context: 'It was light.' },
+    ]);
   });
 });

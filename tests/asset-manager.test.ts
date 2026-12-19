@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AssetManager, parseAssetManifest } from '@/engine/model/asset-manager';
-import type { AssetBundle } from '@/engine/model/asset';
-import { sha256Hex } from '@/engine/model/sha256';
+import { AssetManager, parseAssetManifest } from '@sakutto/models/asset-manager';
+import type { AssetBundle } from '@sakutto/models/asset';
+import { sha256Hex } from '@sakutto/core/engine/model/sha256';
 import { MemoryFileStore, bytesOf } from './support/fakes';
 import { flushTasks } from './support/ports';
 

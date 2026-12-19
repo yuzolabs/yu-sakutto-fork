@@ -45,7 +45,9 @@ test.describe('built extension', () => {
       for (const path of pages) {
         const page = await extension.context.newPage();
         await page.goto(`chrome-extension://${extension.extensionId}/${path}`);
-        await expect(page.locator('h1')).toHaveText('Sakutto - Local AI translation');
+        await expect(page.locator('h1')).toHaveText(
+          path === 'options.html' ? 'Sakutto' : 'Sakutto - Local AI translation',
+        );
         if (path === 'onboarding.html') {
           await expect(page.getByRole('checkbox')).toHaveCount(0);
           const radios = page.getByRole('radio');
@@ -151,8 +153,15 @@ test.describe('built extension', () => {
           );
         }
         if (path === 'options.html') {
-          await expect(page.getByRole('group', { name: 'Where to save the model' })).toBeVisible();
+          const nav = page.getByRole('navigation', { name: 'Contents' });
+          await expect(page.locator('footer.footer')).toBeHidden();
+          await nav.getByRole('link', { name: 'Model', exact: true }).click();
+          await expect(
+            page.getByRole('combobox', { name: 'Where to save the model' }),
+          ).toBeVisible();
           await expect(page.getByRole('heading', { name: 'Import a model file' })).toHaveCount(0);
+          await expect(page.locator('footer.footer')).toBeHidden();
+          await nav.getByRole('link', { name: 'About Sakutto' }).click();
           await expect(page.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute(
             'href',
             'https://github.com/yuzolabs/yu-sakutto-fork/blob/main/PRIVACY.md',
@@ -161,10 +170,13 @@ test.describe('built extension', () => {
             'href',
             'https://github.com/yuzolabs/yu-sakutto-fork',
           );
+          await expect(page.locator('footer.footer')).toBeVisible();
           // Chrome owns the bindings, so the panel shows them and links to Chrome's editor.
           // A fresh install must name the defaults, not "Not set".
+          await nav.getByRole('link', { name: 'Keyboard shortcuts' }).click();
           await expect(page.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeVisible();
           await expect(page.locator('kbd')).toHaveText(['Alt+A', 'Alt+B', 'Alt+S', 'Alt+T']);
+          await expect(page.locator('footer.footer')).toBeHidden();
         }
         if (path === 'typed.html') {
           await expect(page.locator('textarea')).toBeVisible();
@@ -201,7 +213,9 @@ test.describe('built extension', () => {
       for (const path of pages) {
         const page = await extension.context.newPage();
         await page.goto(`chrome-extension://${extension.extensionId}/${path}`);
-        await expect(page.locator('h1')).toHaveText('Sakutto - ローカルAI翻訳');
+        await expect(page.locator('h1')).toHaveText(
+          path === 'options.html' ? 'Sakutto' : 'Sakutto - ローカルAI翻訳',
+        );
         if (path === 'onboarding.html') {
           await expect(page.getByRole('checkbox')).toHaveCount(0);
           const radios = page.getByRole('radio');
@@ -280,7 +294,7 @@ test.describe('built extension', () => {
           await expect(page.locator('#start-notice')).toHaveText(
             '「ライセンスに同意して開始」を押すと、PLaMo Community Licenseに同意したことになります。',
           );
-          await expect(page.getByRole('heading', { name: 'PLaMoの利用条件' })).toBeVisible();
+          await expect(page.getByRole('heading', { name: 'PLaMo の利用条件' })).toBeVisible();
           await expect(page.getByRole('heading', { name: '個人・学術目的での利用' })).toBeVisible();
           await expect(page.getByRole('heading', { name: '仕事・商業目的での利用' })).toBeVisible();
           await expect(page.getByRole('heading', { name: '条件を満たさない場合' })).toBeVisible();
@@ -303,10 +317,13 @@ test.describe('built extension', () => {
           ).toBeVisible();
         }
         if (path === 'options.html') {
-          await expect(page.getByRole('group', { name: 'モデルの保存先' })).toBeVisible();
+          await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
+          await expect(page.getByRole('combobox', { name: 'モデルの保存先' })).toBeVisible();
           await expect(
             page.getByRole('heading', { name: 'モデルファイルをインポート' }),
           ).toHaveCount(0);
+          await expect(page.locator('footer.footer')).toBeHidden();
+          await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-about`);
           await expect(page.getByRole('link', { name: 'プライバシーポリシー' })).toHaveAttribute(
             'href',
             'https://github.com/yuzolabs/yu-sakutto-fork/blob/main/PRIVACY.md',
@@ -315,9 +332,12 @@ test.describe('built extension', () => {
             'href',
             'https://github.com/yuzolabs/yu-sakutto-fork',
           );
+          await expect(page.locator('footer.footer')).toBeVisible();
+          await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-shortcuts`);
           await expect(
             page.getByRole('heading', { name: 'キーボードショートカット' }),
           ).toBeVisible();
+          await expect(page.locator('footer.footer')).toBeHidden();
         }
         if (path === 'typed.html') {
           await expect(page.locator('textarea')).toBeVisible();

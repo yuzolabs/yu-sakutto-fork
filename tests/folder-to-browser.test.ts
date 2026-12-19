@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_MODEL_ID, type ModelId } from '@/engine/model/catalog';
+import { DEFAULT_MODEL_ID, type ModelId } from '@sakutto/models/catalog';
 import type { SharedFolderStatus } from '@/engine/model/folder-status';
 import { clearStoredSharedFolder } from '@/engine/model/shared-folder';
 import { EngineHost, type EngineServices } from '@/engine/offscreen/host';
-import type { BackendSelection } from '@/engine/in-browser/backend';
+import type { BackendSelection } from '@sakutto/core/engine/in-browser/backend';
 import type { ModelStatus } from '@/shared/engine-status';
 import { FakePort, flushTasks } from './support/ports';
 

@@ -1,5 +1,5 @@
-import { OCR_MODEL_CATALOG, isOcrTier } from '@/engine/ocr/catalog';
-import { folderPermissionError } from '../errors';
+import { OCR_MODEL_CATALOG, isOcrTier } from '@sakutto/models/ocr-catalog';
+import { folderPermissionError } from '@sakutto/core/engine/errors';
 import { OpfsModelFileStore } from './file-store';
 import type { ModelFileStat, ModelFileStore, ModelFileWriter, StorageEstimate } from './file-store';
 import {

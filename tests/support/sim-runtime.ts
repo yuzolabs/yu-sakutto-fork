@@ -1,12 +1,12 @@
-import type { BackendKind } from '@/engine/in-browser/backend';
+import type { BackendKind } from '@sakutto/core/engine/in-browser/backend';
 import type {
   CompletionRequest,
   CompletionResult,
   LlamaRuntime,
 } from '@/engine/in-browser/runtime';
-import { abortError } from '@/engine/errors';
-import { PFML3 } from '@/engine/prompt/pfml3';
-import { estimateTokens } from '@/engine/text/tokens';
+import { abortError } from '@sakutto/core/engine/errors';
+import { PFML3 } from '@sakutto/core/engine/prompt/pfml3';
+import { estimateTokens } from '@sakutto/core/engine/text/tokens';
 
 /**
  * Per-token costs for a simulated llama.cpp. These are not measurements of any GPU: the CPU

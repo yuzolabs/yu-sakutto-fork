@@ -1,9 +1,12 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { OCR_CHARSET, OCR_MODEL_CATALOG, OCR_TIER_CATALOG, isOcrTier } from '@/engine/ocr/catalog';
-import { ORT_ASSETS, ORT_VERSION } from '@/engine/ocr/runtime-assets';
-import packageJson from '../package.json';
+import {
+  OCR_CHARSET,
+  OCR_MODEL_CATALOG,
+  OCR_TIER_CATALOG,
+  isOcrTier,
+} from '@sakutto/models/ocr-catalog';
 
 const EXPECTED = {
   tiny_det: [1_780_590, '193bab7a04fca699a6c82e6abb5b81bdb28177f0abd4062552b04908dafb19f8'],
@@ -51,18 +54,5 @@ describe('PP-OCRv6 catalog', () => {
     expect(characters).toHaveLength(OCR_CHARSET.entries);
     expect(characters).toEqual(expect.arrayContaining(['あ', 'ア', 'ん', 'ン']));
     expect(OCR_CHARSET.classes).toBe(OCR_CHARSET.entries + 2);
-  });
-});
-
-describe('packaged ONNX Runtime pins', () => {
-  it('uses the pinned package and checks every local artifact hash', () => {
-    expect(packageJson.dependencies['onnxruntime-web']).toBe(ORT_VERSION);
-    for (const [name, pin] of Object.entries(ORT_ASSETS)) {
-      const bytes = readFileSync(
-        new URL(`../node_modules/onnxruntime-web/dist/${name}`, import.meta.url),
-      );
-      expect(bytes.length).toBe(pin.size);
-      expect(createHash('sha256').update(bytes).digest('hex')).toBe(pin.sha256);
-    }
   });
 });

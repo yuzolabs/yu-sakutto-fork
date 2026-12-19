@@ -5,11 +5,11 @@ import {
   SELECTABLE_MODEL_IDS,
   type ModelEntry,
   type ModelId,
-} from '@/engine/model/catalog';
+} from '@sakutto/models/catalog';
 import { SharedFolderSession } from '@/engine/model/folder-session';
 import { sharedFolderNeedsPermission } from '@/engine/model/folder-status';
 import { ModelManager } from '@/engine/model/manager';
-import { sha256Hex } from '@/engine/model/sha256';
+import { sha256Hex } from '@sakutto/core/engine/model/sha256';
 import {
   loadStoredSharedFolder,
   MemorySharedFolderBucket,

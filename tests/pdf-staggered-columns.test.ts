@@ -231,6 +231,27 @@ describe('layoutPage staggered two-column separation (Issue #162)', () => {
     expect(glued).toBeUndefined();
   });
 
+  it('does not use a hyphenated left line to join the right column across the gutter', () => {
+    const lines = [
+      ...staggeredTwoColumnLines(),
+      makeLine('order ℓ.', 36, 260, 34, 10),
+      makeLine('For M = ⨁j Mj ∈ GΠ(L), each ord Mj di-', 88, 260, 211, 10),
+      makeLine('and the last constructs a logical element of order ℓ that', 313, 260, 263, 10),
+    ];
+    const layout = layoutPage(lines, { images: [] }, { width: 612, height: 792, index: 0 });
+
+    const glued = layout.blocks.find(
+      (block) =>
+        block.text.includes('each ord Mj di') && block.text.includes('and the last constructs'),
+    );
+    expect(glued).toBeUndefined();
+    expect(
+      layout.blocks.some(
+        (block) => block.box.x >= 306 && block.text.includes('and the last constructs'),
+      ),
+    ).toBe(true);
+  });
+
   it('does not glue two full column lines on one baseline across a 1.4em gutter', () => {
     const lines = [
       makeLine(

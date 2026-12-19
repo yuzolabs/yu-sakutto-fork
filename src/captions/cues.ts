@@ -1,5 +1,5 @@
-import { hasSentenceTerminator, splitForTranslation } from '@/engine/text/sentences';
-import { sanitizeTranslationInput } from '@/engine/text/sanitize';
+import { hasSentenceTerminator, splitForTranslation } from '@sakutto/core/engine/text/sentences';
+import { sanitizeTranslationInput } from '@sakutto/core/engine/text/sanitize';
 import { cleanCaptionForMode } from './text-cleanup';
 
 export interface CaptionCue {

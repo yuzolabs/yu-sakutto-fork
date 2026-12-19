@@ -40,7 +40,9 @@ export function captionsAllowedOnPage(
   document?: Document | null,
 ): boolean {
   if (isCaptionAutoHost(host)) return true;
-  if (document?.getElementById('movie_player')) return true;
+  if (document?.getElementById('movie_player') || document?.getElementById('shorts-player')) {
+    return true;
+  }
   return hostMatchesCaptionCustom(host, customHosts);
 }
 

@@ -47,6 +47,45 @@ describe('translated PDF export', () => {
     }
   });
 
+  it('positions selectable lines at their painted baselines, including a rotated cover', async () => {
+    const original = page();
+    const bytes = await buildTranslatedPdf({
+      pages: [
+        {
+          ...original,
+          texts: ['左段の訳文', '右段の訳文', '縦の訳文'],
+          textLines: [
+            { text: '左段の訳文', x: 49, y: 180, size: 10, width: 52 },
+            { text: '右段の訳文', x: 240, y: 198, size: 9, width: 45 },
+            { text: '縦の訳文', x: 410, y: 236, size: 10, width: 50, rotation: 90 },
+          ],
+        },
+      ],
+      font,
+      targetLanguage: 'ja',
+    });
+    const document = await openPdfBytes(bytes);
+    try {
+      const first = (await document.getPage(1)) as {
+        getTextContent(): Promise<{
+          items: Array<{ str?: string; transform?: number[]; width?: number }>;
+        }>;
+      };
+      const { items } = await first.getTextContent();
+      const left = items.find((item) => item.str === '左段の訳文');
+      const right = items.find((item) => item.str === '右段の訳文');
+      const vertical = items.find((item) => item.str === '縦の訳文');
+      expect(left?.transform?.slice(4)).toEqual([49, 415]);
+      expect(left?.width).toBeCloseTo(52);
+      expect(right?.transform?.slice(4)).toEqual([240, 397]);
+      expect(vertical?.transform?.slice(4)).toEqual([410, 359]);
+      expect(vertical?.transform?.[0]).toBeCloseTo(0);
+      expect(vertical?.transform?.[1]).toBeLessThan(0);
+    } finally {
+      await document.loadingTask.destroy();
+    }
+  });
+
   it('embeds one full-page raster instead of a second text layout', async () => {
     const body =
       'By using WebAssembly within the browser, models can be executed on the local device without sending the source text anywhere. The translation must stay inside its own column.';

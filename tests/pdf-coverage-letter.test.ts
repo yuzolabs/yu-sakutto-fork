@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { groupLines, type TextPiece } from '@/pdf/lines';
 import { layoutPage } from '@/pdf/layout';
 import { hasDeliverableTranslation, PdfSession, type PdfEngine } from '@/pdf/session';
-import type { TranslationChunk } from '@/engine/types';
+import type { TranslationChunk } from '@sakutto/core/engine/types';
 
 function piece(
   text: string,

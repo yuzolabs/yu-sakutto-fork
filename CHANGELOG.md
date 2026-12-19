@@ -117,15 +117,272 @@ Release sections are added by `pnpm release`. Each section lists commit subjects
 - PDF リーダー向けに pdf.js を 4.10 から 6.5 へ更新し、開発用依存関係も更新しました。(#2, #13)
 - テストおよびベンチマーク用のビルド出力先を `.output/fixture` に変更し、`.output/chrome-mv3` から非パッケージ拡張機能として読み込んだリリースビルドを上書きしないようにしました。(#7)
 
+## [1.15.2] - 2026-12-18
+
+### Improvements
+
+- **Selection translations can be shown in place.** An optional setting replaces the highlighted text with its translation instead of opening the popup. Dismissing the selection, selecting something else, or restoring the page brings the original back. (#327, closes #37, thanks @jyhro)
+
+### Bug Fixes
+
+- **Replace view no longer shows the original text on hover by default.** Hovering or focusing a translated block no longer opens the original-text tooltip unless the new setting is turned on. Bilingual view and the selection icon are unchanged. (#364)
+
+### Thanks
+
+- @jyhro — selection translations shown in place (#327)
+
+### 日本語
+
+- **選択した訳文をページ上に表示できるようになりました。** 設定をオンにすると、ポップアップの代わりに、選択した原文を訳文で置き換えます。選択を解除するか、別の場所を選ぶか、ページを元に戻すと原文に戻ります。(#327、#37 を解決、@jyhro さんの貢献)
+- **置換表示で、訳文にマウスを載せても原文のポップアップが出なくなりました。** 新しい設定をオンにしない限り、訳文にマウスを重ねたりフォーカスしたりしても原文のポップアップは表示されません。対訳表示と選択アイコンの動作は変わりません。(#364)
+- 謝辞: このリリースに貢献してくださった @jyhro さん（#327）、ありがとうございました。
+
+## [1.15.1] - 2026-12-15
+
+### Improvements
+
+- **PDF: book and reference metadata.** Publication places in book-style references are recognized, and reference titles split across a page break are joined and translated as one title. (#342, closes #186, thanks @kiyoka; #343, closes #341, thanks @kiyoka)
+- **PDF: rotated and sideways text.** Sideways labels map to their bounds on the page, and rotated figures no longer confuse obstacle detection around captions. (#345, closes #183, thanks @kiyoka)
+- **PDF: text stays inside diagrams and bordered panels.** Translated lines respect diagram boxes and bordered paragraphs so wording does not spill outside the original frame. (#347, closes #346, thanks @kiyoka)
+- **PDF: faster multipage translation.** Repeated diagnostics are reduced, lookahead prioritizes the page you are reading, and scrolling favors the visible page over far-ahead work. (#348, #356, #358)
+- **PDF: steadier bilingual reading and export.** Side-by-side selection and concise table retries survive streaming and focus changes; export avoids flooding the viewer with offscreen canvases; duplicate OCR raster work is skipped when appropriate. (#350, #352, #357)
+- **Page translation uses less overhead.** Temporary allocations during text sanitization and token estimates are reduced, and progress updates batch more efficiently. (#344)
+- **Lighter typing and YouTube captions.** A focused compose field is not fully rescanned on every keystroke, and caption discovery skips redundant player searches on text-only video updates. (#351, #353)
+- **Cleaner cancel paths for models and OCR.** Stale model loads are dropped after release or deletion, deleted-model status stays correct, and OCR engines that finish starting after cancellation are disposed. (#354, #355)
+- **WebGPU matrix batches are ordered for throughput.** Quantized matrix-vector work is interleaved by output row. (#359)
+
+### Bug Fixes
+
+- **PDF: framed fitting for translated text.** Enclosing frames are preserved so translated text can be fitted inside diagram boxes and bordered paragraphs. (pairs with #347; library layout in `@sakutto/pdf`)
+
+### Thanks
+
+- @kiyoka — book references, page-break titles, rotated text, diagram borders (#342, #343, #345, #347)
+
+### 日本語
+
+- **PDF: 書籍・参考文献のメタデータ。** 書籍形式の参考文献で出版地を認識し、改ページで分断された文献タイトルは 1 本のタイトルとしてつなげて翻訳します。(#342、#186 を解決、@kiyoka さんの貢献 / #343、#341 を解決、@kiyoka さんの貢献)
+- **PDF: 回転・横向きの文字。** 横向きラベルはページ上の範囲に合わせ、回転した図がキャプション周辺の検出を乱しにくくなります。(#345、#183 を解決、@kiyoka さんの貢献)
+- **PDF: 図と枠付きパネル内に訳文を収める。** 図の枠や段落の罫線内に訳文を収め、枠の外へはみ出す表示を減らします。(#347、#346 を解決、@kiyoka さんの貢献)
+- **PDF: 複数ページの翻訳が速くなりました。** 診断の繰り返しを減らし、先読みは読んでいるページを優先し、スクロール中は見えているページを重視します。(#348、#356、#358)
+- **PDF: 二言語表示と書き出しの安定性。** ストリーミング中も二言語の選択を保ち、表の簡潔リトライもフォーカス変更で失われにくくなります。書き出しで画面外キャンバスを増やしすぎず、不要な OCR ラスター取得も避けます。(#350、#352、#357)
+- **ページ翻訳のオーバーヘッドを削減。** テキスト整形やトークン見積もりの一時的な割り当てを減らし、進捗更新もまとめて行います。(#344)
+- **入力中のページと YouTube が軽くなりました。** 入力欄にフォーカスがあるときは全文スキャンを避け、YouTube ではテキストのみの更新でプレイヤー検索を繰り返しません。(#351、#353)
+- **モデル読み込みと OCR のキャンセル後の後始末。** 解放・削除後の古い読み込みを捨て、削除済みモデルの表示を正しく保ち、キャンセル後に初期化が終わった OCR エンジンも破棄します。(#354、#355)
+- **WebGPU の行列バッチ順を改善。** 量子化 mat-vec を出力行ごとに交互に並べ、GPU 処理を安定させます。(#359)
+- **PDF: 枠内に収めるためのフレーム処理。** 図や枠付き段落の外枠を保ち、訳文を枠内に収めやすくします。(#347 と対になるレイアウト改善)
+- 謝辞: このリリースに貢献してくださった @kiyoka さん（#342、#343、#345、#347）、ありがとうございました。
+
+## [1.15.0] - 2026-12-11
+
+### Improvements
+
+- **OCR is much faster on WebGPU.** The bundled OCR engine was replaced with WarpOCR. Recognition is dramatically faster on WebGPU with equal or better accuracy, the extension package is about 45 MB smaller because large ONNX Runtime Web assets are no longer shipped, and privacy-policy wording for OCR was updated to match the new on-device engine. README, setup docs, and the public site now link to the WarpOCR project wherever OCR is described. (#334, #339)
+- **Text translation page: open local PDFs and a wider layout.** The typed translation page supports Text and PDF modes. You can drop or choose a PDF from your computer; it is stored locally and opened in the PDF reader without new host permissions. The page uses a wider workspace aligned with the settings style, with taller panes and a larger drop zone. (#340)
+- **Translation runs faster on CPU and WebGPU.** The in-browser engine uses improved WebGPU kernels and SIMD matrix math, and multi-core CPU decoding can use four parallel slots instead of one on supported tiers. (#318, thanks @sabopura)
+- **Pages feel more responsive while translating.** Visible text is prioritized, scrolling can interrupt off-screen batches, startup reuses cached GPU checks and parallelizes initialization, single-thread CPU modes defer off-screen work, and easy Japanese translations are cached correctly again. (#319, thanks @sabopura)
+- **Fewer tokens are spent on formatting noise.** Inline placeholders use compact single-token HTML tags, and footnote markers or domain suffixes at the edges of a sentence are peeled off before translation and restored afterward. (#320, thanks @sabopura)
+- **GitHub source views keep code untranslated.** On `github.com` file pages, explanatory comments are translated by default while code, settings, and commented-out lines stay in the original language. Site rules include a switch to turn this off and return to translating the whole file. (#332, thanks @fuu-6666)
+
+### Bug Fixes
+
+- **Selection translation handles HTML-like text in the selection.** Selections that contain fragments such as `<div>` or `<span>` in the copied text are split for translation instead of being sent as one oversized piece that fails with “could not translate this selection.” (#338)
+- **PDF: long table labels fit in their cells.** When a header or label is too wide even at the smallest normal font size, Sakutto retries once with a compact phrasing so the translation paints inside the cell instead of showing an overflow marker. (#325, closes #269)
+- **PDF: sparse table group headers use the right column width.** Headers above row-group columns that only span part of a table now extend to the adjacent detail column so translations such as short English labels render inside the header cell. (#326, closes #269, thanks @kiyoka)
+- **PDF: two-column gutters on reference layouts.** Gutter detection works on staggered two-column pages when numbered references appear on only one side or the trailing column is shorter than usual, without splitting hanging indents or full-width table bands. (#330, thanks @kiyoka)
+- **Settings: translation engine choice stays selected.** When you open or cancel the experimental local-server confirmation dialog, the radio buttons reflect your saved built-in versus local-server choice instead of appearing unchecked. (#335)
+
+### Thanks
+
+- @kiyoka — PDF table headers and column gutters (#326, #330)
+- @fuu-6666 — GitHub comment-only translation (#332)
+- @sabopura — engine speed, responsiveness, and placeholder compaction (#318, #319, #320)
+
+### 日本語
+
+- **WebGPU 上の OCR が大幅に速くなりました。** 同梱の OCR エンジンを WarpOCR に置き換えました。WebGPU では認識が大幅に速くなり、精度は同等かそれ以上です。ONNX Runtime Web 用の大きな資産を同梱しなくなったため、拡張機能のパッケージは約 45 MB 小さくなります。OCR に関するプライバシーポリシーの表現も、新しいオンデバイスエンジンに合わせて更新しました。README・セットアップ手順・公開サイトでは、OCR の説明がある箇所から WarpOCR プロジェクトへリンクします。(#334、#339)
+- **テキスト翻訳ページでローカル PDF を開け、レイアウトが広くなりました。** 入力欄の翻訳ページはテキストと PDF のモードがあります。パソコン上の PDF をドロップまたは選択すると、ローカルに保存され、新しいホスト権限なしで PDF リーダーで開けます。設定画面に近いスタイルの広いワークスペース、高い入力域、大きなドロップ領域を使います。(#340)
+- **CPU と WebGPU 上の翻訳が速くなりました。** ブラウザ内エンジンは WebGPU カーネルと SIMD 行列演算の改善を取り込み、対応する CPU ティアではマルチコアで最大 4 枠の並列デコードが使えます。(#318、@sabopura さんの貢献)
+- **翻訳中のページが操作しやすくなりました。** 画面内のテキストを優先し、スクロールで画面外のバッチを中断できます。起動時は GPU 検証の結果を再利用して初期化を並列化し、1 スレッド CPU では画面外の処理を後回しにします。やさしい日本語の訳もキャッシュから正しく返るようになりました。(#319、@sabopura さんの貢献)
+- **書式用のトークン消費を抑えました。** インラインのプレースホルダは 1 トークンの HTML タグに短縮し、文頭・文末の脚注番号やドメイン表記は翻訳前に外して訳後に戻します。(#320、@sabopura さんの貢献)
+- **GitHub のソース表示でコードは翻訳しません。** `github.com` のファイルページでは、説明コメントだけを既定で翻訳し、コード・設定値・コメントアウトされた行は原文のまま残します。サイトごとの設定でオフにすると、従来どおりファイル全体を翻訳対象に戻せます。(#332、@fuu-6666 さんの貢献)
+- **選択範囲の翻訳で HTML 風の文字列を正しく分割します。** コピーした本文に `<div>` や `<span>` などが含まれていても、1 つの大きな piece のまま送って失敗しにくくなりました。(#338)
+- **PDF: 長い表ラベルがセルに収まります。** 通常の最小フォントでも幅に収まらない見出しやラベルは、一度だけ簡潔な表現で翻訳し直し、オーバーフロー表示ではなくセル内に描画します。(#325、#269 を解決)
+- **PDF: 疎な行グループの表見出し幅を修正しました。** 表の一部列だけにまたがる見出しは、隣の詳細列まで幅を取るため、短い英語ラベルなどが見出しセル内に表示されます。(#326、#269 を解決、@kiyoka さんの貢献)
+- **PDF: 参考文献レイアウトの段間ガター検出を改善しました。** 片側だけに番号付き参考文献がある 2 段組や、最終段が短いページでも段間を検出し、ぶら下げインデントや全幅の表を誤って切断しにくくしました。(#330、@kiyoka さんの貢献)
+- **設定: 翻訳エンジンの選択が外れません。** 実験的ローカルサーバーの確認ダイアログを開いたりキャンセルしたりしても、内蔵とローカルサーバーのラジオは保存済みの選択を示します。(#335)
+- 謝辞: このリリースに貢献してくださった @kiyoka さん（#326、#330）、@fuu-6666 さん（#332）、@sabopura さん（#318、#319、#320）、ありがとうございました。
+
+## [1.14.0] - 2026-12-08
+
+### Improvements
+
+- **Settings page overhauled.** The options page is now split into seven pages with a sidebar, and each page has its own address so you can open it directly. Site rules are added from a dialog, the model page is grouped into translation, OCR, storage, and engine sections, and the input translation page includes a short guide and a confirmation before it is turned on. (#295, thanks @RateteDev)
+- **The page translation bar can now be closed.** The bar at the top of the page has an × button, and the page translation settings include "Show the page translation bar" to bring it back. Hiding it keeps the translated text and hides the normal progress and completion bars in every tab; messages that need attention, such as a missing model or an engine error, still appear and do not show the × button. (#317)
+- **Pages translate faster.** Identical text is translated once and shared, completed translations come from a faster cache, prompts with the same beginning reuse the work already done, and visible blocks keep their place ahead of background work. (#306, #307, #308, #310, #316)
+- **Translation and OCR stay responsive.** Translation updates share one connection and arrive in small batches, and OCR yields to the page while processing similar text boxes together, so scrolling and controls keep working on long documents. (#309, #312)
+- The About page now links to the developer's X account and explains where to send bug reports and feature requests. (#323)
+
+### Bug Fixes
+
+- **PDF: cover text is no longer cut off.** When a cover line is slightly too wide for the page, the text shrinks just enough to keep the last characters visible. (#268)
+- **PDF: table footnotes translate as prose.** Small notes below a table are treated as a paragraph instead of table cells, so their translation appears instead of being clipped. (#273)
+- **PDF: figure captions stay complete.** Legends, axis labels, and tick marks are left out of caption text, and lines split by the layout are joined again, so captions no longer lose words. (#288, thanks @kiyoka)
+- **PDF: no leftover source text at the column edge.** In two-column pages, a thin strip of the original text that could remain beside a translated block is covered to match the paper colour. (#315, thanks @kiyoka)
+- **Captions on course and other custom sites no longer appear twice.** When a site draws its own caption line, the original line is hidden while the translation is shown, and the site's caption settings, links, and language controls keep working. (#293)
+
+### Thanks
+
+- @kiyoka — PDF figure captions and column-edge source cleanup (#288, #315)
+- @RateteDev — options page navigation and layout (#295)
+
+### 日本語
+
+- **設定画面を大幅に改善しました。** 設定画面はサイドバー付きの7ページに分かれ、ページごとのアドレスから直接開けます。サイトごとの設定はダイアログから追加でき、モデルのページは翻訳・文字認識（OCR）・保存・エンジンに分かれ、入力欄の翻訳のページには使い方の案内と、オンにする前の確認が付きました。(#295、@RateteDev さんの貢献)
+- **ページ翻訳バーを閉じられるようになりました。** ページ上部のバーに × ボタンが付き、ページ翻訳の設定にある「ページ翻訳バーを表示」で再表示できます。バーを隠しても訳文はそのまま残り、すべてのタブで通常の進捗バーと完了バーが非表示になります。モデル未選択やエンジンのエラーなど、確認が必要な案内は × ボタンを出さずに表示されます。(#317)
+- **ページの翻訳が速くなりました。** 同じテキストは1回だけ翻訳して共有し、翻訳済みの文は速いキャッシュから返し、先頭が共通するプロンプトは処理を再利用し、画面に見えているブロックを背景の処理より優先します。(#306、#307、#308、#310、#316)
+- **翻訳中も OCR 中も操作しやすくなりました。** 翻訳の更新は1本の接続にまとめて小さな単位で届き、OCR はページに処理を譲りながら似た大きさの文字領域をまとめて処理するため、長い文書でもスクロールや操作が止まりにくくなります。(#309、#312)
+- 「Sakutto について」に、開発者の X アカウントへのリンクと、不具合報告・ご要望の送り先の案内を追加しました。(#323)
+- **PDF: 表紙の文字が欠けなくなりました。** 表紙の行末で文字幅がわずかに超えるときは文字を少し縮め、最後の文字まで表示されます。(#268)
+- **PDF: 表の脚注が本文として翻訳されます。** 表の下にある小さな注記を表のセルではなく段落として扱うため、訳文が欠けずに表示されます。(#273)
+- **PDF: 図のキャプションが最後まで表示されます。** 凡例・軸ラベル・目盛りをキャプションの文字から外し、レイアウトで分断された行をつなぎ直すため、説明の語が欠けなくなります。(#288、@kiyoka さんの貢献)
+- **PDF: 段の端に原文が残りません。** 2段組みのページで、訳文のブロックの横に残ることがあった原文の細い部分を、紙の色に合わせて覆います。(#315、@kiyoka さんの貢献)
+- **講座などの独自の字幕を持つページで、字幕が二重に表示されなくなりました。** サイトが独自に字幕を描画しているときは、訳文の表示中に元の字幕行を隠します。サイトの字幕設定・リンク・言語の切り替えはそのまま使えます。(#293)
+- 謝辞: このリリースに貢献してくださった @kiyoka さん（#288、#315）、@RateteDev さん（#295）、ありがとうございました。
+
+## [1.13.3] - 2026-12-05
+
+### Bug Fixes
+
+- **YouTube captions keep translating after an ad.** When an ad ends, the translated captions resume from the main video instead of staying in the original language. (#292)
+
+### 日本語
+
+- **YouTube の広告が終わった後も字幕の翻訳が続きます。** 広告が終わると、本編の再生位置に合わせて訳文の表示が再開し、原文のまま止まることがなくなりました。(#292)
+
+## [1.13.2] - 2026-12-05
+
+### Bug Fixes
+
+- **YouTube ads no longer show main-video captions.** While an ad is playing, the caption overlay stays hidden and does not translate or advance the main video's captions. When the ad ends, captions resume from the main video's playhead. (#291)
+
+### 日本語
+
+- **YouTube の広告中に本編の字幕が表示されなくなりました。** 広告の再生中は字幕オーバーレイを表示せず、本編の字幕を翻訳・進行しません。広告が終わると、本編の再生位置に合わせて字幕が再開します。(#291)
+
+## [1.13.1] - 2026-12-05
+
+### Improvements
+
+- **Ollama preset for the local server.** The experimental local server now offers an Ollama preset for the default local address. Sakutto detects Ollama on its standard port and uses its native API, and the settings show the exact `OLLAMA_ORIGINS` value to allow if Ollama rejects the extension. (#289)
+
+### Bug Fixes
+
+- **YouTube captions translate again.** Recent versions could leave captions in the original language. Translations now appear for normal and recorded auto-captions, and a line that cannot be restored no longer stops the following captions. (#290)
+- **Overlapping captions keep their words intact.** A mid-word overlap no longer mixes in text from a different caption, and the next caption that starts with the same words keeps its beginning.
+- **PDF: small figure labels show their translation.** Labels inside figures that do not fit on one line now use the original width and adjusted line spacing, so their Japanese translation appears instead of staying in the source language. (#285, thanks @kiyoka)
+- **PDF: reference titles without quotation marks are translated.** Book titles in references are translated even when they are not quoted, while authors, edition, publisher, year, and DOI stay as they are. (#286, thanks @kiyoka)
+- **PDF: section and subsection headings stay separate.** A parent heading and the subsection below it no longer merge into one translated block, so each keeps its own line. (#266, thanks @kiyoka)
+
+### Thanks
+
+- @kiyoka — PDF figure labels, reference titles, and section heading layout (#285, #286, #266)
+
+### 日本語
+
+- **ローカルサーバーに Ollama プリセットを追加しました。** 実験的なローカルサーバーで、既定のローカルアドレス向けの Ollama プリセットを選べます。Sakutto は標準ポートの Ollama を検出して native API を使い、Ollama が拡張機能からの接続を拒否したときは、許可に必要な `OLLAMA_ORIGINS` の値を設定画面に表示します。(#289)
+- **YouTube の字幕が再び翻訳されます。** 最近のバージョンでは字幕が原文のまま残ることがありました。通常の自動字幕と録画済みの自動字幕の両方で訳文が表示され、復元できない行があっても後続の字幕は翻訳されます。(#290)
+- **重なった字幕の単語が崩れません。** 単語の途中で重なったときに別の字幕のテキストが混ざらず、同じ語で始まる次の字幕は先頭が保たれます。
+- **PDF: 図中の小さなラベルの訳文が表示されます。** 1行に収まらない図中のラベルは、元の幅に合わせて行間と文字サイズを調整するため、日本語訳が原文のまま残りません。(#285、@kiyoka さんの貢献)
+- **PDF: 引用符のない参考文献の書名も翻訳されます。** 引用符で囲まれていない書名も翻訳され、著者名・版・出版社・年・DOI は原文のまま残ります。(#286、@kiyoka さんの貢献)
+- **PDF: 親節と小節の見出しが分かれます。** 親見出しとその直下の小節が一つの訳文にまとまらず、それぞれの行で表示されます。(#266、@kiyoka さんの貢献)
+- 謝辞: このリリースに貢献してくださった @kiyoka さん（#285、#286、#266）、ありがとうございました。
+
+## [1.13.0] - 2026-12-04
+
+### Improvements
+
+- **GitHub PDF links now open in the reader.** GitHub `/blob/...pdf` preview URLs are resolved to the raw file before loading, so the PDF opens instead of failing as an HTML page. This uses the existing optional all-sites access; no new install-time permission is requested. (#276)
+- **Long selections get a roomier popup.** When a translation is 240 characters or longer and you have not dragged the popup width, it expands up to 44em wide and 640px tall, so long paragraphs need less scrolling. Short translations look the same. (#243, thanks @sabopura)
+- **Busy pages translate faster.** Identical strings that are already being translated are shared instead of being sent to the model again, and visible blocks are batched separately from off-screen ones, with off-screen work preempted when you scroll. (#244, #240, thanks @sabopura)
+- **Live widgets stop re-translating forever.** Clocks, counters, and other elements that rewrite themselves several times in 15 seconds are treated as live content and left alone until they settle; chat and comment feeds still translate new items. (#242, thanks @sabopura)
+- **Narrow windows keep their controls readable.** The page bar wraps instead of clipping, the progress count is a whole number, shortcut names in settings and the compose hint no longer collide or truncate, and the Gmail/Outlook banner keeps its text together. (#250, #251, #253, #248, #247, thanks @sabopura)
+- **One site permission at a time.** The popup no longer shows the all-sites prompt while it is asking for mail access, so the panel fits without scrolling. (#252, thanks @sabopura)
+- **Dark mode on more pages.** Image translation and shared-folder access follow the system theme. (#249, thanks @sabopura)
+- **Deleted site rules stay deleted.** The options page no longer brings back a site rule that was removed while a language migration was being read. (#257)
+- **More languages translate completely.** Output budgets and token estimates now follow the target and source language, so Russian, Thai, Telugu, Burmese, and other non-CJK pages stop regenerating or leaving paragraphs in the source language. (#222, thanks @sabopura)
+- **Captions keep their context.** Cached translations are keyed by the preceding line, so the same sentence in a different scene gets the translation that fits that scene. (#221, thanks @sabopura)
+
+### Bug Fixes
+
+- **PDF: tables and math keep their layout.** Table backgrounds and rules survive translation, header translations stay inside their cells, centred row-group labels and short prose lines use the width that is actually available, dense math proofs are split into smaller prompts, and numbered equations keep their superscripts and subscripts. (#227, #226, #270, #265, #264, #260, #224, #203, thanks @kiyoka)
+- **PDF: references and abstracts read correctly.** Titles keep their quotation marks and punctuation, short author lines are recognized, and the first half of an abstract no longer shrinks. (#233, #225, thanks @kiyoka)
+- **PDF: exported text selection lines up.** Selecting or copying text in a translated PDF now follows the visible translated lines instead of collecting at the top-left of the page. (#271, thanks @kiyoka)
+- **PDF: hyphenated line endings no longer join columns.** Two-column pages keep their columns apart when a line ends with a hyphen. (#262)
+- **Page translation resumes after Back.** Returning to a page with the browser Back button continues the unfinished blocks instead of leaving the bar stuck at "Translated". (#245, thanks @sabopura)
+- **Reloading the extension cleans up the page.** Updating or reloading Sakutto while a page is translated removes the old bar, attributes, and listeners, and translating again does not duplicate the UI. (#241, thanks @sabopura)
+- **Long translations keep their inline pieces in place.** Code and other untranslated inline pieces no longer jump to the end of a sentence, and paragraphs made of adjacent spans keep their text. (#231, #220, thanks @sabopura)
+- **Line-broken text keeps every line.** Bold and linked lines in `<br>`-separated text no longer become empty, and a failed retry no longer leaves the previous translation visible while the new one starts. (#228, #230, thanks @sabopura)
+- **Empty pieces fall back to the source.** When part of a paragraph comes back empty, that part now shows its source instead of disappearing. (#229, thanks @sabopura)
+- **Nested inline blocks translate once.** Expanded child slots are no longer claimed twice, so "Restore original" removes the translation completely. (#239, thanks @sabopura)
+- **Pages with moving iframes keep translating.** Iframes that navigate to another origin no longer stop the scan, and the remaining blocks are sent. (#219, thanks @sabopura)
+- **Language detection respects the actual script.** An English paragraph with accents on a page declared as Japanese is translated instead of skipped, and script-share checks no longer misclassify it. (#236, thanks @sabopura)
+- **A stopped worker no longer freezes translation.** A heartbeat detects a background worker that stopped responding and lets the page recover instead of staying on "Translating" forever. (#232, thanks @sabopura)
+- **Broken model bytes no longer hang the page.** Invalid UTF-8 from the model becomes a replacement character instead of being treated as a lost GPU and retried forever. (#218, thanks @sabopura)
+- **YouTube Shorts captions translate.** The Shorts player is detected even when a hidden normal player is still present. (#237, thanks @sabopura)
+- **Right-to-left pages keep the popup readable.** The selection popup uses left-to-right layout on RTL pages, while the translated text follows its own language direction. (#238, thanks @sabopura)
+- **UI strings are cleaner in every language.** Leftover English and mistranslations in 12 locales are fixed, including list separators and long labels. (#246, thanks @sabopura)
+
+### Libraries
+
+- **npm libraries.** The five `@sakutto/*` libraries (`core`, `models`, `runtime-wllama`, `ocr`, and `pdf`) are now published on npm at the same version as the extension, so other applications can reuse Sakutto's translation, model, OCR, and PDF layout pieces. See the [Libraries section](https://github.com/jammaru/sakutto#libraries) of the README and [npm](https://www.npmjs.com/org/sakutto). The extension remains the main product. (#223, #263, #272)
+
+### Thanks
+
+- @sabopura — selection popup, faster batching, live widgets, UI layout, permissions, dark mode, language budgets, caption context, DOM cleanup, and translation robustness (#243, #244, #240, #242, #250, #251, #253, #248, #247, #252, #249, #222, #221, #245, #241, #231, #220, #228, #230, #229, #239, #219, #236, #232, #218, #237, #238, #246)
+- @kiyoka — PDF tables, math, references, abstracts, and exported text selection (#271, #233, #227, #226, #225, #224, #203)
+
+### 日本語
+
+- **GitHub の PDF リンクがリーダーで開くようになりました。** GitHub の `/blob/...pdf` プレビュー URL を取得前に raw ファイルへ解決するため、HTML として失敗せず PDF が開きます。既存の「すべてのサイト」任意許可を使い、インストール時に新しい権限は求めません。(#276)
+- **長い選択翻訳のポップアップが広くなりました。** 訳文が240文字以上で、幅をドラッグで指定していないときは、最大幅44em・高さ640pxまで広がり、長い段落でもスクロールが少なくて済みます。短い訳文の見た目は変わりません。(#243、@sabopura さんの貢献)
+- **同じ文が多いページの翻訳が速くなりました。** すでに翻訳中の同じ文はモデルへ送らずに共有し、画面内の段落は画面外と分けてまとめ、スクロールすると画面外の処理を後回しにして、画面内を優先します。(#244、#240、@sabopura さんの貢献)
+- **毎秒変わる部品で再翻訳が続かなくなりました。** 時計やカウンターなど、15秒以内に3回書き換わる要素は動いている部品として止め、落ち着いてから再開します。チャットやコメントの新しい投稿は今までどおり訳します。(#242、@sabopura さんの貢献)
+- **狭い画面でも操作が見やすくなりました。** ページ上部のバーが折り返し、進み具合は整数で表示され、設定のショートカット名・入力中の案内・Gmail と Outlook のバナーが重なったり切れたりしなくなりました。(#250、#251、#253、#248、#247、@sabopura さんの貢献)
+- **サイトの許可を1つずつ求めます。** メールへのアクセスを求めている間は「すべてのサイト」の案内を出さないため、ポップアップがスクロールせずに収まります。(#252、@sabopura さんの貢献)
+- **画像の翻訳ページとフォルダの許可のページがダークモードに対応しました。** (#249、@sabopura さんの貢献)
+- **削除したサイトルールが戻らなくなりました。** 言語の移行を読み込んでいる間に削除したルールを、設定画面が古い内容で復元しなくなりました。(#257)
+- **日本語・英語以外の言語でも訳し残しが減りました。** 出力の上限とトークン数の見積もりを訳元・訳先の言語に合わせ、ロシア語・タイ語・テルグ語・ビルマ語などで、生成し直しや原文のまま残る段落がなくなります。(#222、@sabopura さんの貢献)
+- **字幕の訳が場面に合うようになりました。** 字幕のキャッシュを直前の行と組にして保存するため、別の場面の同じ文にはその場面に合った訳が返ります。(#221、@sabopura さんの貢献)
+- **PDF: 表と数式のレイアウトが保たれます。** 表の背景色と罫線が翻訳後も残り、表の見出しの訳文はセル内に収まり、中央揃えの行ラベルや短い本文行は実際に使える幅で表示されます。数式の多い証明は小さなプロンプトに分け、番号付きの数式は上付き・下付き文字を保ちます。(#227、#226、#270、#265、#264、#260、#224、#203、@kiyoka さんの貢献)
+- **PDF: 参考文献と要旨が正しく読めます。** タイトルの引用符と句読点が残り、短い著者行も認識され、要旨の前半だけ訳文が小さくなりません。(#233、#225、@kiyoka さんの貢献)
+- **PDF: 書き出した PDF の文字選択位置が合いました。** 訳文を選択・コピーすると、ページ左上に集まらず、表示されている訳文の行に沿って選べます。(#271、@kiyoka さんの貢献)
+- **PDF: 行末のハイフンで段がつながりません。** 2段組のページで、左段の行末がハイフンで終わっても右段と結合しません。(#262)
+- **「戻る」でページ翻訳が再開します。** 翻訳中にページを離れて戻っても、未訳の部分が続きから訳され、バーが「翻訳しました。」のまま止まりません。(#245、@sabopura さんの貢献)
+- **拡張機能の更新・再読み込み後にページがきれいになります。** 古いバーや訳文、属性、リスナーが残らず、もう一度翻訳しても UI が二重になりません。(#241、@sabopura さんの貢献)
+- **訳さない部品が文の最後に寄らなくなりました。** `translate="no"` のコードなどが元の位置に残り、要素が空白をはさんで並ぶ段落も空になりません。(#231、#220、@sabopura さんの貢献)
+- **改行で分けた本文の各行が残ります。** `<br>` で分けた太字やリンクの行が空にならず、やり直しの途中で失敗した訳が残りません。(#228、#230、@sabopura さんの貢献)
+- **空の訳文は原文に戻ります。** 段落の一部の答えが空でも、その部分が消えずに原文が表示されます。(#229、@sabopura さんの貢献)
+- **入れ子のインライン要素が二重に訳されません。** 再走査で子要素を二重に拾わず、「原文に戻す」で訳が残りません。(#239、@sabopura さんの貢献)
+- **別のサイトへ移る iframe があっても翻訳が止まりません。** 走査が途中で落ちず、見つけた段落は送られます。(#219、@sabopura さんの貢献)
+- **言語の判定が実際の文字体系を見るようになりました。** `lang="ja"` のページにあるアクセント付きの英語段落が飛ばされません。(#236、@sabopura さんの貢献)
+- **service worker が止まっても翻訳が固まりません。** 生存確認で無応答を検出し、「翻訳中」のまま永久に待たなくなります。(#232、@sabopura さんの貢献)
+- **モデルが壊れた1バイトを出してもページが止まりません。** 不正な UTF-8 は置換文字になり、GPU の喪失として読み直しを繰り返しません。(#218、@sabopura さんの貢献)
+- **YouTube Shorts の字幕が訳されます。** 非表示の通常プレーヤーが残っていても、Shorts のプレーヤーを優先して拾います。(#237、@sabopura さんの貢献)
+- **右から左のページでもポップアップが読みやすくなりました。** ポップアップは左から右の配置になり、訳文は訳先言語の向きに従います。(#238、@sabopura さんの貢献)
+- **各言語の表示が整いました。** 12言語に残っていた英語と誤訳を直し、区切り文字や長いラベルも読みやすくしました。(#246、@sabopura さんの貢献)
+- **npm ライブラリ。** 5つの `@sakutto/*` ライブラリ（`core`、`models`、`runtime-wllama`、`ocr`、`pdf`）を、拡張機能と同じバージョンで npm に公開しました。ほかのアプリからも、Sakutto の翻訳・モデル・OCR・PDF レイアウトの部品を利用できます。詳しくは README の [Libraries セクション](https://github.com/jammaru/sakutto#libraries)と [npm](https://www.npmjs.com/org/sakutto) をご覧ください。拡張機能が主な製品です。(#223、#263、#272)
+- 謝辞: このリリースに貢献してくださった @sabopura さん（#243、#244、#240、#242、#250、#251、#253、#248、#247、#252、#249、#222、#221、#245、#241、#231、#220、#228、#230、#229、#239、#219、#236、#232、#218、#237、#238、#246）、@kiyoka さん（#271、#233、#227、#226、#225、#224、#203）、ありがとうございました。
+
 ## [1.12.0] - 2026-12-01
 
 ### Improvements
 
-- **Links-heavy pages translate faster.** Empty placeholder tags that carry no text are no longer sent to the model, so pages made mostly of links need fewer output tokens and finish sooner. (#204, thanks @sabopura)
+- **Link-heavy pages translate faster.** Empty placeholder tags that carry no text are no longer sent to the model, so pages made mostly of links need fewer output tokens and finish sooner. (#204, thanks @sabopura)
 - **Fewer translations are cut off and regenerated.** The output budget now leaves room for placeholder tags and digits, so long lists of links and numbers fit in one pass. (#201, thanks @sabopura)
 - **Long pages no longer block the main thread while being scanned.** DOM scans skip work that does not apply, so long articles no longer produce main-thread tasks over 50 ms. (#202, thanks @sabopura)
 - **Less CPU work beside WebGPU.** Translation now uses one CPU thread alongside WebGPU, which cuts CPU time sharply for typical translations. (#205, thanks @sabopura)
-- **Faster model loading.** PLaMo tokenizer tables now build in about 2.0 s instead of 2.9 s when the model loads, and the tokenizer uses less memory. (#213, thanks @sabopura)
+- **Faster model loading.** The PLaMo tokenizer tables are now built more efficiently, cutting total model load time from about 2.9 s to 2.0 s, and the tokenizer uses less memory. (#213, thanks @sabopura)
 - **The model is released after the configured idle time.** Moving between tabs no longer reloads the model and restarts the idle timer, so it unloads as configured after its last use. (#215, thanks @sabopura)
 
 ### Bug Fixes
@@ -146,13 +403,12 @@ Release sections are added by `pnpm release`. Each section lists commit subjects
 - **訳文が途中で切れて作り直されることが減りました。** 出力の予算にプレースホルダータグと数字の分を確保し、リンクや数字の多い長い文章も1回で収まります。(#201、@sabopura さんの貢献)
 - **長いページの走査でメインスレッドが止まらなくなりました。** DOM の走査で不要な処理を省き、長い記事でもメインスレッドのタスクが 50 ms を超えなくなりました。(#202、@sabopura さんの貢献)
 - **WebGPU と並べて使う CPU スレッドを1本にしました。** 一般的な翻訳で CPU 時間が大きく減ります。(#205、@sabopura さんの貢献)
-- **モデルの読み込みが速くなりました。** PLaMo のトークナイザー表をモデル読み込み時に約2.0秒で構築するようになり（従来は約2.9秒）、トークナイザーのメモリ使用量も減ります。(#213、@sabopura さんの貢献)
+- **モデルの読み込みが速くなりました。** PLaMo のトークナイザー表の構築を効率化し、モデル読み込み全体の時間が約2.9秒から約2.0秒に短縮されました。トークナイザーのメモリ使用量も減ります。(#213、@sabopura さんの貢献)
 - **設定した待機時間が過ぎるとモデルを解放するようになりました。** タブを移動するたびにモデルを読み込み直して待機時間がリセットされることがなくなり、最後に使ってから設定どおりに解放されます。(#215、@sabopura さんの貢献)
 - **PDF: 図のラベルの訳文に原文の幅を確保するようにしました。** (#196、@kiyoka さんの貢献)
 - **PDF: 参考文献の段を分離し、引用符内のタイトルも翻訳するようにしました。** (#198、@kiyoka さんの貢献)
 - **PDF: 論文の擬似コードを原文の組版のまま表示するようにしました。** (#199、@kiyoka さんの貢献)
 - **PDF: 境界条件の訳文で行頭が欠けないようにしました。** (#200、@kiyoka さんの貢献)
-
 - 謝辞: このリリースに貢献してくださった @sabopura さん（#204、#201、#202、#205、#213、#215）、@kiyoka さん（#196、#198、#199、#200）、ありがとうございました。
 
 ## [1.11.0] - 2026-11-29

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EngineError, isFolderPermissionError } from '@/engine/errors';
+import { EngineError, isFolderPermissionError } from '@sakutto/core/engine/errors';
 import { isPermissionDenied } from '@/engine/model/file-store';
 import {
   canAttemptSilentFolderGrant,

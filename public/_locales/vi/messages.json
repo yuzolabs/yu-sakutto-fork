@@ -11,9 +11,6 @@
     "message": "Một LLM cục bộ dịch các trang trên thiết bị của bạn. Miễn phí, không cần tài khoản.",
     "description": "Extension description."
   },
-  "settingsLabel": {
-    "message": "Cài đặt"
-  },
   "targetLanguageLabel": {
     "message": "Dịch sang"
   },
@@ -21,13 +18,13 @@
     "message": "Nhạc giao điệu Nhật Bản"
   },
   "formalityPolite": {
-    "message": "Polite (です・ます)"
+    "message": "Lịch sự (です・ます)"
   },
   "formalityPlain": {
-    "message": "Plain (だ・である)"
+    "message": "Thông thường (だ・である)"
   },
   "displayLabel": {
-    "message": "Phong cách đọc"
+    "message": "Văn bản gốc"
   },
   "displayReplace": {
     "message": "Thay thế bản gốc"
@@ -134,19 +131,13 @@
     "message": "Chưa có báo cáo WebGPU."
   },
   "paceLabel": {
-    "message": "Nhìn trước"
+    "message": "Dịch trước khi cuộn tới"
   },
   "paceFast": {
     "message": "Hãy nhìn xa hơn"
   },
   "paceQuality": {
     "message": "Xem thấy trước"
-  },
-  "paceHelp": {
-    "message": "Dịch các đoạn văn ngay trước khi chúng cuộn vào màn hình. \"Look ahead further\" sẽ tải sớm thêm nội dung dưới gờ, giúp văn bản sẵn sàng ngay khi bạn cuộn trang. Đối với các ngôn ngữ mà PLaMo hỗ trợ, mọi dòng chữ đều đến từ PLaMo; bản thảo của Chrome không bao giờ được sử dụng."
-  },
-  "paceHelpFirefox": {
-    "message": "Dịch các đoạn văn ngay trước khi chúng cuộn vào màn hình. \"Look ahead further\" sẽ tải sớm thêm nội dung dưới gờ, giúp văn bản sẵn sàng ngay khi bạn cuộn trang. Đối với các ngôn ngữ mà PLaMo hỗ trợ, mọi dòng chữ đều đến từ PLaMo."
   },
   "pageRate": {
     "message": "$TOKENS$ tok/s · $SEGMENTS$ seg/s",
@@ -165,17 +156,11 @@
   "unofficialNotice": {
     "message": "Không chính thức. Không liên kết với Preferred Networks. Được xây dựng bằng PLaMo."
   },
-  "optionsTitle": {
-    "message": "Cài đặt"
-  },
-  "optionsLead": {
-    "message": "Chọn cách vận hành bản dịch, quản lý mô hình và thiết lập hành vi cho từng trang web. Các thay đổi sẽ được lưu tự động."
-  },
   "privacyHeading": {
     "message": "Quyền riêng tư"
   },
   "privacyBody": {
-    "message": "Theo mặc định, tiện ích này không gửi văn bản trang đến máy chủ dịch. Không có dữ liệu đo lường nào."
+    "message": "Theo mặc định, nội dung trang và dữ liệu sử dụng không được gửi tới máy chủ bên ngoài nào"
   },
   "privacyDestinations": {
     "message": "Yêu cầu của bản mở rộng là tải xuống mô hình. Nó bắt đầu tại huggingface.co và tiếp nối lối chuyển hướng của Hugging Face đến CDN của nó. Văn bản trang không được bao gồm. Chrome tự tải xuống các gói ngôn ngữ của chính nó."
@@ -191,9 +176,6 @@
   },
   "licensesHeading": {
     "message": "Giấy phép"
-  },
-  "licensesBody": {
-    "message": "Bản quyền PLaMo Community License đầy đủ và bản quyền MIT của tiện ích mở rộng này được đi kèm với tiện ích mở rộng."
   },
   "licensePlaMoJa": {
     "message": "Giấy phép Cộng đồng PLaMo (Tiếng Nhật)"
@@ -211,7 +193,7 @@
     "message": "Các trọng số mô hình không được gộp lại. Chúng được tải xuống từ kho lưu trữ chính thức của Hugging Face khi chưa được lưu trữ trên thiết bị này."
   },
   "openOnboarding": {
-    "message": "Kết nối mở"
+    "message": "Mở hướng dẫn bắt đầu"
   },
   "machineTranslationNotice": {
     "message": "Các bản dịch là bản dịch máy được tạo bởi PLaMo."
@@ -250,10 +232,10 @@
     "message": "Lưu trong trình duyệt này"
   },
   "onboardingStoreFolder": {
-    "message": "Use a shared model folder (Chromium browsers)"
+    "message": "Dùng thư mục mô hình chia sẻ (trình duyệt Chromium)"
   },
   "onboardingStoreFolderHelp": {
-    "message": "For people who use Chrome, Edge, or another Chromium browser: one model copy is shared between them."
+    "message": "Dành cho người dùng Chrome, Edge hoặc trình duyệt Chromium khác: các trình duyệt dùng chung một bản mô hình."
   },
   "onboardingStartFailed": {
     "message": "Không thể khởi động thiết lập. Vui lòng thử lại."
@@ -313,6 +295,18 @@
   },
   "selectionCopyFailed": {
     "message": "Không thể sao chép bản dịch. Hãy chọn nó và tự sao chép."
+  },
+  "showOriginalOnHoverLabel": {
+    "message": "Hiển thị văn bản gốc khi di chuột trong chế độ thay thế"
+  },
+  "showOriginalOnHoverHelp": {
+    "message": "Trong chế độ thay thế, di chuột lên đoạn đã dịch sẽ hiển thị văn bản gốc. Khi tắt, chú thích được ẩn trong lúc đọc; chế độ song ngữ không thay đổi."
+  },
+  "selectionReplaceLabel": {
+    "message": "Hiển thị bản dịch của phần chọn tại chỗ"
+  },
+  "selectionReplaceHelp": {
+    "message": "Thay thế văn bản đã chọn bằng bản dịch thay vì mở cửa sổ. Nhấp chỗ khác để khôi phục bản gốc."
   },
   "close": {
     "message": "Đóng"
@@ -435,23 +429,11 @@
   "displayNowReplace": {
     "message": "Góc nhìn thay thế đang hiển thị cho trang web này."
   },
-  "optionsDefaultHint": {
-    "message": "Đây là các mặc định. Một trang web mà bạn dịch có thể giữ nguyên ngôn ngữ và phong cách đọc riêng của mình."
-  },
-  "optionsSiteLive": {
-    "message": "Ngôn ngữ và phong cách đọc ở đây tuân theo trang web. Các cài đặt trên được sử dụng khi trang web không có tùy chọn riêng."
-  },
   "alwaysTranslateSite": {
     "message": "Luôn dịch trang web này"
   },
   "shortcutHeading": {
     "message": "Phím tắt"
-  },
-  "shortcutHelp": {
-    "message": "Bỏ chọn một lệnh để tắt lệnh đó trong Sakutto. “Đổi phím tắt” mở trình chỉnh sửa phím tắt của Chrome. Các phím do trình duyệt gán vẫn hoạt động ngay cả khi con trỏ đang ở trong ô nhập văn bản. Nếu một lệnh hiển thị “Chưa đặt”, hãy mở trình chỉnh sửa và gán phím."
-  },
-  "shortcutHelpFirefox": {
-    "message": "Bỏ chọn một lệnh để tắt lệnh đó trong Sakutto. “Đổi phím tắt” mở trình chỉnh sửa riêng của Firefox. Các phím được gán tại đó vẫn hoạt động ngay cả khi con trỏ đang ở trong ô nhập văn bản. Khi cài đặt hoặc cập nhật, Firefox sẽ khôi phục phím cho lệnh trống chưa từng được gán nếu có thể; phím bạn đã xóa sẽ vẫn bị xóa."
   },
   "shortcutChange": {
     "message": "Đổi phím tắt"
@@ -624,7 +606,7 @@
     }
   },
   "onboardingReadyContext": {
-    "message": "Nhấp chuột phải vào trang và chọn \"Translate this page\". Đối với văn bản đã chọn, hãy chọn \"Translate the selected text\"."
+    "message": "Nhấp chuột phải vào trang và chọn \"Dịch trang này\". Đối với văn bản đã chọn, hãy chọn \"Dịch văn bản đã chọn\"."
   },
   "onboardingTry": {
     "message": "Thử trang mẫu"
@@ -665,6 +647,12 @@
   },
   "modelHeading": {
     "message": "Mô hình"
+  },
+  "translationModelsHeading": {
+    "message": "Dịch"
+  },
+  "modelStorageHeading": {
+    "message": "Lưu trữ"
   },
   "modelStandard": {
     "message": "Tiêu chuẩn (0,8B)"
@@ -717,9 +705,6 @@
   "modelStorageCopyFolder": {
     "message": "Sao chép từ thư mục chia sẻ"
   },
-  "modelStorageIntro": {
-    "message": "Chọn nơi lưu mô hình. Các mô hình hiện có sẽ được di chuyển theo lựa chọn."
-  },
   "modelStorageFilesNote": {
     "message": "Mô hình dịch PLaMo (GGUF) và các mô hình OCR (ONNX) đều được lưu tại đây. Tệp OCR nằm trong thư mục con ocr-*; nếu không chọn thư mục dùng chung, cả hai vẫn nằm trong trình duyệt này.",
     "description": "Where the PLaMo and OCR files are stored, for both folder and browser choices."
@@ -770,10 +755,10 @@
     "message": "Sau khi nhấn Bắt đầu, hộp thoại chọn thư mục sẽ mở trong Documents. Hãy tạo hoặc chọn Documents/Sakutto, hoặc chọn thư mục hiện có nếu trình duyệt khác đã có mô hình. Bạn cũng có thể dùng bất kỳ thư mục nào có quyền ghi."
   },
   "modelFolderChoose": {
-    "message": "Choose model folder"
+    "message": "Chọn thư mục mô hình"
   },
   "modelFolderUsing": {
-    "message": "Using the folder $NAME$.",
+    "message": "Đang dùng thư mục $NAME$.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -781,25 +766,25 @@
     }
   },
   "modelFolderPermissionNeeded": {
-    "message": "Sakutto needs permission to read the shared model folder."
+    "message": "Sakutto cần quyền đọc thư mục mô hình chia sẻ."
   },
   "modelFolderPermissionPresent": {
-    "message": "The model is already in the folder. Allow access to use it."
+    "message": "Mô hình đã có trong thư mục. Hãy cho phép truy cập để dùng."
   },
   "modelFolderPermissionGrant": {
-    "message": "Allow folder access"
+    "message": "Cho phép truy cập thư mục"
   },
   "modelFolderPermissionPage": {
-    "message": "Sakutto opens a grant tab. In Edge, choose “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts); in Chrome, choose “Allow on every visit”."
+    "message": "Sakutto sẽ mở một thẻ cấp quyền. Trong Edge, hãy chọn “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts); trong Chrome, hãy chọn “Cho phép mỗi lần truy cập”."
   },
   "modelFolderPersistentHint": {
     "message": "Khi trình duyệt hỏi, hãy chọn “Cho phép mỗi lần truy cập” trong Chrome hoặc “Ask every time I access” trong Edge (Chrome tiếng Nhật: 「サイトアクセス時は常に許可」, Edge tiếng Nhật: 「アクセスするたびに確認する」; equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). Sau khi khởi động lại, không cần nhấp thêm."
   },
   "modelFolderPickFailed": {
-    "message": "The folder could not be selected."
+    "message": "Không chọn được thư mục."
   },
   "modelFolderIntegrityFailed": {
-    "message": "The file $FILE$ is not the official PLaMo model, so Sakutto will not use it.",
+    "message": "Tệp $FILE$ không phải mô hình PLaMo chính thức, nên Sakutto sẽ không dùng.",
     "placeholders": {
       "file": {
         "content": "$1"
@@ -815,28 +800,28 @@
     }
   },
   "modelFolderEnableTabTitle": {
-    "message": "Keep folder access after restart"
+    "message": "Giữ quyền truy cập thư mục sau khi khởi động lại"
   },
   "modelFolderEnableTabBody": {
-    "message": "In Edge, choose “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). In Chrome, choose “Allow on every visit” (Japanese Chrome: 「サイトアクセス時は常に許可」, Japanese Edge: 「アクセスするたびに確認する」). Either persistent choice keeps this folder allowed after restarts with no extra clicks."
+    "message": "Trong Edge, hãy chọn “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). Trong Chrome, hãy chọn “Cho phép mỗi lần truy cập” (Chrome tiếng Nhật: 「サイトアクセス時は常に許可」, Edge tiếng Nhật: 「アクセスするたびに確認する」). Với một trong hai lựa chọn lâu dài này, thư mục vẫn được cho phép sau khi khởi động lại mà không cần bấm thêm."
   },
   "modelFolderEnableTabHint": {
-    "message": "A this-time-only choice lasts only until a restart. Return here to grant access again. Translation still works from the browser copy."
+    "message": "Quyền chỉ cấp cho lần này chỉ có hiệu lực đến khi khởi động lại. Hãy quay lại đây để cấp quyền lần nữa. Việc dịch vẫn hoạt động bằng bản sao trong trình duyệt."
   },
   "modelFolderEnableTabDone": {
-    "message": "Folder access is ready. This tab closes automatically."
+    "message": "Quyền truy cập thư mục đã sẵn sàng. Thẻ này sẽ tự đóng."
   },
   "modelFolderEnableOneClick": {
-    "message": "Enable Sakutto"
+    "message": "Bật Sakutto"
   },
   "modelFolderBenefitsLead": {
-    "message": "A shared folder means:"
+    "message": "Khi dùng thư mục chia sẻ:"
   },
   "modelFolderBenefitShare": {
-    "message": "Other profiles and other Chromium browsers can use it right away, with no extra download."
+    "message": "Hồ sơ khác và trình duyệt Chromium khác có thể dùng ngay, không cần tải thêm."
   },
   "modelFolderBenefitSpace": {
-    "message": "One copy on disk, so you save space ($SIZE$).",
+    "message": "Chỉ một bản trên ổ đĩa, nên tiết kiệm dung lượng ($SIZE$).",
     "placeholders": {
       "size": {
         "content": "$1"
@@ -844,7 +829,7 @@
     }
   },
   "modelFolderBenefitKeep": {
-    "message": "The file stays if you clear this browser's data. Pick the same folder again and you skip the download."
+    "message": "Tệp vẫn còn khi bạn xóa dữ liệu của trình duyệt này. Chọn lại cùng thư mục là không cần tải lại."
   },
   "highQualityOffer": {
     "message": "Bạn có thể dùng thử mô hình có độ chính xác cao hơn (2B, khoảng 1,81 GB). Tốc độ tùy thuộc vào thiết bị này."
@@ -859,7 +844,7 @@
     "message": "Từ điển"
   },
   "glossaryHelp": {
-    "message": "Viết một cặp “nguồn, dịch” cho mỗi dòng. Chọn một trang web để chỉ sử dụng danh sách này."
+    "message": "Viết mỗi dòng một cặp “nguồn,bản dịch”"
   },
   "glossaryGlobal": {
     "message": "Tất cả các trang web"
@@ -876,6 +861,9 @@
   "siteRulesHeading": {
     "message": "Dịch phiên bản trên từng trang web"
   },
+  "githubCodeCommentsOnly": {
+    "message": "Chỉ dịch chú thích trong mã của tệp GitHub"
+  },
   "siteRuleAsk": {
     "message": "Hỏi mỗi lần"
   },
@@ -889,7 +877,7 @@
     "message": "Xóa"
   },
   "noSiteRules": {
-    "message": "Chưa có cài đặt cho từng trang web."
+    "message": "Các trang web bạn thêm sẽ hiển thị ở đây"
   },
   "siteHostLabel": {
     "message": "Tên máy chủ"
@@ -933,9 +921,6 @@
   "tierCpu4": {
     "message": "CPU (4 luồng)"
   },
-  "tierHelp": {
-    "message": "Tự động chọn chế độ phù hợp với chiếc PC này."
-  },
   "slowDeviceHint": {
     "message": "PLaMo chậm trên máy tính này. Mỗi đoạn văn đều hiển thị khi mô hình hoàn tất."
   },
@@ -949,10 +934,10 @@
     "message": "Áp dụng cho"
   },
   "listSeparator": {
-    "message": ","
+    "message": ", "
   },
   "openTyped": {
-    "message": "Dịch văn bản đánh văn"
+    "message": "Dịch văn bản đã nhập"
   },
   "typedLead": {
     "message": "Nhập hoặc dán văn bản và dịch nó bằng cùng một mô hình PLaMo mà bản dịch trang sử dụng. Không có gì rời khỏi thiết bị này."
@@ -1012,7 +997,7 @@
     "message": "Dừng lại"
   },
   "typedClear": {
-    "message": "Rõ ràng"
+    "message": "Xóa"
   },
   "typedCopy": {
     "message": "Sao chép"
@@ -1068,6 +1053,44 @@
     "message": "Trình dịch tích hợp sẵn của Chrome chỉ bao quát $LANGUAGES$ trên các trang; văn bản nhập vào không bao giờ được gửi đến đó.",
     "placeholders": {
       "languages": {
+        "content": "$1"
+      }
+    }
+  },
+  "typedModeLabel": {
+    "message": "Chế độ dịch"
+  },
+  "typedModeText": {
+    "message": "Văn bản"
+  },
+  "typedPdfHeading": {
+    "message": "Dịch PDF"
+  },
+  "typedPdfLead": {
+    "message": "Mở PDF từ thiết bị này trong trình đọc. PDF được đọc cục bộ và các trang dùng cùng mô hình PLaMo như văn bản."
+  },
+  "typedPdfDrop": {
+    "message": "Thả PDF vào đây hoặc chọn tệp."
+  },
+  "typedPdfReading": {
+    "message": "Đang chuẩn bị PDF…"
+  },
+  "typedPdfOpened": {
+    "message": "Đã mở trong tab trình đọc mới."
+  },
+  "typedPdfNotPdf": {
+    "message": "Tệp này không phải PDF. Hãy chọn tệp PDF."
+  },
+  "typedPdfStoreFailed": {
+    "message": "Không thể lưu PDF cho trình đọc. Hãy thử lại."
+  },
+  "typedPdfOpenFailed": {
+    "message": "Đã lưu PDF nhưng không thể mở tab trình đọc. Hãy thử lại."
+  },
+  "typedPdfChromeOnlyUnavailable": {
+    "message": "Bản dịch PDF sang $LANGUAGE$ cần trình dịch tích hợp của Chrome, mà trình duyệt này không cung cấp. Hãy chọn ngôn ngữ khác.",
+    "placeholders": {
+      "language": {
         "content": "$1"
       }
     }
@@ -1206,9 +1229,6 @@
       }
     }
   },
-  "composeHelp": {
-    "message": "Khi ô tin nhắn đang được chọn, nút あA (hoặc phím tắt) xem trước bản dịch. Bản nháp tiếng Nhật sang tiếng Anh (hoặc ngôn ngữ đích ở trên); các bản khác dùng ngôn ngữ đó. Không gì bị thay cho đến khi bạn chọn Thay thế."
-  },
   "composeTitle": {
     "message": "Bản dịch bản nháp"
   },
@@ -1256,28 +1276,51 @@
     }
   },
   "composeIconSetting": {
-    "message": "Hiện nút あA trên ô tin nhắn"
+    "message": "Hiển thị nút dịch trong ô nhập văn bản"
   },
-  "composeIconSettingHelp": {
-    "message": "Phím tắt và menu chuột phải vẫn hoạt động khi nút bị ẩn."
+  "composeHowToWatch": {
+    "message": "Xem cách hoạt động"
+  },
+  "composeIconDialogTitle": {
+    "message": "Bật trên mọi trang web"
+  },
+  "composeIconDialogOnHeading": {
+    "message": "Khi bật"
+  },
+  "composeIconDialogOnItems": {
+    "message": "Nút dịch xuất hiện ngay khi bạn chọn ô nhập văn bản\nNút dịch phần chọn xuất hiện ngay khi bạn chọn chữ\nThêm trang web vào dịch tự động không cần cấp quyền từng trang"
+  },
+  "composeIconDialogOffHeading": {
+    "message": "Khi để tắt"
+  },
+  "composeIconDialogOffItems": {
+    "message": "Mỗi lần mở trang, bạn phải gọi bằng phím tắt hoặc menu chuột phải"
+  },
+  "composeIconDialogNote": {
+    "message": "Trình duyệt sẽ yêu cầu quyền truy cập mọi trang web."
+  },
+  "composeIconDialogEnable": {
+    "message": "Bật"
+  },
+  "composeIconDialogCancel": {
+    "message": "Hủy"
   },
   "composeTargetSetting": {
-    "message": "Ngôn ngữ đích khi soạn"
+    "message": "Dịch nội dung bạn viết sang"
   },
   "composeTargetAuto": {
-    "message": "Tự động (bản nháp tiếng Nhật sang ngôn ngữ kia của cặp; còn lại theo ngôn ngữ trang)"
-  },
-  "composeTargetSettingHelp": {
-    "message": "Ngôn ngữ vừa chọn trong bản xem trước được nhớ ở đây."
+    "message": "Tự động ($PAIR$)",
+    "placeholders": {
+      "pair": {
+        "content": "$1"
+      }
+    }
   },
   "composeTargetLabel": {
     "message": "Đích"
   },
   "composeInstantSetting": {
-    "message": "Dịch và thay bằng một lần bấm phím tắt"
-  },
-  "composeInstantSettingHelp": {
-    "message": "Bỏ qua xem trước: một lần phím tắt dịch bản nháp và thay nó. Hoàn tác vẫn dùng được."
+    "message": "Thay thế mà không xem trước"
   },
   "composeNeedSetup": {
     "message": "PLaMo chưa sẵn sàng. Mở thiết lập để đồng ý giấy phép và tải mô hình."
@@ -1320,10 +1363,7 @@
     "message": "Tự động"
   },
   "composePlacementSetting": {
-    "message": "Vị trí thanh dịch khi soạn"
-  },
-  "composePlacementSettingHelp": {
-    "message": "Mặc định cho mọi trang. Kéo tay cầm ⋮⋮ trên thanh để đặt nó bất kỳ đâu trên trang này. Menu ⋯ cũng có thể ghi đè chỉ cho trang đó."
+    "message": "Vị trí thanh dịch"
   },
   "composePlacementAbove": {
     "message": "Phía trên ô tin nhắn"
@@ -1353,7 +1393,7 @@
     "message": "Kéo để đặt thanh ở bất kỳ đâu"
   },
   "engineFirefoxSingleThread": {
-    "message": "Firefox extension pages cannot use wasm threads, so CPU translation uses one thread."
+    "message": "Trang tiện ích của Firefox không dùng được luồng wasm, nên dịch bằng CPU chỉ dùng một luồng."
   },
   "engineLinuxWebGpuHintUnsupported": {
     "message": "Chrome trên Linux thường cần bật WebGPU tại chrome://flags/#enable-unsafe-webgpu và tính năng Vulkan, sau đó khởi động lại Chrome. Trong lúc đó, bản dịch sẽ dùng CPU."
@@ -1362,7 +1402,7 @@
     "message": "WebGPU đã được bật nhưng không tìm thấy bộ điều hợp GPU nào dùng được. Bản dịch bằng GPU cần shader-f16; hãy kiểm tra trình điều khiển và hỗ trợ Vulkan, ví dụ tại chrome://gpu. Trong lúc đó, bản dịch sẽ dùng CPU."
   },
   "tierCpu1": {
-    "message": "CPU (1 thread)"
+    "message": "CPU (1 luồng)"
   },
   "runtimeLocalServer": {
     "message": "Máy chủ cục bộ (thử nghiệm)"
@@ -1375,9 +1415,6 @@
   },
   "engineSourceLocalServer": {
     "message": "Máy chủ cục bộ (thử nghiệm)"
-  },
-  "engineSourceHelp": {
-    "message": "Mặc định là công cụ tích hợp trên thiết bị này."
   },
   "localServerUrlLabel": {
     "message": "URL máy chủ"
@@ -1409,6 +1446,9 @@
   "localServerPresetLmStudio": {
     "message": "LM Studio"
   },
+  "localServerPresetOllama": {
+    "message": "Ollama"
+  },
   "localServerPresetHelp": {
     "message": "Giá trị đặt sẵn chỉ điền URL."
   },
@@ -1419,13 +1459,21 @@
     "message": "Trình duyệt không cấp quyền truy cập địa chỉ này."
   },
   "localServerHelp": {
-    "message": "Gửi prompt của Sakutto tới máy chủ tương thích OpenAI trên máy tính này, chẳng hạn mlx_lm.server hoặc LM Studio."
+    "message": "Gửi prompt của Sakutto tới máy chủ tương thích OpenAI trên máy tính này, chẳng hạn mlx_lm.server, LM Studio hoặc Ollama."
   },
   "localServerUnreachable": {
     "message": "Không liên lạc được máy chủ cục bộ. Mở Cài đặt và kiểm tra máy chủ đang chạy."
   },
   "localServerModelMissing": {
     "message": "Máy chủ không có mô hình phù hợp. Tải mô hình hoặc chọn trong Cài đặt."
+  },
+  "localServerOllamaOrigins": {
+    "message": "Ollama đã từ chối origin của tiện ích trình duyệt này. Đặt OLLAMA_ORIGINS=$ORIGIN$, khởi động lại Ollama rồi thử lại.",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
   },
   "localServerTimeout": {
     "message": "Máy chủ cục bộ hết thời gian. Đã giữ nguyên bản."
@@ -1443,13 +1491,13 @@
     "message": "Giấy phép các mô hình khác trên máy chủ đó là trách nhiệm của bạn. Trọng số PLaMo vẫn theo PLaMo Community License."
   },
   "localServerParallelLabel": {
-    "message": "Concurrent requests"
+    "message": "Số yêu cầu đồng thời"
   },
   "localServerParallelHelp": {
-    "message": "How many completions the server may run at once (1–16). The page keeps extra requests ready so a finished slot is not left idle."
+    "message": "Số completion mà máy chủ có thể chạy cùng lúc (1–16). Mặc định là 8. Trang luôn chuẩn bị sẵn thêm yêu cầu để ô vừa xong không bị bỏ trống."
   },
   "localServerTestOkUnlisted": {
-    "message": "Connected. Completions work. The server listed no models — keep the model name you typed; it was not verified from /v1/models."
+    "message": "Đã kết nối. Completions hoạt động. Máy chủ không liệt kê mô hình nào — giữ nguyên tên mô hình bạn đã nhập; tên này chưa được kiểm tra qua /v1/models."
   },
   "localServerExperimental": {
     "message": "Thử nghiệm: không đảm bảo độ chính xác của bản dịch. Kết quả có thể khác công cụ tích hợp, kể cả dịch sai."
@@ -1476,7 +1524,7 @@
     "message": "Cài đặt có thể bật máy chủ cục bộ thử nghiệm. Khi đó nội dung trang chỉ đi tới địa chỉ bạn đặt, và độ chính xác không được đảm bảo."
   },
   "localServerUrlHelp": {
-    "message": "mlx_lm.server mặc định cổng 8080. LM Studio mặc định cổng 1234."
+    "message": "mlx_lm.server mặc định cổng 8080, LM Studio cổng 1234 và Ollama cổng 11434."
   },
   "localServerModelHelp": {
     "message": "Tên mô hình đã nạp trên máy chủ đó."
@@ -1490,9 +1538,6 @@
   "videoCaptionsSetting": {
     "message": "Dịch phụ đề video"
   },
-  "videoCaptionsSettingHelp": {
-    "message": "Khi bật, video YouTube (kể cả trực tiếp) và X đã có phụ đề được dịch trên thiết bị khi phát. Chrome sẽ hỏi quyền truy cập các trang đó lúc bạn bật tùy chọn. Video không có phụ đề sẽ không hiện gì. Nếu một dòng không dịch được đáng tin, phụ đề gốc được giữ lại."
-  },
   "videoCaptionsDisplayLabel": {
     "message": "Cách hiện phụ đề"
   },
@@ -1501,9 +1546,6 @@
   },
   "videoCaptionsReplace": {
     "message": "Chỉ phụ đề đã dịch"
-  },
-  "videoCaptionsDisplayHelp": {
-    "message": "Giữ dòng gốc giúp học dễ hơn và phát hiện bản dịch sai."
   },
   "videoCaptionsLabel": {
     "message": "Phụ đề đã dịch"
@@ -1530,67 +1572,61 @@
     "message": "Không được cấp quyền truy cập x.com nên tính năng dịch bài đăng X vẫn tắt."
   },
   "videoCaptionsShowOriginalSetting": {
-    "message": "Hiện dòng gốc"
+    "message": "Hiển thị cả phụ đề gốc"
   },
   "videoCaptionsOriginalToggleSetting": {
-    "message": "Hiện nút ẩn bản gốc trên trình phát"
-  },
-  "videoCaptionsOriginalToggleHelp": {
-    "message": "Khi tắt, nút không hiện trên video. Bạn vẫn đổi bản gốc và bản dịch từ trang này."
+    "message": "Hiển thị nút phụ đề gốc trên trình phát"
   },
   "videoCaptionsSizeLabel": {
     "message": "Cỡ phụ đề"
   },
-  "videoCaptionsSizeHelp": {
-    "message": "Cỡ theo trình phát, gồm toàn màn hình và chế độ rạp. Kéo thanh để xem trước."
-  },
   "translationPopupSizeLabel": {
     "message": "Cỡ chữ trong cửa sổ dịch"
   },
-  "translationPopupSizeHelp": {
-    "message": "Thay đổi cỡ chữ trong cửa sổ dịch khi di chuột, khi bôi đen và khi soạn thảo. Phụ đề video có cài đặt cỡ chữ riêng."
+  "settingsPageBar": {
+    "message": "Hiển thị thanh dịch trang"
+  },
+  "settingsPageBarDescription": {
+    "message": "Khi tắt, các thông báo tiến trình và hoàn tất thông thường sẽ bị ẩn. Các lỗi cần chú ý vẫn xuất hiện."
+  },
+  "pageBarHide": {
+    "message": "Ẩn thanh dịch trang"
+  },
+  "pageBarHidden": {
+    "message": "Đã ẩn thanh dịch trang. Bạn có thể bật lại trong phần Cài đặt."
   },
   "translationRevealLabel": {
     "message": "Cách hiển thị bản dịch của trang"
   },
-  "translationRevealHelp": {
-    "message": "Tùy chọn theo câu là mặc định: hiển thị từng câu ngay sau khi được dịch và giữ nguyên chiều cao của khối cho đến khi kết thúc. Đoạn nào mất nhiều thời gian sẽ được hiển thị trong khi dịch và ở chế độ song ngữ, dòng bản dịch dài thêm sau mỗi câu. Tùy chọn thay thế giữ nguyên văn bản gốc của đoạn cho đến khi dịch xong, rồi thay bằng một chuyển động ngắn, nên trang không bị giật trong khi dịch."
-  },
   "translationRevealSmooth": {
-    "message": "Thay từng đoạn khi dịch xong"
+    "message": "Theo từng đoạn"
   },
   "translationRevealSentence": {
-    "message": "Hiển thị từng câu ngay sau khi được dịch"
+    "message": "Theo từng câu"
   },
   "translationRevealStream": {
-    "message": "Hiển thị văn bản trong khi dịch (như trước)"
+    "message": "Ngay khi có"
   },
   "plainTextLineBreaksLabel": {
-    "message": "Xuống dòng trong bản dịch"
-  },
-  "plainTextLineBreaksHelp": {
-    "message": "Văn bản dán, chữ OCR và trích đoạn sách hay bị ngắt giữa câu. Khi dịch, các chỗ ngắt đó được nối lại; chỉ kết thúc câu, tiêu đề và dòng trống mới hiện thành xuống dòng trong bản dịch. Tùy chọn cuối cùng còn đánh dấu từng chỗ xuống dòng trong ô văn bản gốc (ký hiệu ↵ cho chỗ ngắt giữa câu) để bạn tìm và sửa trước khi dịch. Dịch trang không thay đổi."
+    "message": "Xuống dòng trong văn bản đã dán"
   },
   "plainTextLineBreaksNone": {
-    "message": "Không thêm xuống dòng (mặc định)"
+    "message": "Không xuống dòng"
   },
   "plainTextLineBreaksKeep": {
     "message": "Xuống dòng giữa các đoạn"
   },
   "plainTextLineBreaksBlank": {
-    "message": "Xuống dòng hai lần tại mỗi chỗ xuống dòng của bản gốc (thêm dòng trống)"
+    "message": "Dòng trống giữa các đoạn"
   },
   "plainTextLineBreaksWider": {
-    "message": "Xuống dòng theo đoạn trong bản dịch, kèm dấu xuống dòng trong ô văn bản gốc"
+    "message": "Xuống dòng giữa các đoạn và đánh dấu chỗ xuống dòng"
   },
   "typedSourceBreakLegend": {
     "message": "↵ đánh dấu chỗ xuống dòng giữa câu; một đường mảnh đánh dấu chỗ xuống dòng được giữ lại trong bản dịch."
   },
   "videoCaptionsCustomSitesLabel": {
-    "message": "Trang phụ đề tùy chỉnh"
-  },
-  "videoCaptionsCustomSitesHelp": {
-    "message": "Thêm một tên miền không phải YouTube hay X. Bản dịch chỉ chạy khi trang cung cấp phụ đề dạng rãnh HTML5, WebVTT, hoặc phần tử phụ đề hiện trên màn hình. Trang chỉ vẽ phụ đề bằng đồ họa riêng thì không hỗ trợ. Khi thêm sẽ xin quyền truy cập tên miền đó."
+    "message": "Trang video khác"
   },
   "videoCaptionsCustomHostPlaceholder": {
     "message": "example.com"
@@ -1612,9 +1648,6 @@
   },
   "videoCaptionsPositionReset": {
     "message": "Đặt lại vị trí"
-  },
-  "videoCaptionsPositionHelp": {
-    "message": "Nhấn giữ phụ đề đã dịch để di chuyển. YouTube và X nhớ vị trí riêng, kể cả toàn màn hình và chế độ rạp. Nút này đưa phụ đề về cuối trình phát."
   },
   "pdfOverflow": {
     "message": "$COUNT$ đoạn không vừa trang. Mở dấu để đọc bản dịch.",
@@ -1671,13 +1704,10 @@
     "message": "Dịch email cần quyền truy cập trang web email."
   },
   "settingsGmailBanner": {
-    "message": "Đề nghị dịch email Gmail"
-  },
-  "settingsGmailBannerHelp": {
-    "message": "Khi bật, email Gmail đang mở được viết bằng ngôn ngữ khác sẽ hiện một dải nhỏ phía trên nội dung. Email chỉ được dịch sau khi bạn nhấp. Sakutto cần quyền truy cập mail.google.com; hãy cấp quyền từ cửa sổ bật lên hoặc danh sách trang web."
+    "message": "Dịch email Gmail và Outlook"
   },
   "gmailBannerTranslated": {
-    "message": "Translated: $SOURCE$ → $TARGET$",
+    "message": "Đã dịch: $SOURCE$ → $TARGET$",
     "placeholders": {
       "source": {
         "content": "$1"
@@ -1688,13 +1718,13 @@
     }
   },
   "gmailBannerShowTranslation": {
-    "message": "Show translation"
+    "message": "Hiện bản dịch"
   },
   "gmailBannerMenu": {
-    "message": "Translation settings"
+    "message": "Cài đặt dịch"
   },
   "gmailBannerTranslateNow": {
-    "message": "Translate $LANG$",
+    "message": "Dịch từ $LANG$",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1702,7 +1732,7 @@
     }
   },
   "gmailBannerAlwaysTranslate": {
-    "message": "Always translate $LANG$",
+    "message": "Luôn dịch từ $LANG$",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1710,7 +1740,7 @@
     }
   },
   "gmailBannerNeverTranslate": {
-    "message": "Never translate $LANG$",
+    "message": "Không bao giờ dịch từ $LANG$",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1718,28 +1748,22 @@
     }
   },
   "settingsGmailAutoLangs": {
-    "message": "Always translate these languages"
+    "message": "Luôn dịch các ngôn ngữ này"
   },
   "settingsGmailNeverLangs": {
-    "message": "Never translate these languages"
-  },
-  "settingsGmailNoAutoLangs": {
-    "message": "No languages set to always translate."
-  },
-  "settingsGmailNoNeverLangs": {
-    "message": "No languages set to never translate."
+    "message": "Không bao giờ dịch các ngôn ngữ này"
   },
   "settingsGmailClearLangs": {
-    "message": "Clear"
+    "message": "Xóa tất cả"
   },
   "settingsGmailRemoveLang": {
-    "message": "Remove"
+    "message": "Xóa"
   },
   "allSitesSetting": {
-    "message": "Để Sakutto sẵn sàng ngay khi trang mở ra (khuyên dùng)"
+    "message": "Bật Sakutto cho mọi trang web (khuyên dùng)"
   },
   "allSitesSettingHelp": {
-    "message": "Sakutto ban đầu chỉ xin quyền ở mức tối thiểu, nên khi tùy chọn này đang tắt, nút dịch đoạn chọn và phím tắt trong trang chỉ hoạt động sau khi bạn đã dùng biểu tượng Sakutto, menu chuột phải hoặc phím tắt trên trang đó một lần. Để trải nghiệm mượt mà hơn, chúng tôi khuyên bạn nên bật. Chỉ cần cho phép truy cập tất cả trang web một lần là Sakutto hoạt động trên mọi trang ngay khi mở. Dịch phụ đề YouTube và dải thông báo dịch email cũng hoạt động mà không cần hỏi quyền riêng cho từng trang. Việc dịch vẫn chỉ diễn ra trên thiết bị của bạn, và bạn có thể thu hồi quyền đó bất cứ lúc nào bằng cách tắt tùy chọn."
+    "message": "Khi bật, tính năng dịch đoạn chọn hoạt động trên mọi trang ngay khi mở ra"
   },
   "allSitesPermissionDenied": {
     "message": "Quyền truy cập mọi trang chưa được cấp nên lựa chọn này vẫn tắt."
@@ -1771,16 +1795,8 @@
     "description": "Label for the high-accuracy PP-OCR tier."
   },
   "ocrModelsHeading": {
-    "message": "OCR trên thiết bị",
+    "message": "Nhận dạng chữ (OCR)",
     "description": "Heading for PP-OCR model management."
-  },
-  "ocrModelsDescription": {
-    "message": "PP-OCRv6 nhận dạng văn bản trong PDFs được quét và hình ảnh trên thiết bị này. Khi chọn một cấp, các mô hình phát hiện và nhận dạng của cấp đó sẽ được tải xuống.",
-    "description": "Explanation of OCR tiers and downloads."
-  },
-  "ocrTierSwitchHint": {
-    "message": "Chuyển cấp sẽ tải xuống các mô hình đã chọn. Các cấp khác vẫn ở trên thiết bị này cho đến khi bạn xóa chúng.",
-    "description": "Explains tier switching and old model cleanup."
   },
   "onboardingOcrNote": {
     "message": "Cũng tải xuống các mô hình OCR tiêu chuẩn trên thiết bị ($SIZE$) cho PDFs được quét và hình ảnh.",
@@ -1900,5 +1916,71 @@
   "onboardingOcrReady": {
     "message": "Mô hình OCR: đã được tải xuống trên thiết bị này",
     "description": "OCR line of the onboarding download status, shown when the OCR model is already stored."
+  },
+  "privacyNetworkHeading": {
+    "message": "Kết nối mạng và đích gửi dữ liệu"
+  },
+  "modelSharedFolderHeading": {
+    "message": "Cách hoạt động của thư mục dùng chung"
+  },
+  "optionsNavLabel": {
+    "message": "Mục lục"
+  },
+  "optionsNavTranslate": {
+    "message": "Dịch"
+  },
+  "optionsNavSites": {
+    "message": "Trang web"
+  },
+  "optionsNavCompose": {
+    "message": "Dịch trong ô nhập văn bản"
+  },
+  "optionsNavMail": {
+    "message": "Email"
+  },
+  "optionsNavCaptions": {
+    "message": "Phụ đề video"
+  },
+  "optionsNavAbout": {
+    "message": "Giới thiệu về Sakutto"
+  },
+  "siteRuleAutoLabel": {
+    "message": "Tự động dịch"
+  },
+  "cacheLabel": {
+    "message": "Bộ nhớ đệm dịch"
+  },
+  "videoCaptionsPositionLabel": {
+    "message": "Vị trí phụ đề"
+  },
+  "optionsNavMedia": {
+    "message": "Email và video"
+  },
+  "optionsShortcutKeys": {
+    "message": "Gán phím"
+  },
+  "optionsModelMissing": {
+    "message": "Tải xuống mô hình để bắt đầu dịch"
+  },
+  "optionsOpenModels": {
+    "message": "Tải xuống mô hình"
+  },
+  "optionsFolderHint": {
+    "message": "Khi được hỏi, hãy chọn “Cho phép mỗi lần truy cập” trong Chrome\nTrong Edge, hãy chọn “Ask every time I access” (từ lần sau sẽ tự động cho phép)"
+  },
+  "optionsNavTyped": {
+    "message": "Dịch văn bản"
+  },
+  "optionsOnboardingLabel": {
+    "message": "Bắt đầu"
+  },
+  "optionsPopupPreviewKicker": {
+    "message": "Bản dịch"
+  },
+  "optionsPopupPreviewBody": {
+    "message": "Đây là bản xem trước của cửa sổ dịch."
+  },
+  "optionsOpen": {
+    "message": "Mở"
   }
 }

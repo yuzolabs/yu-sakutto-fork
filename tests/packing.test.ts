@@ -2,8 +2,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { uiShadow } from '@/dom/overlay';
 import { PageSession, type PageEngine, type SessionPreferences } from '@/dom/session';
-import { EngineError } from '@/engine/errors';
-import { estimateTokens } from '@/engine/text/tokens';
+import { EngineError } from '@sakutto/core/engine/errors';
+import { estimateTokens } from '@sakutto/core/engine/text/tokens';
 
 const labels = {
   original: '原文',
@@ -18,6 +18,8 @@ const labels = {
   selectionCopied: 'コピーしました',
   selectionCopyFailed: 'コピーできませんでした。訳文を選んでコピーしてください。',
   close: '閉じる',
+  barHide: 'ページ翻訳バーを隠す',
+  barHidden: 'ページ翻訳バーを隠しました。設定で再表示できます。',
   bilingualOn: 'このサイトの表示を対訳にしました。',
   replaceOn: 'このサイトの表示を置換にしました。',
   barLabel: '翻訳の進み具合',
@@ -300,6 +302,186 @@ describe('packed page requests', () => {
     const bar = uiShadow(document.querySelector('sakutto-bar'))?.textContent ?? '';
     expect(bar).toContain('設定を開いてください');
     expect(bar).not.toContain('翻訳できない箇所が');
+  });
+});
+
+describe('in-flight duplicate coalescing', () => {
+  it('sends ten identical blocks once and fans streaming and completion out to all ten', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = Array.from(
+      { length: 10 },
+      (_, index) => `<p class="dup" id="d${String(index)}">Save</p>`,
+    ).join('');
+    let calls = 0;
+    let pieces = 0;
+    let releaseFinal!: () => void;
+    let sawPartial!: () => void;
+    const finalGate = new Promise<void>((resolve) => {
+      releaseFinal = resolve;
+    });
+    const partial = new Promise<void>((resolve) => {
+      sawPartial = resolve;
+    });
+    const session = start(document, {
+      async *translate(segments, options) {
+        calls += 1;
+        pieces += segments.length;
+        for (const segment of segments) {
+          yield { id: segment.id, textDelta: '保', engine: 'plamo' as const };
+        }
+        sawPartial();
+        await finalGate;
+        if (options.signal.aborted) return;
+        for (const segment of segments) {
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+        }
+      },
+    });
+
+    await session.translate();
+    await partial;
+    expect(document.querySelectorAll('.dup')).toHaveLength(10);
+    for (const block of document.querySelectorAll('.dup')) {
+      expect(block.textContent).toContain('保');
+    }
+    releaseFinal();
+    await session.whenIdle();
+
+    expect(calls).toBe(1);
+    expect(pieces).toBe(1);
+    for (const block of document.querySelectorAll('.dup')) {
+      expect(block.textContent).toBe('訳:Save');
+    }
+  });
+
+  it('reuses the finished shared result for an identical block mounted later', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p class="dup">Save</p><p class="dup">Save</p>';
+    let calls = 0;
+    const session = start(document, {
+      async *translate(segments) {
+        calls += 1;
+        for (const segment of segments) {
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+        }
+      },
+    });
+
+    await session.translate();
+    await session.whenIdle();
+    expect(calls).toBe(1);
+
+    document.body.insertAdjacentHTML('beforeend', '<p class="dup" id="late">Save</p>');
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    await session.whenIdle();
+
+    expect(calls).toBe(1);
+    expect(document.querySelector('#late')?.textContent).toBe('訳:Save');
+  });
+
+  it('requeues followers without losing their translation when the leader leaves the DOM', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = Array.from(
+      { length: 10 },
+      (_, index) => `<p class="dup" id="d${String(index)}">Save</p>`,
+    ).join('');
+    let calls = 0;
+    const session = start(document, {
+      async *translate(segments, options) {
+        calls += 1;
+        if (calls === 1) {
+          await new Promise<void>((resolve) => {
+            if (options.signal.aborted) {
+              resolve();
+              return;
+            }
+            options.signal.addEventListener('abort', () => resolve(), { once: true });
+          });
+          return;
+        }
+        for (const segment of segments) {
+          if (options.signal.aborted) return;
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+        }
+      },
+    });
+
+    await session.translate();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(calls).toBe(1);
+    document.querySelector('#d0')?.remove();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    await session.whenIdle();
+
+    expect(calls).toBe(2);
+    const remaining = [...document.querySelectorAll('.dup')];
+    expect(remaining).toHaveLength(9);
+    for (const block of remaining) expect(block.textContent).toBe('訳:Save');
+  });
+});
+
+describe('short card packing', () => {
+  it('packs off-screen card headings and labels without dropping any block', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = `
+      <h1>Notes from the lab</h1>
+      <p class="lede">Short reports on measurement, tooling, and research practice.</p>
+      ${Array.from(
+        { length: 12 },
+        (_, index) => `
+          <article>
+            <h2>Card heading ${String(index)}</h2>
+            <p>A short summary for card ${String(index)} with enough words to read as prose.</p>
+            <p class="meta">${String(index + 1)} min read</p>
+          </article>
+        `,
+      ).join('')}
+    `;
+    const sizes: number[] = [];
+    const requests: string[][] = [];
+    const session = start(document, recorder(sizes, requests));
+
+    await session.translate();
+    await session.whenIdle();
+
+    expect(requests.length).toBeLessThan(14);
+    expect(Math.max(...sizes)).toBeGreaterThan(1);
+    const blocks = [...document.querySelectorAll('h1, h2, article p, .lede')];
+    expect(blocks.length).toBeGreaterThanOrEqual(38);
+    for (const block of blocks) expect(block.textContent).toContain('訳:');
+  });
+  it('starts the first visible prose block alone before packing later visible headings', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = `
+      <h1>Notes from the lab</h1>
+      <p class="lede">Short reports on measurement, tooling, and research practice.</p>
+      ${Array.from(
+        { length: 6 },
+        (_, index) => `
+          <article>
+            <h2>Card heading ${String(index)}</h2>
+            <p>A short summary for card ${String(index)} with enough words to read as prose.</p>
+            <p class="meta">${String(index + 1)} min read</p>
+          </article>
+        `,
+      ).join('')}
+    `;
+    for (const element of document.querySelectorAll('h1, h2, p')) {
+      element.getBoundingClientRect = () => new DOMRect(0, 0, 300, 24);
+    }
+    const sizes: number[] = [];
+    const requests: string[][] = [];
+    const session = start(document, recorder(sizes, requests));
+
+    await session.translate();
+    await session.whenIdle();
+
+    expect(requests[0]).toEqual(['Notes from the lab']);
+    expect(requests[1]).toEqual(['Short reports on measurement, tooling, and research practice.']);
+    expect(requests.slice(2).some((segments) => segments.length > 1)).toBe(true);
+    for (const block of document.querySelectorAll('h1, h2, article p, .lede')) {
+      expect(block.textContent).toContain('訳:');
+    }
   });
 });
 

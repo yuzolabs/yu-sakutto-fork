@@ -1,5 +1,5 @@
-import { chunkForTranslation } from '@/engine/text/sentences';
-import { placeholderIds, type InlineFrame, type SegmentModel } from './segment';
+import { chunkForTranslation } from '@sakutto/core/engine/text/sentences';
+import { placeholderIds, type InlineFrame, type KeptPiece, type SegmentModel } from './segment';
 
 /**
  * A request can leave out the placeholder tags that tell the model nothing, and put them back
@@ -128,16 +128,286 @@ function atomicIds(children: readonly InlineFrame[], ids = new Set<string>()): S
   return ids;
 }
 
+const CITATION_SUP_TEXT = /^[[(]?\s*(?:note\s+)?\d+[a-z]?[\])]?$/iu;
+const NON_WORD_SHOWN = /^[\p{P}\p{S}\p{N}\s]+$/u;
+const TRAILING_DOMAIN_TEXT =
+  /^\s*\(\s*(?:[a-z0-9-]+\.)+(?:com|org|net|io|dev|edu|gov|co|jp|uk|ai|app|gg|me|name|info|xyz|ch|de|fr|nl|se|no|ca|au|nz|tv|cc|sh|rs|to|is|it|es|pl|cz|fi|dk|at|be|eu|us|in|kr|tw|hk|sg|br|mx|ru|ua)(?:\/\S*)?\s*\)\s*$/iu;
+
+function isTrailingDomainNode(node: WireNode): node is TagNode {
+  if (typeof node === 'string') return false;
+  const plain = serialize(node.children).replace(TAG, '');
+  return TRAILING_DOMAIN_TEXT.test(plain);
+}
+
+function serializeSubtreeWithOuter(node: WireNode, outer: Map<string, string[]>): string {
+  if (typeof node === 'string') return node;
+  const childrenStr = node.children.map((c) => serializeSubtreeWithOuter(c, outer)).join('');
+  const inner = open(node.id) + childrenStr + close(node.id);
+  const around = outer.get(node.id);
+  if (!around || around.length === 0) return inner;
+  outer.delete(node.id);
+  return around.map(open).join('') + inner + [...around].reverse().map(close).join('');
+}
+
+/**
+ * Atomic placeholders that are purely decorative or citation markers (e.g. Wikipedia `[1]`
+ * superscripts, icons, arrows) and never reorder inside a translated sentence when they sit at
+ * the very start or end of a block. Inline code and foreign-language words are excluded.
+ */
+function peelableEdgeIds(children: readonly InlineFrame[], ids = new Set<string>()): Set<string> {
+  for (const child of children) {
+    if (child.gaps.length === 0 && child.children.length === 0) {
+      if (child.script === 'super') {
+        const text = (child.element?.textContent ?? '').trim();
+        const isRef =
+          typeof child.element?.matches === 'function' &&
+          child.element.matches('.reference, .mw-ref');
+        if (isRef || CITATION_SUP_TEXT.test(text)) ids.add(child.id);
+      } else if (child.kept !== undefined) {
+        if (!child.shown || NON_WORD_SHOWN.test(child.shown)) ids.add(child.id);
+      }
+    }
+    peelableEdgeIds(child.children, ids);
+  }
+  return ids;
+}
+
+function serializeWithOuter(node: WireNode, outer: Map<string, string[]>): string {
+  if (typeof node === 'string') return node;
+  const inner = open(node.id) + serialize(node.children) + close(node.id);
+  const around = outer.get(node.id);
+  if (!around || around.length === 0) return inner;
+  outer.delete(node.id);
+  return around.map(open).join('') + inner + [...around].reverse().map(close).join('');
+}
+
+function hasTranslatableLetters(nodes: readonly WireNode[]): boolean {
+  const plain = serialize(nodes).replace(TAG, '');
+  return /\p{L}/u.test(plain);
+}
+
+/**
+ * The punctuation a translation writes for the source's: a full-width or Japanese mark for an
+ * ASCII one. Used to find, in an answer that dropped the empty tag of a piece, the mark the
+ * piece stood beside.
+ */
+const MARKS: Readonly<Record<string, string>> = {
+  '(': '(（',
+  ')': ')）',
+  ',': ',、，',
+  '.': '.。．',
+  ':': ':：',
+  ';': ';；',
+  '!': '!！',
+  '?': '?？',
+  '[': '[［「',
+  ']': ']］」',
+  '|': '|｜',
+  '/': '/／',
+  '"': '"“”「」',
+  "'": "'‘’「」",
+};
+
+function marksFor(character: string): string | null {
+  if (MARKS[character]) return MARKS[character];
+  return /^[\p{P}\p{S}]$/u.test(character) ? character : null;
+}
+
+/** Where in a stretch of answer text a piece goes when its tag was dropped. */
+function droppedPlace(stretch: string, piece: KeptPiece): number {
+  const leading = stretch.length - stretch.trimStart().length;
+  const trailing = stretch.trimEnd().length;
+  // A piece that started or ended its run of text still does.
+  if (piece.before.length === 0) return leading;
+  if (piece.after.length === 0) return trailing;
+  const characters = [...stretch];
+  const offset = (index: number): number => characters.slice(0, index).join('').length;
+  const before = marksFor(piece.before.trim());
+  if (before) {
+    let at = characters.findIndex((character) => before.includes(character));
+    if (at >= 0) {
+      at += 1;
+      // `| <a>parent</a>`: the space after the mark stays before the piece.
+      if (piece.before.endsWith(' ') && /\s/u.test(characters[at] ?? '')) at += 1;
+      return offset(at);
+    }
+  }
+  const after = marksFor(piece.after.trim());
+  if (after) {
+    let at = characters.findIndex((character) => after.includes(character));
+    if (at >= 0) {
+      if (piece.after.startsWith(' ') && /\s/u.test(characters[at - 1] ?? '')) at -= 1;
+      return offset(at);
+    }
+  }
+  // Nothing to go by: after the text, where the piece stood before it had a tag.
+  return trailing;
+}
+
+interface DroppablePiece {
+  id: string;
+  piece: KeptPiece;
+  parent: string | null;
+  /** The tags before and after it in the same frame, nearest first. */
+  previous: string[];
+  next: string[];
+}
+
+function droppablePieces(
+  children: readonly InlineFrame[],
+  parent: string | null = null,
+  out: DroppablePiece[] = [],
+): DroppablePiece[] {
+  const ids = children.map((child) => child.id);
+  children.forEach((child, index) => {
+    if (child.kept) {
+      out.push({
+        id: child.id,
+        piece: child.kept,
+        parent,
+        previous: ids.slice(0, index).reverse(),
+        next: ids.slice(index + 1),
+      });
+    }
+    droppablePieces(child.children, child.id, out);
+  });
+  return out;
+}
+
+/**
+ * Puts back the empty tag of a piece that is not sent when the answer dropped it. The tag only
+ * says where the piece goes, so an answer without it is still a whole translation: it is not
+ * worth a second, flattened request, which would put the piece after the text anyway. The tag
+ * goes beside the punctuation the piece stood beside (`（<i2></i2>、` for `(<i2></i2>,`), or
+ * after the text between its neighbours. An answer that also lost other tags, or whose
+ * neighbours are out of order, is returned as it was and fails the tag check as before.
+ */
+export function restoreDroppedPieces(
+  answer: string,
+  model: Pick<SegmentModel, 'children'>,
+): string {
+  let output = answer;
+  for (const { id, piece, parent, previous, next } of droppablePieces(model.children)) {
+    if (output.includes(open(id)) || output.includes(close(id))) continue;
+    // The stretch between the nearest neighbours the answer has: a neighbour that is itself a
+    // dropped piece is passed over (the later one), or was just put back (the earlier one).
+    const startTag =
+      previous.map(close).find((tag) => output.includes(tag)) ?? (parent ? open(parent) : null);
+    const from = startTag === null ? 0 : output.indexOf(startTag);
+    if (from < 0) continue;
+    const start = from + (startTag?.length ?? 0);
+    const endTag =
+      next.map(open).find((tag) => output.includes(tag)) ?? (parent ? close(parent) : null);
+    const end = endTag === null ? output.length : output.indexOf(endTag, start);
+    if (end < 0) continue;
+    const at = start + droppedPlace(output.slice(start, end), piece);
+    output = `${output.slice(0, at)}${open(id)}${close(id)}${output.slice(at)}`;
+  }
+  return output;
+}
+
+const SINGLE_TOKEN_INLINE_TAGS = [
+  'b',
+  'i',
+  'u',
+  's',
+  'span',
+  'strong',
+  'small',
+  'sub',
+  'sup',
+] as const;
+
+export interface CompactOptions {
+  /** Map remaining non-empty `<iN>` tags to single-token HTML inline tags (`<b>`, `<i>`, ...). */
+  aliasInlineTags?: boolean;
+}
+
+/** Collects non-empty tag IDs in document order from a WireNode tree. */
+function collectNonEmptyTagIds(nodes: readonly WireNode[], out: string[] = []): string[] {
+  for (const node of nodes) {
+    if (typeof node === 'string') continue;
+    if (node.children.length > 0 && !out.includes(node.id)) {
+      out.push(node.id);
+    }
+    collectNonEmptyTagIds(node.children, out);
+  }
+  return out;
+}
+
 /** The request form of a segment's source, or null when no tag can be left out. */
 export function compactPlaceholders(
   source: string,
   model: Pick<SegmentModel, 'children'>,
+  options: CompactOptions = {},
 ): PlaceholderWire | null {
   const tree = parse(source, placeholderIds(model));
   if (!tree) return null;
 
   const outer = new Map<string, string[]>();
   let nodes = merge(tree, outer);
+
+  // Peel leading and trailing citation superscripts / non-word kept markers / trailing
+  // parenthesized domain sitebits (e.g. Hacker News `(github.com/...)`) so the model
+  // does not emit their tags or lose them. Reattached verbatim via `head` and `tail`.
+  const peelable = peelableEdgeIds(model.children);
+  let leadEdge = '';
+  let trailEdge = '';
+  if (nodes.length > 1) {
+    const isPeelableNode = (n: WireNode | undefined): n is TagNode =>
+      n !== undefined && typeof n !== 'string' && peelable.has(n.id);
+    const isTrailPeelable = (n: WireNode | undefined): n is TagNode =>
+      isPeelableNode(n) || (n !== undefined && isTrailingDomainNode(n));
+
+    // Peel from the start
+    let start = 0;
+    while (start < nodes.length) {
+      let probe = start;
+      while (
+        probe < nodes.length &&
+        typeof nodes[probe] === 'string' &&
+        (nodes[probe] as string).trim().length === 0
+      ) {
+        probe += 1;
+      }
+      if (!isPeelableNode(nodes[probe])) break;
+      const remaining = nodes.slice(probe + 1);
+      if (remaining.length === 0 || !hasTranslatableLetters(remaining)) break;
+      for (let i = start; i <= probe; i += 1) {
+        leadEdge += serializeWithOuter(nodes[i]!, outer);
+      }
+      start = probe + 1;
+    }
+    if (start > 0) nodes = nodes.slice(start);
+
+    // Peel from the end
+    let end = nodes.length;
+    const trailChunks: string[] = [];
+    while (end > 0) {
+      let probe = end - 1;
+      while (
+        probe >= 0 &&
+        typeof nodes[probe] === 'string' &&
+        (nodes[probe] as string).trim().length === 0
+      ) {
+        probe -= 1;
+      }
+      if (!isTrailPeelable(nodes[probe])) break;
+      const remaining = nodes.slice(0, probe);
+      if (remaining.length === 0 || !hasTranslatableLetters(remaining)) break;
+      let chunk = '';
+      for (let i = probe; i < end; i += 1) {
+        chunk += serializeSubtreeWithOuter(nodes[i]!, outer);
+      }
+      trailChunks.unshift(chunk);
+      end = probe;
+    }
+    if (end < nodes.length) {
+      nodes = nodes.slice(0, end);
+      trailEdge = trailChunks.join('');
+    }
+  }
+
   let wrapper: string[] = [];
   const only = nodes.length === 1 ? nodes[0] : undefined;
   // The text of an atomic placeholder is not sent to be translated, so its tag stays.
@@ -151,49 +421,111 @@ export function compactPlaceholders(
     outer.delete(only.id);
     nodes = only.children;
   }
-  if (wrapper.length === 0 && outer.size === 0) return null;
+  const hasEnds = wrapper.length > 0 || leadEdge.length > 0 || trailEdge.length > 0;
+
+  // Build single-token HTML inline tag aliases for remaining non-empty `<iN>` tags.
+  const innerRaw = serialize(nodes);
+  const innerPlain = innerRaw.replace(TAG, '');
+  const idToAlias = new Map<string, string>();
+  const aliasToId = new Map<string, string>();
+  if (options.aliasInlineTags === true) {
+    const remainingIds = collectNonEmptyTagIds(nodes);
+    const atomic = atomicIds(model.children);
+    let poolIndex = 0;
+    for (const id of remainingIds) {
+      if (atomic.has(id)) continue;
+      while (poolIndex < SINGLE_TOKEN_INLINE_TAGS.length) {
+        const candidate = SINGLE_TOKEN_INLINE_TAGS[poolIndex]!;
+        poolIndex += 1;
+        if (
+          innerPlain.includes(`<${candidate}>`) ||
+          innerPlain.includes(`</${candidate}>`) ||
+          source.includes(`<${candidate}>`) ||
+          source.includes(`</${candidate}>`)
+        ) {
+          continue;
+        }
+        idToAlias.set(id, candidate);
+        aliasToId.set(candidate, id);
+        break;
+      }
+      if (poolIndex >= SINGLE_TOKEN_INLINE_TAGS.length) break;
+    }
+  }
+
+  if (!hasEnds && outer.size === 0 && idToAlias.size === 0) return null;
 
   const prefix = wrapper.map(open).join('');
   const suffix = [...wrapper].reverse().map(close).join('');
 
-  // Space and line breaks just inside the wrapper are not sent: they would sit at the ends of
-  // the request, where the answer is trimmed. They go back with the wrapper, since they can
-  // show: `<a>Read the guide </a>` before an untranslated sibling, or a line break in `pre-wrap`.
-  const inner = serialize(nodes);
-  const text = wrapper.length > 0 ? inner.trim() : inner;
-  const lead = wrapper.length > 0 ? inner.slice(0, inner.length - inner.trimStart().length) : '';
-  const trail = wrapper.length > 0 ? inner.slice(inner.trimEnd().length) : '';
+  const applyAliases = (s: string): string =>
+    idToAlias.size === 0
+      ? s
+      : s.replace(TAG, (tag, slash: string, id: string) => {
+          const alias = idToAlias.get(id);
+          return alias ? `<${slash}${alias}>` : tag;
+        });
+
+  const aliasPattern =
+    aliasToId.size === 0 ? null : new RegExp(`<(\\/?)(${[...aliasToId.keys()].join('|')})>`, 'g');
+
+  // Space and line breaks just inside the wrapper or beside peeled edge tags are not sent:
+  // they would sit at the ends of the request, where the answer is trimmed.
+  const inner = applyAliases(innerRaw);
+  const text = hasEnds ? inner.trim() : inner;
+  const lead = hasEnds ? inner.slice(0, inner.length - inner.trimStart().length) : '';
+  const trail = hasEnds ? inner.slice(inner.trimEnd().length) : '';
 
   const left = new Set([...wrapper, ...[...outer.values()].flat()]);
-  const head = prefix + lead;
-  const tail = trail + suffix;
+  const head = leadEdge + prefix + lead;
+  const tail = trail + suffix + trailEdge;
+  const leadEdgeTrim = leadEdge.trim();
+  const trailEdgeTrim = trailEdge.trim();
 
   return {
     text,
     head,
     tail,
     strip(piece) {
-      const sent = piece.replace(TAG, (tag, _slash: string, id: string) =>
-        left.has(id) ? '' : tag,
-      );
-      return wrapper.length > 0 ? sent.trim() : sent;
+      let sent = piece;
+      if (leadEdge.length > 0 && sent.startsWith(leadEdge)) {
+        sent = sent.slice(leadEdge.length);
+      } else if (leadEdgeTrim.length > 0 && sent.trimStart().startsWith(leadEdgeTrim)) {
+        const idx = sent.indexOf(leadEdgeTrim);
+        sent = sent.slice(idx + leadEdgeTrim.length);
+      }
+      if (trailEdge.length > 0 && sent.endsWith(trailEdge)) {
+        sent = sent.slice(0, sent.length - trailEdge.length);
+      } else if (trailEdgeTrim.length > 0 && sent.trimEnd().endsWith(trailEdgeTrim)) {
+        const idx = sent.lastIndexOf(trailEdgeTrim);
+        sent = sent.slice(0, idx);
+      }
+      sent = sent.replace(TAG, (tag, _slash: string, id: string) => (left.has(id) ? '' : tag));
+      sent = applyAliases(sent);
+      return hasEnds ? sent.trim() : sent;
     },
     expand(translation, piece) {
       let output =
-        outer.size === 0
+        aliasPattern === null
           ? translation
-          : translation.replace(TAG, (tag, slash: string, id: string) => {
-              const around = outer.get(id);
-              if (!around) return tag;
-              return slash === ''
-                ? around.map(open).join('') + tag
-                : tag + [...around].reverse().map(close).join('');
+          : translation.replace(aliasPattern, (tag, slash: string, alias: string) => {
+              const id = aliasToId.get(alias);
+              return id ? `<${slash}${id}>` : tag;
             });
-      if (wrapper.length === 0) return output;
+      if (outer.size > 0) {
+        output = output.replace(TAG, (tag, slash: string, id: string) => {
+          const around = outer.get(id);
+          if (!around) return tag;
+          return slash === ''
+            ? around.map(open).join('') + tag
+            : tag + [...around].reverse().map(close).join('');
+        });
+      }
+      if (!hasEnds) return output;
       // An empty answer gets no tags: with them it would pass for a translation and empty the
       // link. Without them it fails the tag check like any answer that lost its tags.
       if (piece.final && output.trim().length === 0) return '';
-      // The answer is trimmed where it meets the wrapper, as a whole answer is trimmed.
+      // The answer is trimmed where it meets the wrapper/edges, as a whole answer is trimmed.
       if (piece.first) {
         output = output.trimStart();
         if (piece.final || output.length > 0) output = head + output;

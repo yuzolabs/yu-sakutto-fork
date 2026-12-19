@@ -4,7 +4,7 @@ import {
   createHasherWorker,
   type HasherWorkerRequest,
   type HasherWorkerResponse,
-} from '../../src/engine/model/sha256-worker-core.ts';
+} from '@sakutto/models/sha256-worker-core';
 
 const port = parentPort;
 if (!port) throw new Error('The SHA-256 benchmark worker needs a parent port.');

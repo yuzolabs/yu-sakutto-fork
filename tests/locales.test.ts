@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MODEL_ID, getModel } from '@/engine/model/catalog';
+import { DEFAULT_MODEL_ID, getModel } from '@sakutto/models/catalog';
 import { DEFAULT_UI_LOCALE, UI_LOCALES } from '@/shared/locales';
 import { PLAMO_OFFICIAL_LINKS, PROJECT_LINKS } from '@/shared/plamo-license';
 import { formatByteSize } from '@/ui/format';
@@ -375,12 +375,7 @@ describe('locale messages', () => {
   });
 
   it('keeps Firefox-facing copy free of Chrome-only claims', () => {
-    const firefoxKeys = [
-      'paceHelpFirefox',
-      'privacyDestinationsFirefox',
-      'onboardingBridgeNoteFirefox',
-      'shortcutHelpFirefox',
-    ];
+    const firefoxKeys = ['privacyDestinationsFirefox', 'onboardingBridgeNoteFirefox'];
     for (const key of firefoxKeys) {
       expect(en[key]?.message, key).not.toMatch(/Chrome/i);
       expect(ja[key]?.message, key).not.toMatch(/Chrome|Google/);
@@ -611,7 +606,6 @@ describe('locale messages', () => {
     // appear is copy for a document converter this build does not have (Word, PowerPoint,
     // a dictionary).
     const scannedPdfKeys = new Set([
-      'ocrModelsDescription',
       'onboardingOcrNote',
       'ocrDownloadRequired',
       'ocrDownloadInline',

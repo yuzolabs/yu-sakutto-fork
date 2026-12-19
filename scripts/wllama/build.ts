@@ -41,6 +41,10 @@ const PATCH_MARKERS: ReadonlyArray<readonly [string, string]> = [
     'ctx->param_arena.flush(ctx->global_ctx->queue);',
   ],
   ['llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp', 'ggml_webgpu_append_mmvq_columns(ctx, src0'],
+  [
+    'llama.cpp/ggml/src/ggml-webgpu/wgsl-shaders/mul_mat_vec.wgsl',
+    'let batch_idx = wg_linear % total_batches;',
+  ],
   ['llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp', 'ggml_webgpu: device ready'],
   ['llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp', 'ggml_webgpu_try_request_device'],
   ['llama.cpp/ggml/src/ggml-webgpu/ggml-webgpu.cpp', 'ggml_webgpu: device features:'],
@@ -122,8 +126,17 @@ const PATCH_MARKERS: ReadonlyArray<readonly [string, string]> = [
   // cleanup after an abort or the signal.abort arguments; compare the rest of the copy by hand.
   ['src/workers-code/llama-cpp.js', 'wasmCallQueue.length = 0;'],
   ['src/workers-code/llama-cpp.js', "args: ['exception', message, stack, err],"],
+  [
+    'llama.cpp/tools/server/server-context.cpp',
+    'slot.mem.seq_cp(best_other->id, slot.id, 0, best_common);',
+  ],
   ['llama.cpp/src/llama-vocab.cpp', 'std::unordered_map<std::string, piece_info> pieces;'],
   ['llama.cpp/src/llama-vocab.cpp', 'std::vector<std::array<int32_t, 4>> table_;'],
+  ['cpp/wllama-context.h', 'safe_json_to_str(data_json)'],
+  ['CMakeLists.txt', 'mrelaxed-simd'],
+  ['llama.cpp/ggml/src/ggml-cpu/arch/wasm/quants.c', 'wasm_i32x4_relaxed_dot_i8x16_i7x16_add'],
+  ['llama.cpp/ggml/src/ggml-webgpu/wgsl-shaders/flash_attn_staging.tmpl', 'K_ROW_STRIDE'],
+  ['cpp/wllama-fs.h', 'js_file_read_sync'],
 ];
 
 /**

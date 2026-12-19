@@ -1,0 +1,73 @@
+{
+  "name": "@sakutto/models",
+  "version": "1.15.1",
+  "type": "module",
+  "description": "Verified PLaMo and PP-OCRv6 model downloads with resumable storage adapters for Sakutto.",
+  "keywords": [
+    "sakutto",
+    "plamo",
+    "gguf",
+    "model-download",
+    "sha256",
+    "opfs",
+    "typescript"
+  ],
+  "homepage": "https://github.com/yuzolabs/yu-sakutto-fork/tree/main/packages/models",
+  "bugs": {
+    "url": "https://github.com/yuzolabs/yu-sakutto-fork/issues"
+  },
+  "license": "MIT",
+  "author": "jammaru",
+  "engines": {
+    "node": ">=20.3.0"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./asset": "./src/asset.ts",
+    "./asset-manager": "./src/asset-manager.ts",
+    "./browser": "./src/browser.ts",
+    "./catalog": "./src/catalog.ts",
+    "./copy": "./src/copy.ts",
+    "./download": "./src/download.ts",
+    "./file-store": "./src/file-store.ts",
+    "./integrity": "./src/integrity.ts",
+    "./manager": "./src/manager.ts",
+    "./node": "./src/node.ts",
+    "./ocr-catalog": "./src/ocr-catalog.ts",
+    "./sha256-worker-client": "./src/sha256-worker-client.ts",
+    "./sha256-worker-core": "./src/sha256-worker-core.ts",
+    "./status": "./src/status.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./browser": {
+        "types": "./dist/browser.d.ts",
+        "import": "./dist/browser.js"
+      },
+      "./node": {
+        "types": "./dist/node.d.ts",
+        "import": "./dist/node.js"
+      }
+    }
+  },
+  "dependencies": {
+    "@sakutto/core": "workspace:*"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yuzolabs/yu-sakutto-fork.git",
+    "directory": "packages/models"
+  }
+}

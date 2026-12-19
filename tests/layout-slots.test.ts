@@ -224,7 +224,8 @@ describe('repeated data rows', () => {
     `;
     const paragraph = document.querySelector('li div p');
     if (!paragraph) throw new Error('missing paragraph');
-    expect(buildSegment(paragraph)?.source).toBe('See notes');
+    // The version is not sent; an empty tag only says where it sits in the sentence.
+    expect(buildSegment(paragraph)?.source).toBe('See <i1></i1> notes');
   });
 
   it('translates a flex container that holds only text', () => {

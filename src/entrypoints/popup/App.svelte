@@ -2,7 +2,7 @@
   import { readRuntimeLastError } from '@/shared/runtime-last-error';
   import { onMount, tick } from 'svelte';
   import { browser } from 'wxt/browser';
-  import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID, getModel } from '@/engine/model/catalog';
+  import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID, getModel } from '@sakutto/models/catalog';
   import { sharedFolderSettingsHref } from '@/engine/model/folder-offer';
   import { shouldSuggestHighQuality } from '@/engine/model/suggestion';
   import {
@@ -585,6 +585,17 @@
       pdfFailed = true;
     } finally {
       pdfBusy = false;
+    }
+  }
+
+  async function setShowOriginalOnHover(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    try {
+      settings = await saveSettings({ showOriginalOnHover: input.checked });
+      settingsError = null;
+    } catch {
+      settingsError = 'save';
+      input.checked = settings?.showOriginalOnHover === true;
     }
   }
 
@@ -1172,6 +1183,17 @@
               onChange={(language: TargetLanguage) => void changeTarget(language)}
             />
             <label class="switch-row">
+              <span>{t('showOriginalOnHoverLabel')}</span>
+              <input
+                class="switch"
+                type="checkbox"
+                role="switch"
+                data-sakutto="show-original-on-hover"
+                checked={shownSettings.showOriginalOnHover}
+                onchange={setShowOriginalOnHover}
+              />
+            </label>
+            <label class="switch-row">
               <span>{t('videoCaptionsSetting')}</span>
               <input
                 class="switch"
@@ -1238,7 +1260,8 @@
           </section>
         {/if}
 
-        {#if showAllSitesHint && !offer && !hasAlert}
+        <!-- One access request at a time: the mail button above asks for this page first. -->
+        {#if showAllSitesHint && !offer && !hasAlert && !needsMailAccess}
           <section class="banner" data-sakutto="all-sites-hint">
             <p>
               {t('allSitesPopupHint')}<button

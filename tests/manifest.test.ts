@@ -24,6 +24,9 @@ function manifestFor(browser: 'chrome' | 'firefox'): Record<string, unknown> {
 const chromeManifest = manifestFor('chrome');
 const firefoxManifest = manifestFor('firefox');
 
+const MANIFEST_PERMISSION_RULE =
+  'install-time host permissions are forbidden for this project and must be requested at runtime via optional_host_permissions instead';
+
 describe('extension manifest', () => {
   it('uses the localized name and description', () => {
     expect(chromeManifest.name).toBe('__MSG_extensionName__');
@@ -34,7 +37,10 @@ describe('extension manifest', () => {
   });
 
   it('requests only the permissions the Chrome extension uses', () => {
-    expect(chromeManifest.permissions).toEqual([
+    expect(
+      chromeManifest.permissions,
+      `new manifest permissions are not allowed; ${MANIFEST_PERMISSION_RULE}`,
+    ).toEqual([
       'offscreen',
       'storage',
       'unlimitedStorage',
@@ -42,8 +48,22 @@ describe('extension manifest', () => {
       'scripting',
       'contextMenus',
     ]);
-    expect(chromeManifest.host_permissions).toEqual([]);
+    expect(chromeManifest.host_permissions, MANIFEST_PERMISSION_RULE).toEqual([]);
     expect(chromeManifest.optional_host_permissions).toEqual(['https://*/*', 'http://*/*']);
+  });
+
+  it('declares no static content script matches in the built manifest', () => {
+    for (const [browser, manifest] of [
+      ['Chrome', chromeManifest],
+      ['Firefox', firefoxManifest],
+    ] as const) {
+      const scripts = (manifest.content_scripts as Array<{ matches?: string[] }> | undefined) ?? [];
+      const matches = scripts.flatMap((script) => script.matches ?? []);
+      expect(
+        matches,
+        `${browser} content script matches are forbidden; ${MANIFEST_PERMISSION_RULE}`,
+      ).toEqual([]);
+    }
   });
 
   it('keeps the mail hosts as runtime optional origins, not install-time access', () => {
@@ -167,15 +187,12 @@ describe('extension manifest', () => {
 
 describe('Firefox manifest', () => {
   it('drops Chrome-only keys and pins a gecko id that cannot change after first upload', () => {
-    expect(firefoxManifest.permissions).toEqual([
-      'storage',
-      'unlimitedStorage',
-      'activeTab',
-      'scripting',
-      'contextMenus',
-    ]);
+    expect(
+      firefoxManifest.permissions,
+      `new manifest permissions are not allowed; ${MANIFEST_PERMISSION_RULE}`,
+    ).toEqual(['storage', 'unlimitedStorage', 'activeTab', 'scripting', 'contextMenus']);
     expect(firefoxManifest.permissions).not.toContain('offscreen');
-    expect(firefoxManifest.host_permissions).toEqual([]);
+    expect(firefoxManifest.host_permissions, MANIFEST_PERMISSION_RULE).toEqual([]);
     expect(firefoxManifest.optional_host_permissions).toEqual(['https://*/*', 'http://*/*']);
     expect(firefoxManifest).not.toHaveProperty('optional_permissions');
     expect(firefoxManifest).not.toHaveProperty('minimum_chrome_version');

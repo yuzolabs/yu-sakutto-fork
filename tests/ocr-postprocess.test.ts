@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { decodeCtcGreedy } from '@/engine/ocr/ctc';
-import { decodeDbProbabilityMap, orderQuad } from '@/engine/ocr/db';
+import { decodeCtcGreedy } from '@sakutto/ocr/ctc';
+import { decodeDbProbabilityMap, orderQuad } from '@sakutto/ocr/db';
 import {
   cropForRecognition,
   cropRotatedQuad,
@@ -8,16 +8,15 @@ import {
   parseInferenceNormalization,
   preprocessDetection,
   preprocessRecognition,
-} from '@/engine/ocr/image';
-import { groupReadingLines, orderTextRegions } from '@/engine/ocr/order';
-import { OcrPipeline, runOcrPipeline } from '@/engine/ocr/pipeline';
+} from '@sakutto/ocr/image';
+import { groupReadingLines, orderTextRegions, OcrPipeline, runOcrPipeline } from '@sakutto/ocr';
 import type {
   CtcOutput,
   ImageDataLike,
   OcrQuad,
   OcrTensor,
   ProbabilityMap,
-} from '@/engine/ocr/types';
+} from '@sakutto/ocr/types';
 
 function rgba(
   width: number,
@@ -70,6 +69,18 @@ function ctc(indices: readonly number[], classCount = 4, score = 0.9): CtcOutput
     data[time * classCount + classIndex] = score;
   });
   return { data, dims: [indices.length, classCount] };
+}
+
+function batchedCtc(rows: readonly (readonly number[])[], classCount = 4, score = 0.9): CtcOutput {
+  const timeSteps = Math.max(1, ...rows.map((row) => row.length));
+  const data = new Float32Array(rows.length * timeSteps * classCount);
+  data.fill(0.01);
+  rows.forEach((indices, batchIndex) => {
+    indices.forEach((classIndex, time) => {
+      data[(batchIndex * timeSteps + time) * classCount + classIndex] = score;
+    });
+  });
+  return { data, dims: [rows.length, timeSteps, classCount] };
 }
 
 describe('DB probability-map decoding', () => {
@@ -449,6 +460,14 @@ describe('reading order', () => {
 
 describe('OCR pipeline', () => {
   const detectionOptions = { unclipRatio: 0, minSize: 0, boxThreshold: 0.6 } as const;
+  const gridRectangles = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      x: 2 + (index % 10) * 7,
+      y: 2 + Math.floor(index / 10) * 8,
+      width: 4,
+      height: 5,
+      score: 0.9,
+    }));
 
   it('runs injected det/rec sessions and assembles ordered text', async () => {
     const probabilityMap = mapWithRectangles(32, 32, [
@@ -456,7 +475,6 @@ describe('OCR pipeline', () => {
       { x: 15, y: 2, width: 9, height: 5, score: 0.9 },
       { x: 2, y: 15, width: 9, height: 5, score: 0.85 },
     ]);
-    const outputs = [ctc([1]), ctc([2]), ctc([3])];
     let detectionDims: OcrTensor['dims'] | undefined;
     let recognitionHeight: number | undefined;
     const detect = vi.fn((input: OcrTensor) => {
@@ -465,7 +483,8 @@ describe('OCR pipeline', () => {
     });
     const recognize = vi.fn((input: OcrTensor) => {
       recognitionHeight = input.dims[2];
-      return outputs.shift() ?? ctc([0]);
+      expect(input.dims[0]).toBe(3);
+      return batchedCtc([[1], [2], [3]]);
     });
     const result = await runOcrPipeline(rgba(32, 32), {
       runner: { detect, recognize },
@@ -475,7 +494,7 @@ describe('OCR pipeline', () => {
 
     expect(detect).toHaveBeenCalledOnce();
     expect(detectionDims).toEqual([1, 3, 32, 32]);
-    expect(recognize).toHaveBeenCalledTimes(3);
+    expect(recognize).toHaveBeenCalledTimes(1);
     expect(recognitionHeight).toBe(48);
     expect(result.text).toBe('A B\nC');
     expect(result.regions.map((region) => region.text)).toEqual(['A', 'B', 'C']);
@@ -488,10 +507,10 @@ describe('OCR pipeline', () => {
       { x: 2, y: 2, width: 5, height: 14, score: 0.95 },
       { x: 20, y: 2, width: 5, height: 14, score: 0.9 },
     ]);
-    const recognize = vi
-      .fn()
-      .mockReturnValueOnce(ctc([1], 3))
-      .mockReturnValueOnce(ctc([2], 3));
+    const recognize = vi.fn((input: OcrTensor) => {
+      expect(input.dims[0]).toBe(2);
+      return batchedCtc([[1], [2]], 3);
+    });
     const pipeline = new OcrPipeline({
       runner: { detect: () => probabilityMap, recognize },
       dictionary: ['左', '右'],
@@ -558,64 +577,167 @@ describe('OCR pipeline', () => {
     expect(recognize).toHaveBeenCalledOnce();
   });
 
-  it('yields a macrotask before every text-box recognition', async () => {
-    const probabilityMap = mapWithRectangles(32, 16, [
-      { x: 2, y: 2, width: 8, height: 5, score: 0.95 },
-      { x: 15, y: 2, width: 8, height: 5, score: 0.9 },
-      { x: 2, y: 10, width: 8, height: 5, score: 0.85 },
-    ]);
-    const order: string[] = [];
-    const yieldBetweenRuns = vi.fn(async () => {
-      order.push('yield');
+  it('uses time-based yields for fifty boxes while still yielding during long work', async () => {
+    const probabilityMap = mapWithRectangles(72, 42, gridRectangles(50));
+    let now = 0;
+    const performanceSpy = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const timeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+    const recognize = vi.fn((input: OcrTensor) => {
+      now += 10;
+      return batchedCtc(
+        Array.from({ length: input.dims[0] }, () => [1]),
+        2,
+      );
     });
-    const detect = vi.fn(() => {
-      order.push('detect');
-      return probabilityMap;
-    });
-    const recognize = vi.fn(() => {
-      order.push('recognize');
-      return ctc([1], 2);
-    });
-    await runOcrPipeline(rgba(32, 16), {
-      runner: { detect, recognize },
-      dictionary: ['A'],
-      detection: detectionOptions,
-      yieldBetweenRuns,
-    });
+    try {
+      await runOcrPipeline(rgba(72, 42), {
+        runner: { detect: () => probabilityMap, recognize },
+        dictionary: ['A'],
+        detection: detectionOptions,
+      });
+    } finally {
+      vi.restoreAllMocks();
+    }
 
-    expect(order).toEqual([
-      'detect',
-      'yield',
-      'recognize',
-      'yield',
-      'recognize',
-      'yield',
-      'recognize',
-    ]);
-    expect(yieldBetweenRuns).toHaveBeenCalledTimes(3);
+    expect(recognize).toHaveBeenCalledTimes(7);
+    expect(timeoutSpy.mock.calls.filter(([, delay]) => delay === 0)).toHaveLength(2);
+    expect(performanceSpy).toHaveBeenCalled();
   });
 
-  it('lets queued host tasks run before the next recognition with the default yield', async () => {
-    const probabilityMap = mapWithRectangles(32, 16, [
-      { x: 2, y: 2, width: 8, height: 5, score: 0.95 },
-      { x: 15, y: 2, width: 8, height: 5, score: 0.9 },
-    ]);
+  it('lets queued host tasks run when the yield interval elapses', async () => {
+    const probabilityMap = mapWithRectangles(72, 42, gridRectangles(9));
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
     let served = false;
     setTimeout(() => {
       served = true;
     }, 0);
-    let firstRecognition = true;
     const servedBeforeLaterRecognition: boolean[] = [];
-    const recognize = vi.fn(() => {
-      if (firstRecognition) firstRecognition = false;
-      else servedBeforeLaterRecognition.push(served);
-      return ctc([1], 2);
+    let recognitionCount = 0;
+    const recognize = vi.fn((input: OcrTensor) => {
+      recognitionCount += 1;
+      if (recognitionCount === 2) servedBeforeLaterRecognition.push(served);
+      now += 25;
+      return batchedCtc(
+        Array.from({ length: input.dims[0] }, () => [1]),
+        2,
+      );
     });
-    await runOcrPipeline(rgba(32, 16), {
+    try {
+      await runOcrPipeline(rgba(72, 42), {
+        runner: { detect: () => probabilityMap, recognize },
+        dictionary: ['A'],
+        detection: detectionOptions,
+      });
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(recognize).toHaveBeenCalledTimes(2);
+    expect(servedBeforeLaterRecognition).toEqual([true]);
+  });
+
+  it('restores width-sorted batch rows to detection order and right-pads with zeros', async () => {
+    const probabilityMap = mapWithRectangles(90, 10, [
+      { x: 2, y: 2, width: 22, height: 4, score: 0.95 },
+      { x: 30, y: 2, width: 20, height: 4, score: 0.9 },
+      { x: 60, y: 2, width: 21, height: 4, score: 0.85 },
+    ]);
+    let batchedInput: OcrTensor | undefined;
+    const recognize = vi.fn((input: OcrTensor) => {
+      batchedInput = input;
+      return batchedCtc([[1], [2], [3]]);
+    });
+    const result = await runOcrPipeline(rgba(90, 10), {
+      runner: { detect: () => probabilityMap, recognize },
+      dictionary: ['A', 'B', 'C'],
+      detection: detectionOptions,
+    });
+
+    expect(recognize).toHaveBeenCalledOnce();
+    expect(batchedInput?.dims).toEqual([3, 3, 48, 264]);
+    expect(batchedInput?.data[239]).not.toBe(0);
+    expect(batchedInput?.data[240]).toBe(0);
+    expect(batchedInput?.data[263]).toBe(0);
+    expect(result.regions.map((region) => region.text)).toEqual(['C', 'A', 'B']);
+    expect(result.regions.map((region) => region.quad[0])).toEqual([
+      { x: 2, y: 2 },
+      { x: 30, y: 2 },
+      { x: 60, y: 2 },
+    ]);
+    expect(
+      result.regions.every((region) => Math.abs(region.recognitionConfidence - 0.9) < 1e-5),
+    ).toBe(true);
+  });
+
+  it('splits widely different recognition widths into separate buckets', async () => {
+    const probabilityMap = mapWithRectangles(100, 10, [
+      { x: 2, y: 2, width: 4, height: 4, score: 0.95 },
+      { x: 9, y: 2, width: 4, height: 4, score: 0.94 },
+      { x: 16, y: 2, width: 4, height: 4, score: 0.93 },
+      { x: 25, y: 2, width: 20, height: 4, score: 0.92 },
+      { x: 48, y: 2, width: 20, height: 4, score: 0.91 },
+      { x: 71, y: 2, width: 20, height: 4, score: 0.9 },
+    ]);
+    const recognize = vi.fn((input: OcrTensor) =>
+      batchedCtc(
+        Array.from({ length: input.dims[0] }, () => [1]),
+        2,
+      ),
+    );
+    await runOcrPipeline(rgba(100, 10), {
       runner: { detect: () => probabilityMap, recognize },
       dictionary: ['A'],
       detection: detectionOptions,
     });
-    expect(servedBeforeLaterRecognition).toEqual([true]);
+
+    expect(recognize.mock.calls.map(([input]) => [...input.dims])).toEqual([
+      [3, 3, 48, 48],
+      [3, 3, 48, 240],
+    ]);
+  });
+
+  it('falls back to single recognition when batched output has an unexpected shape', async () => {
+    const probabilityMap = mapWithRectangles(32, 16, [
+      { x: 2, y: 2, width: 8, height: 5, score: 0.95 },
+      { x: 15, y: 2, width: 8, height: 5, score: 0.9 },
+    ]);
+    let singleCalls = 0;
+    const recognize = vi.fn((input: OcrTensor) => {
+      if (input.dims[0] !== 1) return ctc([1], 2);
+      singleCalls += 1;
+      return ctc([1], 2);
+    });
+    const result = await runOcrPipeline(rgba(32, 16), {
+      runner: { detect: () => probabilityMap, recognize },
+      dictionary: ['A'],
+      detection: detectionOptions,
+    });
+
+    expect(singleCalls).toBe(2);
+    expect(result.regions.map((region) => region.text)).toEqual(['A', 'A']);
+  });
+
+  it('falls back to single recognition when a runner cannot execute a dynamic batch', async () => {
+    const probabilityMap = mapWithRectangles(72, 42, gridRectangles(10));
+    let batchAttempts = 0;
+    let singleCalls = 0;
+    const recognize = vi.fn((input: OcrTensor) => {
+      if (input.dims[0] !== 1) {
+        batchAttempts += 1;
+        throw new Error('recognizer only supports batch size one');
+      }
+      singleCalls += 1;
+      return ctc([1], 2);
+    });
+    const result = await runOcrPipeline(rgba(72, 42), {
+      runner: { detect: () => probabilityMap, recognize },
+      dictionary: ['A'],
+      detection: detectionOptions,
+    });
+
+    expect(batchAttempts).toBe(1);
+    expect(singleCalls).toBe(10);
+    expect(result.regions).toHaveLength(10);
+    expect(result.regions.every((region) => region.text === 'A')).toBe(true);
   });
 });

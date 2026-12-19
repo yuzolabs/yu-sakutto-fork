@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { appendFile, mkdir, readFile, rm } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { createAnalyzer } from './arxiv/analyze.ts';
 import { atomicWrite, PAPER_ID, pdfCache, sha256 } from './arxiv/cache.ts';
 import { compareRuns } from './arxiv/compare.ts';
+import { diffPlacedPageBoxes, exportAnalyzedPdf } from './arxiv/export-pdf.ts';
 import {
   errorText,
   RULES,
@@ -13,8 +14,9 @@ import {
   type PaperResult,
   type Run,
 } from './arxiv/model.ts';
-import { renderReport } from './arxiv/report.ts';
+import { renderDiffGallery, renderReport } from './arxiv/report.ts';
 import { serveDashboard } from './arxiv/server.ts';
+import { createArxivTranslator, type TranslatorMode } from './arxiv/translate.ts';
 import {
   buildExtension,
   checkoutRelease,
@@ -69,6 +71,30 @@ async function readBaseline(path: string, required: boolean): Promise<Run | null
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
+async function writeVariantPngs(
+  pdfDir: string,
+  pdfName: string,
+  pages: readonly { pageIndex: number }[],
+  pngs: readonly Uint8Array[],
+): Promise<{ first?: string; byPageIndex: Map<number, string> }> {
+  const byPageIndex = new Map<number, string>();
+  let first: string | undefined;
+  const single = pngs.length === 1;
+  for (let idx = 0; idx < pngs.length; idx++) {
+    const pngBytes = pngs[idx];
+    const pageInfo = pages[idx];
+    if (!pngBytes || !pageInfo) continue;
+    const pngName = single
+      ? pdfName.replace(/\.pdf$/u, '.png')
+      : pdfName.replace(/\.pdf$/u, `-page${pageInfo.pageIndex + 1}.png`);
+    await writeFile(join(pdfDir, pngName), pngBytes);
+    const rel = `./pdfs/${pngName}`;
+    if (!first) first = rel;
+    byPageIndex.set(pageInfo.pageIndex, rel);
+  }
+  return { ...(first ? { first } : {}), byPageIndex };
+}
+
 async function main(): Promise<number> {
   const { values } = parseArgs({
     options: {
@@ -91,6 +117,17 @@ async function main(): Promise<number> {
       'expect-pdf-sha256': { type: 'string' },
       'cleanup-repro': { type: 'string' },
       serve: { type: 'boolean' },
+      translator: { type: 'string' },
+      'server-url': { type: 'string' },
+      'server-model': { type: 'string' },
+      'server-parallel': { type: 'string' },
+      'allow-remote': { type: 'boolean' },
+      'translation-cache': { type: 'string' },
+      'export-pdf': { type: 'boolean' },
+      'export-png': { type: 'boolean' },
+      'export-changed-only': { type: 'boolean' },
+      'before-dir': { type: 'string' },
+      'after-dir': { type: 'string' },
     },
   });
   if (values.help) {
@@ -98,6 +135,10 @@ async function main(): Promise<number> {
   [--ids ID[,ID...]] [--categories SUBJECT[,SUBJECT...]] [--limit N]
   [--max-pages N | --page N] [--cache-dir DIR] [--out-dir DIR]
   [--baseline FILE] [--write-baseline FILE] [--fail-on-regression]
+  [--translator stub|local-server] [--server-url URL] [--server-model ID]
+  [--server-parallel N] [--translation-cache FILE]
+  [--export-pdf] [--export-png] [--export-changed-only]
+  [--before-dir DIR] [--after-dir DIR]
   [--sakutto-version RELEASE-TAG [--build-extension | --browser-repro]]
   [--expect-pdf-sha256 HASH] [--serve | --cleanup-repro NAME]
 
@@ -120,7 +161,21 @@ Valid arXiv IDs are versioned IDs in bench/pdf/arxiv/corpus.json.`);
     return 0;
   }
 
-  const ids = list(values.ids, '--ids');
+  const rawIds = list(values.ids, '--ids');
+  const pageById = new Map<string, number>();
+  const ids: string[] = [];
+  for (const token of rawIds) {
+    const colon = token.indexOf(':');
+    if (colon >= 0) {
+      const idPart = token.slice(0, colon);
+      const pagePart = integer(token.slice(colon + 1), '--ids');
+      if (!pagePart) throw new Error(`Invalid page in --ids token "${token}".`);
+      ids.push(idPart);
+      pageById.set(idPart, pagePart);
+    } else {
+      ids.push(token);
+    }
+  }
   const categories = list(values.categories, '--categories');
   const maxPages = integer(values['max-pages'], '--max-pages') ?? 12;
   const page = integer(values.page, '--page');
@@ -131,12 +186,40 @@ Valid arXiv IDs are versioned IDs in bench/pdf/arxiv/corpus.json.`);
   const build = values['build-extension'] === true;
   const expectedHash = values['expect-pdf-sha256'];
   const fetchOnly = values['fetch-only'] === true;
+  const translatorMode = (values.translator ?? 'stub') as TranslatorMode;
+  if (translatorMode !== 'stub' && translatorMode !== 'local-server') {
+    throw new Error('--translator must be "stub" or "local-server".');
+  }
+  const serverUrl = values['server-url'] ?? 'http://127.0.0.1:8080/v1';
+  const serverModel = values['server-model'] ?? 'plamo-3-translate-0.8b';
+  const serverParallel = integer(values['server-parallel'], '--server-parallel') ?? 4;
+  const allowRemote = values['allow-remote'] === true;
+  const translationCachePath =
+    values['translation-cache'] ??
+    (translatorMode === 'local-server'
+      ? join(root, 'bench', '.cache', 'arxiv-translations.jsonl')
+      : undefined);
+  const exportPng = values['export-png'] === true;
+  const exportPdf = values['export-pdf'] === true;
+  const exportAny = exportPdf || exportPng;
+  const exportChangedOnly = values['export-changed-only'] === true;
+  const beforeDir = values['before-dir'] ? resolve(values['before-dir']) : null;
+  const afterDir = values['after-dir'] ? resolve(values['after-dir']) : null;
+  if (beforeDir && !exportAny) {
+    throw new Error('--before-dir requires --export-pdf or --export-png.');
+  }
+  if (exportChangedOnly && !exportAny) {
+    throw new Error('--export-changed-only requires --export-pdf or --export-png.');
+  }
+  if (afterDir && version) {
+    throw new Error('Choose either --after-dir or --sakutto-version, not both.');
+  }
   if (ids.some((id) => !corpus.some((paper) => paper.id === id)))
     throw new Error('--ids must be in the fixed corpus.');
   if (categories.some((category) => !corpus.some((paper) => paper.category === category)))
     throw new Error('Unknown subject in --categories.');
-  if (page && (ids.length !== 1 || values['max-pages']))
-    throw new Error('--page requires one --ids value and no --max-pages.');
+  if (page && (ids.length !== 1 || values['max-pages'] || pageById.size > 0))
+    throw new Error('--page requires one --ids value without :PAGE and no --max-pages.');
   if ((build || browser) && (!version || (build && browser)))
     throw new Error('Choose one build mode with --sakutto-version.');
   if (build && offline)
@@ -227,17 +310,37 @@ Valid arXiv IDs are versioned IDs in bench/pdf/arxiv/corpus.json.`);
     baselineError = errorText(error);
   }
   const release = version ? await checkoutRelease(root, cache, version, offline) : null;
-  const source = release?.directory ?? root;
+  const source = release?.directory ?? afterDir ?? root;
+  const translator = await createArxivTranslator(
+    translatorMode === 'local-server'
+      ? {
+          mode: 'local-server',
+          serverUrl,
+          model: serverModel,
+          parallel: serverParallel,
+          allowRemote,
+          ...(translationCachePath ? { cachePath: resolve(translationCachePath) } : {}),
+        }
+      : { mode: 'stub' },
+  );
   let retainBuild = false;
   try {
-    const analyzer = await createAnalyzer(source);
+    const analyzer = await createAnalyzer(source, { translator, collectPlaced: exportAny });
+    const beforeAnalyzer = beforeDir
+      ? await createAnalyzer(beforeDir, { translator, collectPlaced: true })
+      : null;
+    const exportFontBytes = exportAny
+      ? new Uint8Array(await readFile(join(root, 'vendor', 'fonts', 'MPLUS1p-Regular.ttf')))
+      : null;
+    const pdfDir = exportAny ? join(out, 'pdfs') : null;
     const run: Run = {
       schema: 1,
       timestamp: new Date().toISOString(),
       sakutto: await revisionOf(source, release?.tag),
       harness: await revisionOf(root),
       selection,
-      rules: RULES,
+      rules: { ...RULES, stub: translator.ruleTag },
+      translator: translator.summary(),
       environment: {
         node: process.versions.node,
         pnpm: pnpmVersion(source),
@@ -258,7 +361,9 @@ Valid arXiv IDs are versioned IDs in bench/pdf/arxiv/corpus.json.`);
           .join('\n');
       }
     }
+    const baselineById = baseline ? new Map(baseline.papers.map((item) => [item.id, item])) : null;
     await mkdir(out, { recursive: true });
+    if (pdfDir) await mkdir(pdfDir, { recursive: true });
     const checkpoint = join(out, `${randomUUID()}.partial.ndjson`);
     for (const [index, paper] of papers.entries()) {
       const entry: PaperResult = { ...paper, hash: null, numPages: null, pages: [] };
@@ -267,7 +372,148 @@ Valid arXiv IDs are versioned IDs in bench/pdf/arxiv/corpus.json.`);
         entry.hash = hash;
         if (expectedHash && expectedHash !== hash)
           throw new Error('PDF checksum does not match the original report.');
-        Object.assign(entry, await analyzer.analyze(bytes, maxPages, page));
+        const paperPage = pageById.get(paper.id) ?? page;
+        const analyzed = await analyzer.analyze(bytes, maxPages, paperPage);
+        entry.pages = analyzed.pages;
+        entry.numPages = analyzed.numPages;
+        const changedPageSet =
+          exportChangedOnly && baselineById
+            ? (() => {
+                const prevPaper = baselineById.get(paper.id);
+                if (!prevPaper || prevPaper.hash !== hash) return null;
+                const miniCompare = compareRuns(
+                  { ...baseline!, papers: [prevPaper] },
+                  { ...run, papers: [entry] },
+                );
+                const changed = new Set(miniCompare.changes.map((c) => c.page));
+                return changed;
+              })()
+            : null;
+        const shouldExport =
+          exportAny &&
+          pdfDir &&
+          exportFontBytes &&
+          analyzed.placedPages?.length &&
+          (!exportChangedOnly || changedPageSet === null || changedPageSet.size > 0);
+        if (shouldExport && analyzed.placedPages) {
+          let afterPages =
+            changedPageSet && changedPageSet.size > 0
+              ? analyzed.placedPages.filter((p) => changedPageSet.has(p.pageIndex + 1))
+              : analyzed.placedPages;
+          let beforePages = null;
+          if (beforeAnalyzer && afterPages.length > 0) {
+            const beforeAnalyzed = await beforeAnalyzer.analyze(bytes, maxPages, paperPage);
+            if (beforeAnalyzed.placedPages?.length) {
+              const filteredBefore =
+                changedPageSet && changedPageSet.size > 0
+                  ? beforeAnalyzed.placedPages.filter((p) => changedPageSet.has(p.pageIndex + 1))
+                  : beforeAnalyzed.placedPages;
+              const beforeByIndex = new Map(filteredBefore.map((item) => [item.pageIndex, item]));
+              const afterByIndex = new Map(afterPages.map((item) => [item.pageIndex, item]));
+              const nextAfterPages = afterPages.map((item) => ({ ...item }));
+              const nextBeforePages = filteredBefore.map((item) => ({ ...item }));
+              for (const afterEntry of nextAfterPages) {
+                const beforeEntry = nextBeforePages.find(
+                  (item) => item.pageIndex === afterEntry.pageIndex,
+                );
+                if (!beforeEntry) continue;
+                const { beforeHighlights, afterHighlights } = diffPlacedPageBoxes(
+                  beforeByIndex.get(afterEntry.pageIndex)?.placed ?? [],
+                  afterByIndex.get(afterEntry.pageIndex)?.placed ?? [],
+                );
+                beforeEntry.highlights = beforeHighlights;
+                afterEntry.highlights = afterHighlights;
+              }
+              afterPages = nextAfterPages;
+              beforePages = nextBeforePages;
+            }
+          }
+
+          if (afterPages.length > 0) {
+            const suffix = paperPage ? `-p${paperPage}` : '';
+            const afterName = `${paper.id}${suffix}-after.pdf`;
+            const afterPdf = await exportAnalyzedPdf({
+              sourceBytes: bytes,
+              pages: afterPages,
+              fontBytes: exportFontBytes,
+              coverOf: analyzer.coverPaintLayout,
+              title: `${paper.id} (after)`,
+            });
+            entry.exportedPdf = {};
+            if (exportPdf) {
+              await writeFile(join(pdfDir, afterName), afterPdf);
+              entry.exportedPdf.after = `./pdfs/${afterName}`;
+            }
+
+            let afterPngByPage = new Map<number, string>();
+            if (exportPng) {
+              const { renderPdfToPngs } = await import('./arxiv/render-pdf-png.ts');
+              const afterPngs = await renderPdfToPngs({ root, pdfBytes: afterPdf });
+              const written = await writeVariantPngs(pdfDir, afterName, afterPages, afterPngs);
+              if (written.first) entry.exportedPdf.afterPng = written.first;
+              afterPngByPage = written.byPageIndex;
+            }
+
+            let beforePngByPage = new Map<number, string>();
+            if (beforeAnalyzer && beforePages?.length) {
+              const beforeName = `${paper.id}${suffix}-before.pdf`;
+              const beforePdf = await exportAnalyzedPdf({
+                sourceBytes: bytes,
+                pages: beforePages,
+                fontBytes: exportFontBytes,
+                coverOf: beforeAnalyzer.coverPaintLayout,
+                title: `${paper.id} (before)`,
+              });
+              if (exportPdf) {
+                await writeFile(join(pdfDir, beforeName), beforePdf);
+                entry.exportedPdf.before = `./pdfs/${beforeName}`;
+              }
+
+              if (exportPng) {
+                const { renderPdfToPngs } = await import('./arxiv/render-pdf-png.ts');
+                const beforePngs = await renderPdfToPngs({ root, pdfBytes: beforePdf });
+                const written = await writeVariantPngs(pdfDir, beforeName, beforePages, beforePngs);
+                beforePngByPage = written.byPageIndex;
+                const firstPaired = afterPages.find(
+                  (item) =>
+                    beforePngByPage.has(item.pageIndex) && afterPngByPage.has(item.pageIndex),
+                );
+                if (firstPaired) {
+                  const beforeFirst = beforePngByPage.get(firstPaired.pageIndex);
+                  const afterFirst = afterPngByPage.get(firstPaired.pageIndex);
+                  if (beforeFirst && afterFirst) {
+                    entry.exportedPdf.beforePng = beforeFirst;
+                    entry.exportedPdf.afterPng = afterFirst;
+                  }
+                }
+              }
+
+              const beforePageByIndex = new Map(beforePages.map((item) => [item.pageIndex, item]));
+              const diffPages = afterPages
+                .map((afterPage) => {
+                  const beforePage = beforePageByIndex.get(afterPage.pageIndex);
+                  const beforeChanges = beforePage?.highlights?.length ?? 0;
+                  const afterChanges = afterPage.highlights?.length ?? 0;
+                  const beforePng = beforePngByPage.get(afterPage.pageIndex);
+                  const afterPng = afterPngByPage.get(afterPage.pageIndex);
+                  return {
+                    page: afterPage.pageIndex + 1,
+                    ...(exportPdf
+                      ? { beforePdf: `./pdfs/${beforeName}`, afterPdf: `./pdfs/${afterName}` }
+                      : {}),
+                    ...(beforePng ? { beforePng } : {}),
+                    ...(afterPng ? { afterPng } : {}),
+                    beforeChanges,
+                    afterChanges,
+                  };
+                })
+                .filter((item) => item.beforeChanges > 0 || item.afterChanges > 0);
+              if (diffPages.length > 0) {
+                entry.exportedPdf.pages = diffPages;
+              }
+            }
+          }
+        }
         if (browser && run.build && page && !entry.pages.some((item) => 'error' in item)) {
           const { browserRepro } = await import('./arxiv/browser.ts');
           try {
@@ -287,6 +533,7 @@ Valid arXiv IDs are versioned IDs in bench/pdf/arxiv/corpus.json.`);
       if ((index + 1) % 25 === 0 || index + 1 === papers.length)
         console.log(`${index + 1}/${papers.length} papers inspected`);
     }
+    run.translator = translator.summary();
     const comparison = baseline ? compareRuns(baseline, run) : null;
     const incompatible =
       (comparison?.status === 'incompatible' &&
@@ -299,6 +546,13 @@ Valid arXiv IDs are versioned IDs in bench/pdf/arxiv/corpus.json.`);
       json({ baseline: baseline ? { ...baseline, papers: [] } : null, comparison }),
     );
     await atomicWrite(join(out, 'index.html'), await renderReport(run));
+    const hasDiffGallery = run.papers.some((paper) =>
+      paper.exportedPdf?.pages?.some((item) => item.beforePng && item.afterPng),
+    );
+    if (hasDiffGallery) {
+      await atomicWrite(join(out, 'diff.html'), renderDiffGallery(run));
+      console.log(`Diff gallery: ${join(out, 'diff.html')}`);
+    }
     await rm(checkpoint, { force: true });
     console.log(`Dashboard: ${join(out, 'index.html')}`);
     if (run.executionError) console.error(run.executionError);
@@ -310,6 +564,7 @@ Valid arXiv IDs are versioned IDs in bench/pdf/arxiv/corpus.json.`);
     if (saveBaseline && saveBaseline !== latest) await atomicWrite(saveBaseline, json(run));
     return 0;
   } finally {
+    await translator.dispose();
     if (!retainBuild && release)
       await release
         .cleanup()

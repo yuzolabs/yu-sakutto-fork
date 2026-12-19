@@ -4,8 +4,8 @@ import {
   cleanModelOutput,
   sanitizeGlossary,
   TRANSLATION_STOP_TOKENS,
-} from '@/engine/prompt/pfml3';
-import { EngineError } from '@/engine/errors';
+} from '@sakutto/core/engine/prompt/pfml3';
+import { EngineError } from '@sakutto/core/engine/errors';
 
 const BASIC_EN = (text: string): string =>
   `<|plamo:tag|>dataset<|plamo:msg|>translation<|plamo:tag|>input<|plamo:msg|>${text}` +

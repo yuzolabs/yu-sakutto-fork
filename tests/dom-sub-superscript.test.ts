@@ -149,6 +149,27 @@ describe('subscript and superscript placeholders', () => {
     expect(script?.nextSibling?.nodeValue ?? '').toContain('OH');
   });
 
+  it('keeps the base of a linked formula after a space in a plain fallback', () => {
+    const block = paragraph(
+      '<p>Water holds CH<sup>4</sup> <a href="#co">CO<sub>2</sub></a> today.</p>',
+    );
+    const before = block.innerHTML;
+    const model = buildSegment(block);
+    if (!model) throw new Error('missing segment');
+    const created: Text[] = [];
+
+    // The model dropped every tag. The text between the two scripts is ` CO`, and the
+    // space before the link is a slot of its own that holds only whitespace.
+    const answer = '水には CH4 CO2 が今日あります。';
+    applyTranslation(model, answer, created);
+
+    expect(block.textContent).toBe(answer);
+    expect(block.querySelector('a')?.textContent).toBe('CO2');
+
+    restoreSegment(model, created);
+    expect(block.innerHTML).toBe(before);
+  });
+
   it('rejects a translation that drops a script placeholder', () => {
     const block = paragraph('<p>Methanol is CH<span class="NLM_sub">3</span>OH in water.</p>');
     const model = buildSegment(block);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PLAN_CONFIG, planWork } from '@/engine/text/plan';
-import { completionTokenBudget, estimateTokens } from '@/engine/text/tokens';
-import type { TranslateSegment } from '@/engine/types';
+import { DEFAULT_PLAN_CONFIG, planWork } from '@sakutto/core/engine/text/plan';
+import { completionTokenBudget, estimateTokens } from '@sakutto/core/engine/text/tokens';
+import type { TranslateSegment } from '@sakutto/core/engine/types';
 
 function segments(...texts: string[]): TranslateSegment[] {
   return texts.map((text, index) => ({ id: `s${String(index)}`, text }));
@@ -42,6 +42,21 @@ describe('translation planning', () => {
     expect(items).toHaveLength(1);
     expect(items[0]?.kind).toBe('batch');
     expect(items[0]).toMatchObject({ text: 'Sign in\nSettings\nLearn more' });
+  });
+
+  it('does not pack a piece the caller split deliberately', () => {
+    const pieces = [
+      { id: 'pdf-block#0', text: 'First piece.', noBatch: true },
+      { id: 'other-block', text: 'Between blocks.' },
+      { id: 'pdf-block#1', text: 'Second piece.', noBatch: true },
+    ];
+
+    const items = planWork(pieces);
+
+    expect(items.map((item) => item.kind)).toEqual(['single', 'single', 'single']);
+    expect(items[0]).toMatchObject({ segment: { id: 'pdf-block#0' } });
+    expect(items[1]).toMatchObject({ segment: { id: 'other-block' } });
+    expect(items[2]).toMatchObject({ segment: { id: 'pdf-block#1' } });
   });
 
   it('gives each paragraph-sized segment a prompt of its own', () => {

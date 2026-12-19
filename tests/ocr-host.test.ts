@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AssetManager } from '@/engine/model/asset-manager';
+import { AssetManager } from '@sakutto/models/asset-manager';
 import { OcrHost, type OcrRuntimeLike } from '@/engine/ocr/host';
-import type { OcrTier } from '@/engine/ocr/catalog';
-import { sha256Hex } from '@/engine/model/sha256';
+import type { OcrTier } from '@sakutto/models/ocr-catalog';
+import { sha256Hex } from '@sakutto/core/engine/model/sha256';
 import { MemoryFileStore, bytesOf } from './support/fakes';
 
 const empty = {

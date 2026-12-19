@@ -1,0 +1,91 @@
+{
+  "name": "@sakutto/core",
+  "version": "1.15.1",
+  "type": "module",
+  "description": "Runtime-independent PLaMo translation pipeline for Sakutto: prompts, batching, scheduling, caching, and a local-server runtime.",
+  "keywords": [
+    "sakutto",
+    "translation",
+    "plamo",
+    "pfml3",
+    "llm",
+    "local-first",
+    "typescript"
+  ],
+  "homepage": "https://github.com/yuzolabs/yu-sakutto-fork/tree/main/packages/core",
+  "bugs": {
+    "url": "https://github.com/yuzolabs/yu-sakutto-fork/issues"
+  },
+  "license": "MIT",
+  "author": "jammaru",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./errors": "./src/errors.ts",
+    "./hash": "./src/hash.ts",
+    "./runtime": "./src/runtime.ts",
+    "./server": "./src/server.ts",
+    "./engine/cache/cache": "./src/engine/cache/cache.ts",
+    "./engine/cache/caching-engine": "./src/engine/cache/caching-engine.ts",
+    "./engine/cache/key": "./src/engine/cache/key.ts",
+    "./engine/cache/store": "./src/engine/cache/store.ts",
+    "./engine/errors": "./src/engine/errors.ts",
+    "./engine/in-browser/backend": "./src/engine/in-browser/backend.ts",
+    "./engine/in-browser/engine": "./src/engine/in-browser/engine.ts",
+    "./engine/local-server/client": "./src/engine/local-server/client.ts",
+    "./engine/local-server/runtime": "./src/engine/local-server/runtime.ts",
+    "./engine/local-server/url": "./src/engine/local-server/url.ts",
+    "./engine/model/sha256": "./src/engine/model/sha256.ts",
+    "./engine/prompt/pfml3": "./src/engine/prompt/pfml3.ts",
+    "./engine/queue/chunk-stream": "./src/engine/queue/chunk-stream.ts",
+    "./engine/queue/priority-queue": "./src/engine/queue/priority-queue.ts",
+    "./engine/queue/scheduler": "./src/engine/queue/scheduler.ts",
+    "./engine/text/degenerate": "./src/engine/text/degenerate.ts",
+    "./engine/text/plan": "./src/engine/text/plan.ts",
+    "./engine/text/sanitize": "./src/engine/text/sanitize.ts",
+    "./engine/text/sentences": "./src/engine/text/sentences.ts",
+    "./engine/text/tokens": "./src/engine/text/tokens.ts",
+    "./engine/types": "./src/engine/types.ts",
+    "./shared/glossary": "./src/shared/glossary.ts",
+    "./shared/languages": "./src/shared/languages.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./server": {
+        "types": "./dist/server.d.ts",
+        "import": "./dist/server.js"
+      },
+      "./errors": {
+        "types": "./dist/errors.d.ts",
+        "import": "./dist/errors.js"
+      },
+      "./hash": {
+        "types": "./dist/hash.d.ts",
+        "import": "./dist/hash.js"
+      },
+      "./runtime": {
+        "types": "./dist/runtime.d.ts",
+        "import": "./dist/runtime.js"
+      }
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yuzolabs/yu-sakutto-fork.git",
+    "directory": "packages/core"
+  }
+}

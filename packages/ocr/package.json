@@ -1,0 +1,66 @@
+{
+  "name": "@sakutto/ocr",
+  "version": "1.15.1",
+  "type": "module",
+  "description": "Pure PP-OCRv6 pipeline on the zero-dependency WarpOCR engine for Sakutto.",
+  "keywords": [
+    "sakutto",
+    "ocr",
+    "pp-ocrv6",
+    "warpocr",
+    "webgpu",
+    "image",
+    "typescript"
+  ],
+  "homepage": "https://github.com/yuzolabs/yu-sakutto-fork/tree/main/packages/ocr",
+  "bugs": {
+    "url": "https://github.com/yuzolabs/yu-sakutto-fork/issues"
+  },
+  "license": "MIT",
+  "author": "jammaru",
+  "engines": {
+    "node": ">=20.3.0"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./web": "./src/web.ts",
+    "./ctc": "./src/ctc.ts",
+    "./db": "./src/db.ts",
+    "./image": "./src/image.ts",
+    "./order": "./src/order.ts",
+    "./pipeline": "./src/pipeline.ts",
+    "./preprocess": "./src/preprocess.ts",
+    "./types": "./src/types.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./web": {
+        "types": "./dist/web.d.ts",
+        "import": "./dist/web.js"
+      },
+      "./assets/*": "./dist/assets/*"
+    }
+  },
+  "dependencies": {
+    "@sakutto/core": "workspace:*",
+    "@sakutto/models": "workspace:*",
+    "warpocr": "^0.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yuzolabs/yu-sakutto-fork.git",
+    "directory": "packages/ocr"
+  }
+}

@@ -35,7 +35,6 @@ if (real) {
   // those generated public assets must be present in a clean CI checkout too.
   await run('node', ['scripts/sync-pdfjs.mjs']);
   await run('node', ['scripts/sync-export-font.mjs']);
-  await run('node', ['scripts/sync-ocr-runtime.mjs']);
   await run(pnpm, ['exec', 'wxt', 'build']);
 }
 

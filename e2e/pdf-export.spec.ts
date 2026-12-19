@@ -83,10 +83,21 @@ test.describe('translated PDF download in real Chromium', () => {
       try {
         expect(document.numPages).toBeGreaterThan(0);
         const first = (await document.getPage(1)) as {
-          getTextContent(): Promise<{ items: Array<{ str?: string }> }>;
+          getViewport(options: { scale: number }): { height: number };
+          getTextContent(): Promise<{ items: Array<{ str?: string; transform?: number[] }> }>;
         };
-        const text = (await first.getTextContent()).items.map((item) => item.str ?? '').join('');
+        const { items } = await first.getTextContent();
+        const text = items.map((item) => item.str ?? '').join('');
         expect(text).toContain('§ja§');
+        const { height } = first.getViewport({ scale: 1 });
+        expect(
+          items.some(
+            (item) =>
+              item.str?.includes('§ja§') &&
+              (item.transform?.[4] ?? 0) > 8 &&
+              height - (item.transform?.[5] ?? height) > 8,
+          ),
+        ).toBe(true);
       } finally {
         await document.loadingTask.destroy();
       }

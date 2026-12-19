@@ -1,7 +1,8 @@
 import type { PageEngine } from '@/dom/session';
-import { isBrokenTranslation } from '@/engine/text/degenerate';
-import { hasTranslatableText, isInvisibleRunawayOutput } from '@/engine/text/sanitize';
-import type { Formality, GlossaryEntry, TranslationChunk } from '@/engine/types';
+import { isAbortError } from '@sakutto/core/engine/errors';
+import { isBrokenTranslation } from '@sakutto/core/engine/text/degenerate';
+import { hasTranslatableText, isInvisibleRunawayOutput } from '@sakutto/core/engine/text/sanitize';
+import type { Formality, GlossaryEntry, TranslationChunk } from '@sakutto/core/engine/types';
 import { cuesInWindow, type CaptionCue } from './cues';
 import { cleanCaptionForMode, cleanCaptionSource } from './text-cleanup';
 import { numericLexemes, protectCaptionNumerics, restoreCaptionNumerics } from './vod-json3';
@@ -44,13 +45,18 @@ interface CacheEntry {
   translation: string;
 }
 
+/** A preempted engine run is not a terminal failure; the cue may be submitted again. */
+export type CaptionTranslationResult = string | null | { readonly aborted: true };
+
 /**
  * Translates caption lines through the shared page engine. Failed or degenerate output
  * is not cached and the caller shows the original cue instead.
  */
 export class CaptionTranslator {
   private readonly cache = new Map<string, CacheEntry>();
-  private readonly inflight = new Map<string, Promise<string | null>>();
+  /** Source shown when numeric restoration fails; deliberately separate from the cache. */
+  private readonly fallbacks = new Map<string, string>();
+  private readonly inflight = new Map<string, Promise<CaptionTranslationResult>>();
   private readonly inflightPriorities = new Map<string, number>();
   private readonly controllers = new Map<string, AbortController>();
   private seekGeneration = 0;
@@ -71,6 +77,14 @@ export class CaptionTranslator {
     return this.cache.get(this.cacheKey(text, options))?.translation;
   }
 
+  /**
+   * A non-cached source fallback for a translation the engine could not trust.
+   * VOD display can show it without making English look like a cached translation.
+   */
+  getFallback(text: string, options: CaptionTranslateOptions): string | undefined {
+    return this.fallbacks.get(this.cacheKey(text, options));
+  }
+
   hasInflight(text: string, options: CaptionTranslateOptions): boolean {
     return this.inflight.has(this.cacheKey(text, options));
   }
@@ -78,6 +92,7 @@ export class CaptionTranslator {
   clear(): void {
     this.seek();
     this.cache.clear();
+    this.fallbacks.clear();
   }
 
   seek(): void {
@@ -102,6 +117,20 @@ export class CaptionTranslator {
     options: CaptionTranslateOptions,
     priority: number,
   ): Promise<string | null> {
+    const result = await this.translateCueResult(cue, options, priority);
+    return typeof result === 'string' ? result : null;
+  }
+
+  /**
+   * Same request/coalescing as {@link translateCue}, but preserves a preemption as
+   * `{ aborted: true }`. The VOD scheduler can then retry the cue instead of marking
+   * it terminally failed and leaving English on screen until a seek.
+   */
+  async translateCueResult(
+    cue: CaptionCue,
+    options: CaptionTranslateOptions,
+    priority: number,
+  ): Promise<CaptionTranslationResult> {
     // Normalise exactly once: the key, the prompt and the cached entry all use
     // this same source string, even when ingestion has not cleaned it yet.
     const source = cleanCaptionSource(cue.text, options.asr === true);
@@ -150,7 +179,11 @@ export class CaptionTranslator {
    * engine slot while the new playhead line waits behind it.
    */
   retainTexts(texts: readonly string[], options: CaptionTranslateOptions): void {
-    const keep = new Set(texts.map((text) => this.cacheKey(text, options)));
+    this.retainEntries(texts.map((text) => ({ text, options })));
+  }
+
+  retainEntries(entries: readonly { text: string; options: CaptionTranslateOptions }[]): void {
+    const keep = new Set(entries.map((entry) => this.cacheKey(entry.text, entry.options)));
     for (const [key, controller] of [...this.controllers.entries()]) {
       if (keep.has(key)) continue;
       controller.abort();
@@ -174,7 +207,7 @@ export class CaptionTranslator {
   prefetch(
     cues: readonly CaptionCue[],
     timeMs: number,
-    options: CaptionTranslateOptions,
+    options: CaptionTranslateOptions | ((cue: CaptionCue) => CaptionTranslateOptions),
     tier: 'g' | 'c8' | 'c4' | 'c1' | null,
     playbackRate = 1,
     skipIds: ReadonlySet<string> = new Set(),
@@ -188,9 +221,10 @@ export class CaptionTranslator {
     );
     for (const cue of upcoming) {
       if (skipIds.has(cue.id)) continue;
-      if (this.getCached(cue.text, options) !== undefined) continue;
-      if (this.inflight.has(this.cacheKey(cue.text, options))) continue;
-      void this.translateCue(cue, options, CAPTION_PREFETCH_PRIORITY);
+      const cueOptions = typeof options === 'function' ? options(cue) : options;
+      if (this.getCached(cue.text, cueOptions) !== undefined) continue;
+      if (this.inflight.has(this.cacheKey(cue.text, cueOptions))) continue;
+      void this.translateCue(cue, cueOptions, CAPTION_PREFETCH_PRIORITY);
     }
   }
 
@@ -200,7 +234,7 @@ export class CaptionTranslator {
     options: CaptionTranslateOptions,
     priority: number,
     signal: AbortSignal,
-  ): Promise<string | null> {
+  ): Promise<CaptionTranslationResult> {
     // `source` was normalised once by translateCue; never clean it a second time.
     if (signal.aborted || !hasTranslatableText(source)) return null;
     let output = '';
@@ -225,7 +259,11 @@ export class CaptionTranslator {
         output = next.text;
         if (next.error) failed = true;
       }
-    } catch {
+    } catch (error) {
+      // The engine aborts our controller when a playhead request preempts ordinary
+      // work. That is recoverable: report it separately from a real failure so the
+      // VOD scheduler can submit the cue again.
+      if (!signal.aborted && isAbortError(error)) return { aborted: true };
       return null;
     }
     // Safety net for engines that echo structural tokens or tags in their output.
@@ -235,12 +273,12 @@ export class CaptionTranslator {
     if (options.preserveNumbers === true && numericLexemes(source).length > 0) {
       const restored = restoreCaptionNumerics(cleaned, source);
       if (restored === null) {
-        // Hostile numeric output is never cached or displayed. The exact source is a
-        // safe fallback and prevents a corrupt result from being requested repeatedly.
-        if (!signal.aborted) {
-          this.cache.set(this.cacheKey(source, options), { translation: source });
-        }
-        return signal.aborted ? null : source;
+        // Hostile numeric output is never cached. Showing the exact source here is a
+        // safe fallback, but caching it would make English look like a translation
+        // forever; keep it in a display-only map so a later attempt can still succeed.
+        if (signal.aborted) return null;
+        this.fallbacks.set(this.cacheKey(source, options), source);
+        return source;
       }
       translated = restored;
     }
@@ -248,7 +286,9 @@ export class CaptionTranslator {
       return null;
     }
     if (signal.aborted) return null;
-    this.cache.set(this.cacheKey(source, options), { translation: translated });
+    const key = this.cacheKey(source, options);
+    this.fallbacks.delete(key);
+    this.cache.set(key, { translation: translated });
     return translated;
   }
 }

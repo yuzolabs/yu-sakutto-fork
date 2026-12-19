@@ -38,10 +38,12 @@ import {
 import { readFolderGrantPending } from '@/shared/folder-grant-pending';
 import { syncCaptionCustomContentScripts } from '@/captions/register-custom';
 import { deleteStoredPdf } from '@/background/pdf-store';
+import { openStoredPdf } from '@/background/pdf-actions';
 import {
   isPdfForgetRequest,
   isPdfInspectRequest,
   isPdfOpenRequest,
+  isPdfOpenStoredRequest,
   type PdfInspectResult,
   type PdfOpenResult,
 } from '@/shared/pdf';
@@ -55,15 +57,20 @@ import { settleCaptionEnableIntent } from '@/captions/sites';
 import { hasAllSitesAccess, syncAllSitesContentScripts } from '@/dom/all-sites';
 import { settleMailEnableIntent, syncMailContentScripts } from '@/dom/mail-sites';
 import { grantOriginsFor } from '@/dom/sites';
-import type { ModelId } from '@/engine/model/catalog';
-import { OCR_TIER_CATALOG, type OcrTier } from '@/engine/ocr/catalog';
-import type { AssetStatus } from '@/engine/model/asset';
+import type { ModelId } from '@sakutto/models/catalog';
+import { OCR_TIER_CATALOG, type OcrTier } from '@sakutto/models/ocr-catalog';
+import type { AssetStatus } from '@sakutto/models/asset';
 import { normalizeSelectedModelId } from '@/engine/model/selection';
 import { hasLicenseConsent } from '@/shared/agreement';
 import type { EngineCapabilities } from '@/shared/capabilities';
 import { isEngineCapabilities } from '@/shared/capabilities';
 import { pageReadPlayerResponse } from '@/captions/youtube';
-import { pageFetchTimedtext, resolveCaptionFetchUrl } from '@/captions/timedtext';
+import {
+  isTimedtextFetchResult,
+  pageFetchTimedtext,
+  resolveCaptionFetchUrl,
+  TIMEDTEXT_PROOF_WAIT_MS,
+} from '@/captions/timedtext';
 import {
   isCacheClearRequest,
   isCaptionPlayerResponseRequest,
@@ -413,14 +420,16 @@ export default defineBackground(() => {
           target: { tabId },
           world: 'MAIN',
           func: pageFetchTimedtext,
-          args: [resolved],
+          args: [resolved, TIMEDTEXT_PROOF_WAIT_MS, true],
         })
         .then(
           (results) => {
             const value = results[0]?.result;
-            sendResponse(typeof value === 'string' ? value : '');
+            if (isTimedtextFetchResult(value)) sendResponse(value);
+            else if (typeof value === 'string') sendResponse({ body: value, proof: true });
+            else sendResponse({ body: '', proof: false });
           },
-          () => sendResponse(''),
+          () => sendResponse({ body: '', proof: false }),
         );
       return true;
     }
@@ -448,6 +457,11 @@ export default defineBackground(() => {
         const pdf = tab ? await tabServesPdf({ id: tab.id, url: tab.url }) : false;
         sendResponse({ pdf } satisfies PdfInspectResult);
       })();
+      return true;
+    }
+
+    if (isPdfOpenStoredRequest(message)) {
+      void openStoredPdf(message.id).then(sendResponse);
       return true;
     }
 

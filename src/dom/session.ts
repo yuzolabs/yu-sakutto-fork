@@ -1,5 +1,5 @@
-import { hasTranslatableText } from '@/engine/text/sanitize';
-import { estimateTokens } from '@/engine/text/tokens';
+import { hasTranslatableText } from '@sakutto/core/engine/text/sanitize';
+import { estimateTokens } from '@sakutto/core/engine/text/tokens';
 import {
   coveredBlocks,
   formatRate,
@@ -10,22 +10,28 @@ import {
   type PageRates,
   type ThroughputSample,
 } from './throughput';
-import { DEFAULT_BATCHING } from '@/engine/text/plan';
+import { DEFAULT_BATCHING } from '@sakutto/core/engine/text/plan';
 import {
   chunkForTranslation,
+  chunkPlainTextForTranslation,
   hasSentenceTerminator,
   joinTranslatedSentences,
   sentenceSpans,
-} from '@/engine/text/sentences';
-import { PriorityQueue } from '@/engine/queue/priority-queue';
+} from '@sakutto/core/engine/text/sentences';
+import { PriorityQueue } from '@sakutto/core/engine/queue/priority-queue';
 import {
   isAbortError,
   isFolderPermissionError,
   isLocalServerError,
   isModelChangedError,
-} from '@/engine/errors';
-import type { EngineKind, GlossaryEntry, TranslateOptions, TranslationChunk } from '@/engine/types';
-import { glossaryKey, mergeGlossary } from '@/shared/glossary';
+} from '@sakutto/core/engine/errors';
+import type {
+  EngineKind,
+  GlossaryEntry,
+  TranslateOptions,
+  TranslationChunk,
+} from '@sakutto/core/engine/types';
+import { glossaryKey, mergeGlossary } from '@sakutto/core/shared/glossary';
 import {
   chooseTargetLanguage,
   effectivePageTarget,
@@ -50,6 +56,8 @@ import {
   type PlainTextBreakMap,
 } from '@/shared/plain-text-line-breaks';
 import { canonicalPageLanguage, isAlreadyTargetLanguage, languageOf } from './detect';
+import { FrameWindowListener } from './frame-windows';
+import { SELECTION_REPLACE_ATTR, replaceRangeText } from './selection-replace';
 import {
   collectDocuments,
   collectShadowRoots,
@@ -63,6 +71,9 @@ import {
   isSubSuperscript,
   isTranslationExcluded,
   isTypedTextSelection,
+  newRepeatedRowCache,
+  resetRepeatedRowCache,
+  type RepeatedRowCache,
 } from './blocks';
 import {
   caretAtViewportPoint,
@@ -86,8 +97,18 @@ import {
   type PageProgressSurface,
   type ProgressPillState,
 } from './progress-pill';
-import { assessTranslation, stripPlaceholderTokens } from './placeholders';
-import { compactPlaceholders, type PlaceholderWire, type WirePiece } from './placeholder-wire';
+import { githubCommentForBlock, isGitHubCodeFileView, previousCodeRow } from './github-code';
+import {
+  assessTranslation,
+  stripPlaceholderTokens,
+  stripPlaceholderTokensNotInSource,
+} from './placeholders';
+import {
+  compactPlaceholders,
+  restoreDroppedPieces,
+  type PlaceholderWire,
+  type WirePiece,
+} from './placeholder-wire';
 import {
   bandForRect,
   contentKind,
@@ -111,6 +132,7 @@ import {
 import {
   allSlots,
   buildSegment,
+  isCurrentGitHubComment,
   placeholderIds,
   visibleOriginal,
   type SegmentModel,
@@ -124,11 +146,14 @@ const PACK_TOKEN_LIMIT = DEFAULT_BATCHING.maxBatchTokens;
 const PACK_SEGMENT_TOKENS = DEFAULT_BATCHING.maxSegmentTokens;
 /** How many blocks one packed completion may carry. */
 const MAX_BATCH_SEGMENTS = 8;
+/** Keep visible batches narrower on parallel tiers so viewport lines fan out across slots. */
+const MAX_VISIBLE_BATCH_SEGMENTS = 4;
 /** Placeholder tags one packed request may carry before the line match gets unreliable. */
 const MAX_BATCH_PLACEHOLDERS = 16;
 /** How far behind the head of the queue a block may sit and still join its request. */
-const PACK_PRIORITY_SLACK = 24;
-const SLICE_SIZE = 24;
+const PACK_PRIORITY_SLACK = 10;
+const SLICE_SIZE = 64;
+const SLICE_BUDGET_MS = 8;
 const MAX_PAGE_FAILURES = 2;
 /**
  * How many viewport blocks stream their tokens before their first sentence ends. Only
@@ -151,6 +176,20 @@ const SELECTION_SETTLE_MS = 48;
 const POINTER_RELEASE_WINDOW_MS = 80;
 /** Selections larger than this bound skip the already-translated check and prefetch. */
 const MAX_SELECTION_SCAN_NODES = 512;
+/**
+ * A block whose source text changes at least CHURN_THRESHOLD times within CHURN_WINDOW_MS
+ * (such as a live clock or counter) is treated as a moving widget and muted from retranslation
+ * until it stays quiet for CHURN_SETTLE_MS.
+ */
+const CHURN_WINDOW_MS = 15_000;
+const CHURN_THRESHOLD = 3;
+const CHURN_SETTLE_MS = 10_000;
+/**
+ * A page that immediately writes the original source text back after our paint (such as a
+ * DOM-owning MutationObserver) triggers a revert within this window, whereas a periodic
+ * re-render (e.g. every few seconds) stays outside it and keeps repainting from cache.
+ */
+const REVERT_WINDOW_MS = 500;
 /**
  * Defensive deduplication for duplicate native command delivery. Toggle would otherwise
  * translate and immediately restore, which looks like the shortcut doing nothing.
@@ -181,6 +220,19 @@ function isTypingShortcutTarget(event: KeyboardEvent): boolean {
  * for every finished segment. Each count walks every translated character.
  */
 const TOKEN_RECOUNT_MS = 250;
+
+/**
+ * Progress is a few visual observations per second too. Hot completion paths only mark it
+ * dirty inside this window; user actions, errors and the final idle state publish at once.
+ */
+const STATE_PUBLISH_MS = 250;
+
+/**
+ * The hidden bench payload carries every block trace, so rewriting it for every block is
+ * quadratic on a long page. First milestones and the final snapshot are written at once;
+ * ordinary completions coalesce into about one snapshot a second.
+ */
+const PERF_WRITE_MS = 1_000;
 
 export interface PageEngine {
   translate(
@@ -219,10 +271,17 @@ export interface SessionPreferences {
   targetExplicit: boolean;
   form: Formality;
   display: 'replace' | 'bilingual';
+  githubCodeCommentsOnly?: boolean;
   /** Percent text size for the hover, selection, and status popups. */
   popupSize?: number;
   /** Selection popup width in em at 100% scale; `0` or missing means automatic width. */
   popupWidth?: number;
+  /** False hides normal page progress; action and error states still use the bar. */
+  showPageBar?: boolean;
+  /** Shows the original-text tooltip on hover in replace view; missing means off. */
+  showOriginalOnHover?: boolean;
+  /** Show a selection translation over the highlighted text instead of in the popup. */
+  selectionReplace?: boolean;
   /** How source line breaks are reflected in a selection translation. Missing means `none`. */
   plainTextLineBreaks?: PlainTextLineBreakMode;
   /** How a finished page block appears in replace mode. Missing means `stream`. */
@@ -260,7 +319,7 @@ export interface PageViewState {
   scope: string;
 }
 
-type LiveState = 'idle' | 'queued' | 'running' | 'done';
+type LiveState = 'idle' | 'deferred' | 'queued' | 'running' | 'done';
 type LiveRole = 'page' | 'selection';
 
 interface Live {
@@ -306,6 +365,16 @@ interface Live {
    */
   sentenceShownParts?: string[];
   /**
+   * A retry dropped the high-water marks of sentences that are still on the page. They
+   * belong to the abandoned attempt, not to the one that is streaming now.
+   */
+  abandonedShown?: boolean;
+  /**
+   * Incremented when an attempt is abandoned or discarded, so a deferred write queued in
+   * `Revealer` by the old attempt cannot paint over the page or clear `abandonedShown`.
+   */
+  paintAttempt?: number;
+  /**
    * Paint generation that wrote this block's first decoded chunk. A display switch
    * invalidates that generation, so a later queued paint cannot write another partial
    * first chunk after resetLive() cleared the shown mark.
@@ -330,6 +399,8 @@ interface Live {
    * lines, and such a request says it is finished only when all of its lines are.
    */
   partAlone: boolean[];
+  /** Selection only: the range snapshot the reader highlighted, kept for in-place display. */
+  range?: Range | null;
   /** Selection only: normalized source, its model input, and the break map. */
   plainSource?: string;
   plainBreakMap?: PlainTextBreakMap;
@@ -337,13 +408,24 @@ interface Live {
   linePieces?: { lineBreak: string }[];
   /** The request form of `source`, kept with the source it was made from. */
   wire?: { source: string; codec: PlaceholderWire | null };
-  /** What has arrived of each piece as the model wrote it, when its request left tags out. */
-  partSent?: string[];
+  /** Engine-facing output of each piece as the model wrote it, before its tags are restored. */
+  partOutput?: string[];
+  /** When this block's final translation was last written to the DOM. */
+  lastPaintedAt?: number;
+  /** Consecutive quick reverts back to `source` right after painting. */
+  quickReverts?: number;
+  /** True when the page repeatedly overwrote our translation with the source text. */
+  reverted?: boolean;
 }
 
 interface InflightBatch {
   controller: AbortController;
+  /** Owners plus duplicate blocks that share an owner's request. */
   items: Live[];
+  /** Blocks whose pieces are actually sent to the engine, in packed request order. */
+  owners: Live[];
+  /** Duplicate blocks receiving each owner's chunks without a request of their own. */
+  mirrors: Map<Live, Set<Live>>;
   priority: number;
   settled: boolean;
   /** The engine has sent this batch's first chunk, so the model is already decoding it. */
@@ -353,6 +435,8 @@ interface InflightBatch {
 export interface PageSelectionSnapshot {
   text: string;
   rect: DOMRect;
+  /** A snapshot of the range, when there is one. Callers must re-check that it is still connected. */
+  range?: Range | null;
 }
 
 /**
@@ -383,7 +467,20 @@ export function capturePageSelection(
   isOwnUi: (node: Node) => boolean = () => false,
 ): PageSelectionSnapshot | null {
   const selection = readPageSelection(doc, isOwnUi);
-  return selection && { text: selection.text, rect: selection.rect };
+  return selection && { text: selection.text, rect: selection.rect, range: selection.range };
+}
+
+function isSelectionReplaceNode(node: Node | null): boolean {
+  if (node === null) return false;
+  const element = node instanceof Element ? node : node.parentElement;
+  return element !== null && element.closest(`[${SELECTION_REPLACE_ATTR}]`) !== null;
+}
+
+function rangeTouchesSelectionReplace(current: Document, range: Range): boolean {
+  for (const holder of current.querySelectorAll(`[${SELECTION_REPLACE_ATTR}]`)) {
+    if (range.intersectsNode(holder)) return true;
+  }
+  return false;
 }
 
 function readPageSelection(doc: Document, isOwnUi: (node: Node) => boolean): PageSelection | null {
@@ -392,8 +489,14 @@ function readPageSelection(doc: Document, isOwnUi: (node: Node) => boolean): Pag
     if (!selection || selection.isCollapsed || selection.rangeCount === 0) continue;
     const text = selection.toString().trim();
     if (text.length === 0 || !hasTranslatableText(text)) continue;
-    const endpoint = selection.anchorNode ?? selection.focusNode;
-    if (endpoint && isOwnUi(endpoint)) continue;
+    if (
+      isSelectionReplaceNode(selection.anchorNode) ||
+      isSelectionReplaceNode(selection.focusNode) ||
+      (selection.anchorNode !== null && isOwnUi(selection.anchorNode)) ||
+      (selection.focusNode !== null && isOwnUi(selection.focusNode))
+    ) {
+      continue;
+    }
     // A field the reader is typing in reports its value as the document selection.
     if (isTypedTextSelection(current.activeElement, text)) continue;
     let range: Range;
@@ -402,13 +505,20 @@ function readPageSelection(doc: Document, isOwnUi: (node: Node) => boolean): Pag
     } catch {
       continue;
     }
+    if (rangeTouchesSelectionReplace(current, range)) continue;
     return {
       text,
       rect: selectionViewportRect(range, current, doc),
-      range: selection.rangeCount === 1 ? range : null,
+      range: selection.rangeCount === 1 ? range.cloneRange() : null,
     };
   }
   return null;
+}
+
+/** The frozen range still covers the text the translation was requested for. */
+function matchesSelectionSource(range: Range, source: string): boolean {
+  const normalize = (text: string): string => text.replace(/\s+/gu, ' ').trim();
+  return normalize(range.toString()) === normalize(source);
 }
 
 export interface PageSessionOptions {
@@ -437,6 +547,8 @@ export interface PageSessionOptions {
   onPageCommand?: (command: PageCommandName) => void;
   /** Saves a width chosen by dragging or keyboard, in em at 100% text scale. */
   onPopupWidth?: (widthEm: number) => void | Promise<void>;
+  /** Persists the reader closing the page bar. The session hides it immediately. */
+  onBarDismiss?: () => void | Promise<void>;
   /** True only while the shared folder grant actually needs the reader to act. */
   folderGrantUiActive?: boolean;
   /** Opens the toolbar popup or a top-level grant window from the in-page hint. */
@@ -459,8 +571,12 @@ export function preferencesFor(
     targetExplicit: true,
     form: settings.form,
     display: rule.display ?? settings.display,
+    githubCodeCommentsOnly: settings.githubCodeCommentsOnly,
     popupSize: settings.translationPopupSize,
     popupWidth: settings.translationPopupWidth,
+    showPageBar: settings.showPageBar,
+    showOriginalOnHover: settings.showOriginalOnHover,
+    selectionReplace: settings.selectionReplace,
     plainTextLineBreaks: settings.plainTextLineBreaks,
     reveal: settings.translationReveal,
     auto: rule.auto,
@@ -482,13 +598,20 @@ export class PageSession {
   private readonly onSitePatch: PageSessionOptions['onSitePatch'];
   private readonly onGrantSite: PageSessionOptions['onGrantSite'];
   private readonly onPopupWidth: PageSessionOptions['onPopupWidth'];
+  private readonly onBarDismiss: PageSessionOptions['onBarDismiss'];
   private readonly selectionKey: ((event: KeyboardEvent) => boolean) | undefined;
   private readonly pageKey: ((event: KeyboardEvent) => boolean) | undefined;
   private readonly bilingualKey: ((event: KeyboardEvent) => boolean) | undefined;
   private readonly onPageCommand: ((command: PageCommandName) => void) | undefined;
-  private readonly keyWindows = new Set<Window>();
+  private readonly keyWindows = new FrameWindowListener('keydown', (event) => {
+    this.onKeyDown(event);
+  });
   private grantPending = false;
   private eagerOnce = true;
+  /** The first visible heading of a run has already been given its immediate solo request. */
+  private visibleHeadingStarted = false;
+  /** The first visible non-heading prose block of a run has already started on its own. */
+  private visibleProseStarted = false;
   private lastRateAt = 0;
   private tokenCountAt = 0;
   private throughputSamples: ThroughputSample[] = [];
@@ -512,18 +635,29 @@ export class PageSession {
   private pillState: ProgressPillState = INITIAL_PROGRESS_PILL_STATE;
   private pillTimer: ReturnType<typeof setTimeout> | null = null;
   private detectedLanguage: string | null = null;
+  private disposed = false;
   private active = false;
   private paused = false;
   private pendingScans = 0;
+  private initialScanComplete = false;
   private scanChain: Promise<void> = Promise.resolve();
   private running = 0;
   private nextId = 0;
   private nextBatchToken = 0;
   private pageController: AbortController | null = null;
   private readonly inflightBatches = new Set<InflightBatch>();
+  /** Current dedupe key of each page block that can lead or share a duplicate request. */
+  private readonly coalesceKeys = new Map<Live, string>();
+  /** The queued, running, or completed block whose request represents a dedupe key. */
+  private readonly coalesceLeaders = new Map<string, Live>();
+  /** Duplicate blocks waiting for a queued leader. Running duplicates live in InflightBatch. */
+  private readonly coalesceQueuedFollowers = new Map<Live, Set<Live>>();
+  private readonly coalesceLeaderOf = new Map<Live, Live>();
   private selection: Live | null = null;
   /** True while the selection popover is the thing the user is looking at. */
   private selectionShown = false;
+  /** Undo for a selection that was shown in place instead of in the popup. */
+  private selectionRestore: (() => void) | null = null;
   /** Quiet on hosts the reader turned Sakutto off for, until an explicit action arrives. */
   private selectionOffersSuppressed = false;
   private selectionTimer: ReturnType<typeof setTimeout> | null = null;
@@ -540,11 +674,18 @@ export class PageSession {
   private hoverMoveQueued = false;
   private navigating = false;
   private targetAdjusted = false;
-  private observers: MutationObserver[] = [];
   private readonly observedRoots = new Map<Node, MutationObserver>();
   private readonly visibilities = new Map<Document, IntersectionObserver>();
-  private readonly pointerRoots = new Set<EventTarget>();
+  private readonly pointerRoots = new Set<Document | ShadowRoot>();
   private readonly frameLoads = new Map<HTMLIFrameElement, () => void>();
+  /**
+   * One weak load watcher per session, swapped onto a frame when it leaves the
+   * page so its load still reaches us wherever it is reinserted — even a new
+   * shadow root no observer watches yet, or while inactive. It holds only a
+   * WeakRef to the session, so neither side retains the other; once the
+   * session is gone the watcher removes itself on the next load.
+   */
+  private readonly detachedFrameLoad = PageSession.makeDetachedFrameLoad(new WeakRef(this));
   private readonly expected = new WeakMap<Text, string>();
   /**
    * Blocks the last scan found but could not turn into a translation job. Only a block
@@ -552,7 +693,18 @@ export class PageSession {
    * blocks is covered by those blocks, and counting it would make every page look partial.
    */
   private readonly skippedBlocks = new Map<Element, string>();
+  /** Timestamps of recent source-changing mutations per block element, for churn detection. */
+  private readonly blockChanges = new WeakMap<Element, number[]>();
+  /** Live-updating blocks muted from retranslation until they stay quiet, mapped to their timer. */
+  private readonly churningBlocks = new Map<Element, ReturnType<typeof setTimeout>>();
+  /** Finalized blocks written in the current `editDom` turn, checked for immediate page reverts. */
+  private readonly recentlyWritten = new Set<Live>();
   private applying = 0;
+  /**
+   * Monotonic count of page text writes, bumped only by write(). Attribute-only
+   * claims do not bump it; scans snapshot it to spot synchronous paints.
+   */
+  private pageTextWrites = 0;
   /** Set when a local-server request fails, so the bar can keep the Settings hint. */
   private serverFault = false;
   private folderPermissionFault = false;
@@ -592,6 +744,13 @@ export class PageSession {
   private firstTextAt: number | null = null;
   private samples: { id: string; ms: number }[] = [];
   private perf: HTMLElement | null = null;
+  private statePublishAt = 0;
+  private statePublishTimer: ReturnType<typeof setTimeout> | null = null;
+  private progressDirty = true;
+  private idlePublished = false;
+  private perfDirty = false;
+  private perfWriteAt = 0;
+  private perfWriteTimer: ReturnType<typeof setTimeout> | null = null;
   /**
    * Scheduling counters for the page bench. They describe how the page drove the engine
    * — batches and pieces — which is the only part of a run a mock translator can still
@@ -627,6 +786,7 @@ export class PageSession {
     this.onSitePatch = options.onSitePatch;
     this.onGrantSite = options.onGrantSite;
     this.onPopupWidth = options.onPopupWidth;
+    this.onBarDismiss = options.onBarDismiss;
     this.selectionKey = options.selectionKey;
     this.pageKey = options.pageKey;
     this.bilingualKey = options.bilingualKey;
@@ -650,7 +810,8 @@ export class PageSession {
         (this.doc.defaultView ?? globalThis).setTimeout(callback, ms);
       },
       settled: () => {
-        if (this.active) this.publishState();
+        this.noteProgressDirty();
+        if (this.active) this.publishState('progress');
         if (this.revealChanging > 0) {
           this.revealSettled = true;
           return;
@@ -666,6 +827,7 @@ export class PageSession {
     });
     this.overlay.setOnClose(() => this.dismissSelection());
     this.overlay.setOnSelectionIcon(() => this.activateSelectionIcon());
+    this.overlay.setOnBarClose(() => this.dismissBar());
     this.overlay.setBarActions({
       onOriginal: () => {
         this.restore();
@@ -700,12 +862,16 @@ export class PageSession {
       this.bindVisibility();
     };
     this.onPageHide = () => {
+      if (this.disposed) return;
       this.stopForNavigation();
     };
     this.onPageShow = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
+      if (this.disposed || !event.persisted) return;
       this.navigating = false;
-      if (this.active) this.scheduleScan();
+      if (!this.doc.hidden) this.paused = false;
+      if (!this.active) return;
+      this.pageController = new AbortController();
+      this.resumeAfterNavigation();
     };
     this.onPopState = () => {
       if (!this.active) return;
@@ -788,7 +954,7 @@ export class PageSession {
       event.preventDefault();
       event.stopPropagation();
       if (this.onPageCommand) this.onPageCommand('selection');
-      else this.translateSelection(selected.text, selected.rect);
+      else this.translateSelection(selected.text, selected.rect, true, selected.range);
     };
     this.onFocusIn = (event) => this.showHover(event);
     this.onFocusOut = (event) => this.hideHover(event);
@@ -806,7 +972,6 @@ export class PageSession {
     this.doc.defaultView?.addEventListener('resize', this.onResize);
     this.bindHistory();
     this.bindObservers();
-    this.bindVisibility();
   }
 
   setDetectedLanguage(language: string | null): void {
@@ -890,8 +1055,12 @@ export class PageSession {
 
   setPreferences(next: SessionPreferences): void {
     const previous = this.prefs;
+    const wasEco = this.isReaderScopedEco();
     const tier = next.tier ?? previous.tier;
     this.prefs = { ...next, tier };
+    if (this.active && wasEco !== this.isReaderScopedEco()) {
+      this.reprioritize();
+    }
     if (
       lookaheadScreens(previous.tier, previous.pace, previous.engineSource) !==
       lookaheadScreens(tier, this.prefs.pace, this.prefs.engineSource)
@@ -900,6 +1069,10 @@ export class PageSession {
     }
     if (next.display !== previous.display) this.repaintAll();
     else if (next.reveal !== previous.reveal) this.revealer.flush();
+    const hoverWasAllowed =
+      previous.display === 'bilingual' || previous.showOriginalOnHover === true;
+    const hoverAllowed = next.display === 'bilingual' || next.showOriginalOnHover === true;
+    if (hoverWasAllowed && !hoverAllowed) this.overlay.hideOriginal();
     if (
       (next.popupSize ?? TRANSLATION_POPUP_SIZE_DEFAULT) !==
       (previous.popupSize ?? TRANSLATION_POPUP_SIZE_DEFAULT)
@@ -913,15 +1086,28 @@ export class PageSession {
       this.overlay.setPopupWidth(this.prefs.popupWidth ?? TRANSLATION_POPUP_WIDTH_AUTO);
     }
     if (next.auto !== previous.auto && this.active) this.publishState();
+    if ((next.showPageBar !== false) !== (previous.showPageBar !== false) && this.active) {
+      this.publishState();
+    }
+    if (
+      this.active &&
+      (next.githubCodeCommentsOnly ?? true) !== (previous.githubCodeCommentsOnly ?? true) &&
+      isGitHubCodeFileView(this.doc)
+    ) {
+      // The preset changes segment boundaries from code rows to comment spans or back.
+      this.changingReveal(() => {
+        this.restore();
+        void this.translate();
+      });
+      return;
+    }
     const languageChanged =
       next.targetLanguage !== previous.targetLanguage ||
       next.form !== previous.form ||
       glossaryKey(next.glossary) !== glossaryKey(previous.glossary);
     if (languageChanged && this.active) {
       this.retranslate();
-      void this.requestScan().then(() => {
-        if (this.active) this.pump();
-      });
+      if (!this.navigating) void this.scanThenPump();
     }
   }
 
@@ -930,7 +1116,7 @@ export class PageSession {
   }
 
   state(): PageViewState {
-    const tracked = this.trackedPages();
+    const tracked = this.trackedPages().filter((item) => item.state !== 'deferred');
     const lives = [...this.live.values()];
     // Chrome appears here only for a pair the model cannot translate at all; it is never a
     // stand-in for a warming model. Until something has painted, the engine is still null.
@@ -1012,13 +1198,16 @@ export class PageSession {
   }
 
   async translate(): Promise<void> {
-    if (this.active) return;
+    if (this.disposed || this.active) return;
     this.active = true;
+    if (this.progressSurface !== 'pill')
+      this.overlay.showStatus(this.labels.translating ?? this.labels.selectionPending);
     if (this.prefs.reveal === 'smooth') this.revealer.prime();
     this.serverFault = false;
     this.folderPermissionFault = false;
     this.modelMissingFault = false;
     this.navigating = false;
+    this.initialScanComplete = false;
     this.sweepLegacyNotes();
     this.startedAt = performance.now();
     this.firstTextAt = null;
@@ -1031,13 +1220,19 @@ export class PageSession {
     this.heldTokensAt = 0;
     this.heldSegmentsAt = 0;
     this.work = { batches: 0, pieces: 0, engineMs: 0 };
+    this.statePublishAt = 0;
+    this.perfWriteAt = 0;
+    this.noteProgressDirty();
+    this.markPerfDirty();
     // Create the hook now rather than at the first completion: the first request, token and
     // DOM write all happen long before a block finishes on a slow engine, and the bench
     // reads this element to break the first-visible time down.
     this.ensurePerf();
-    this.writePerf();
+    this.writePerf(true);
     this.pageController = new AbortController();
     this.eagerOnce = true;
+    this.visibleHeadingStarted = false;
+    this.visibleProseStarted = false;
     this.lastRateAt = 0;
     if (!this.scope) {
       this.rememberSourceLanguage();
@@ -1045,12 +1240,19 @@ export class PageSession {
       this.doc.documentElement.lang = this.prefs.targetLanguage;
     }
     this.publishState();
-    await this.requestScan();
-    this.pump();
+    try {
+      await this.requestScan();
+    } finally {
+      // A scan that throws partway still queued the blocks it reached.
+      this.pump();
+    }
   }
 
   restore(): void {
+    this.revertSelectionReplacement();
     this.active = false;
+    this.cancelScheduledStatePublish();
+    this.cancelScheduledPerfWrite();
     this.serverFault = false;
     this.folderPermissionFault = false;
     this.modelMissingFault = false;
@@ -1069,17 +1271,31 @@ export class PageSession {
     this.pageController = null;
     this.abortRunning(false);
     this.queue.clear();
+    this.clearCoalescing();
     for (const item of this.live.values()) this.resetLive(item);
     this.live.clear();
     this.liveByBlock.clear();
+    this.skippedBlocks.clear();
+    this.recentlyWritten.clear();
+    this.clearChurningBlocks();
     this.selection = null;
     this.selectionShown = false;
     this.pointerDown = false;
     this.clearSelectionOffer();
+    if (this.selectionGrantTimer !== null) {
+      clearTimeout(this.selectionGrantTimer);
+      this.selectionGrantTimer = null;
+    }
+    if (this.scanTimer !== null) {
+      clearTimeout(this.scanTimer);
+      this.scanTimer = null;
+    }
+    this.skippedBlocks.clear();
     this.hideHoverOriginal();
+    this.resetPill();
     this.overlay.hideSelection();
     this.overlay.hideSelectionIcon();
-    this.resetPill();
+    this.overlay.hideStatus();
     this.overlay.hideBar();
     this.perf?.remove();
     this.perf = null;
@@ -1110,7 +1326,8 @@ export class PageSession {
     await this.onSitePatch?.({ display });
   }
 
-  translateSelection(text: string, rect?: DOMRect, reveal = true): void {
+  translateSelection(text: string, rect?: DOMRect, reveal = true, range?: Range | null): void {
+    if (this.disposed) return;
     const mode = this.prefs.plainTextLineBreaks ?? 'none';
     // `none` is the historical path: trim the ends but keep the reader's internal
     // spacing exactly as the engine used to receive it. Other modes normalize first so
@@ -1132,8 +1349,9 @@ export class PageSession {
 
     this.queue.remove((item) => item.role === 'selection' && item.state !== 'running');
     const { engineText, breakMap } = plainTextTranslationInput(source, mode);
-    const next = this.createSelection(source, engineText, breakMap, anchor);
+    const next = this.createSelection(source, engineText, breakMap, anchor, range ?? null);
     this.supersedeSelection(next);
+    this.revertSelectionReplacement();
     if (reveal) {
       this.selectionShown = true;
       this.overlay.hideSelectionIcon();
@@ -1161,11 +1379,15 @@ export class PageSession {
   translateDocumentSelection(): void {
     const selected = this.readSelection();
     if (!selected) return;
-    this.translateSelection(selected.text, selected.rect);
+    this.translateSelection(selected.text, selected.rect, true, selected.range);
   }
 
   private readSelection(): PageSelection | null {
-    return readPageSelection(this.doc, (node) => this.overlay.contains(node));
+    return readPageSelection(this.doc, (node) => {
+      if (this.overlay.contains(node)) return true;
+      const element = node instanceof Element ? node : node.parentElement;
+      return element !== null && isOwnUi(element);
+    });
   }
 
   /**
@@ -1188,14 +1410,19 @@ export class PageSession {
   }
 
   private offerSelection(): void {
-    if (this.selectionOffersSuppressed) return;
+    if (this.disposed || this.selectionOffersSuppressed) return;
     if (this.navigating || this.doc.hidden || this.pointerDown) return;
     const selected = this.readSelection();
     if (!selected) {
       this.overlay.hideSelectionIcon();
-      if (!this.selectionShown && this.selection) this.dismissSelection();
+      // The selectionchange caused by our own in-place write must not undo it.
+      if (!this.selectionShown && this.selection && !this.selectionRestore) {
+        this.dismissSelection();
+      }
       return;
     }
+    // A new selection replaces any in-place translation still on screen.
+    if (this.selectionRestore) this.revertSelectionReplacement();
     const source = plainTextSelectionSource(
       selected.text,
       this.prefs.plainTextLineBreaks ?? 'none',
@@ -1214,7 +1441,7 @@ export class PageSession {
       this.dismissSelection();
     }
     this.overlay.showSelectionIcon(selected.rect);
-    if (prefetch) this.translateSelection(selected.text, selected.rect, false);
+    if (prefetch) this.translateSelection(selected.text, selected.rect, false, selected.range);
   }
 
   /**
@@ -1239,7 +1466,7 @@ export class PageSession {
   private activateSelectionIcon(): void {
     const selected = this.readSelection();
     if (selected) {
-      this.translateSelection(selected.text, selected.rect, true);
+      this.translateSelection(selected.text, selected.rect, true, selected.range);
       return;
     }
     if (this.selection?.rect) this.revealSelection();
@@ -1252,7 +1479,7 @@ export class PageSession {
     this.overlay.hideSelectionIcon();
     const ready =
       item.state === 'done' ? item.translation : partialText(item, this.prefs.targetLanguage);
-    const text = stripPlaceholderTokens(ready);
+    const text = stripPlaceholderTokensNotInSource(ready, item.source);
     if (item.state === 'done' && text.trim().length === 0) {
       this.overlay.showSelection(
         item.rect,
@@ -1265,6 +1492,13 @@ export class PageSession {
       );
       return;
     }
+    if (
+      this.prefs.selectionReplace &&
+      item.state === 'done' &&
+      this.replaceSelectionInPlace(item, text)
+    ) {
+      return;
+    }
     const pending = text.trim().length === 0;
     this.overlay.showSelection(
       item.rect,
@@ -1273,6 +1507,28 @@ export class PageSession {
       pending,
       this.prefs.targetLanguage,
     );
+  }
+
+  /** Write the finished selection translation into the page. False keeps the popup. */
+  private replaceSelectionInPlace(item: Live, text: string): boolean {
+    if (this.selectionRestore) return true;
+    // Translated blocks already own their DOM; the popup keeps the span out of them.
+    if (this.active) return false;
+    const range = item.range;
+    if (!range || !matchesSelectionSource(range, item.source)) return false;
+    const undo = replaceRangeText(this.doc, range, text);
+    if (!undo) return false;
+    this.selectionRestore = undo;
+    this.selectionShown = false;
+    this.overlay.hideSelection();
+    this.overlay.hideSelectionIcon();
+    return true;
+  }
+
+  /** Put the original selection text back after an in-place translation. */
+  private revertSelectionReplacement(): void {
+    this.selectionRestore?.();
+    this.selectionRestore = null;
   }
 
   private followSelection(): void {
@@ -1336,6 +1592,7 @@ export class PageSession {
       item.partError = [];
       item.model?.block.removeAttribute('data-sakutto-pending');
     }
+    this.revertSelectionReplacement();
     this.selection = null;
     this.selectionShown = false;
     this.clearSelectionOffer();
@@ -1386,9 +1643,10 @@ export class PageSession {
   }
 
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     this.restore();
-    for (const observer of this.observers) observer.disconnect();
-    this.observers = [];
+    for (const observer of this.observedRoots.values()) observer.disconnect();
     this.observedRoots.clear();
     for (const observer of this.visibilities.values()) observer.disconnect();
     this.visibilities.clear();
@@ -1397,11 +1655,18 @@ export class PageSession {
     this.frameLoads.clear();
     this.historyUnpatch?.();
     this.historyUnpatch = null;
-    if (this.scanTimer !== null) clearTimeout(this.scanTimer);
+    if (this.scanTimer !== null) {
+      clearTimeout(this.scanTimer);
+      this.scanTimer = null;
+    }
+    if (this.selectionGrantTimer !== null) {
+      clearTimeout(this.selectionGrantTimer);
+      this.selectionGrantTimer = null;
+    }
     this.doc.removeEventListener('visibilitychange', this.onVisibility);
     this.doc.removeEventListener('scroll', this.onScroll, { capture: true });
     this.doc.defaultView?.removeEventListener('scroll', this.onScroll);
-    this.unbindKeys();
+    this.keyWindows.clear();
     this.doc.defaultView?.removeEventListener('pagehide', this.onPageHide);
     this.doc.defaultView?.removeEventListener('pageshow', this.onPageShow);
     this.doc.defaultView?.removeEventListener('popstate', this.onPopState);
@@ -1418,46 +1683,83 @@ export class PageSession {
     );
     return run.finally(() => {
       this.pendingScans -= 1;
+      if (this.pendingScans === 0) this.initialScanComplete = true;
       this.resolveIdle();
     });
   }
 
+  /**
+   * A scan that throws partway has still queued the blocks it reached. Waiting for it to
+   * succeed before sending them left a page at "translating 66 / 144" for good. The error
+   * still reaches the console through the returned promise.
+   */
+  private scanThenPump(): Promise<void> {
+    if (this.disposed) return Promise.resolve();
+    return this.requestScan().finally(() => {
+      if (!this.disposed && this.active && !this.navigating) this.pump();
+    });
+  }
+
   private async scanRoot(): Promise<void> {
+    if (this.disposed || !this.active || this.navigating) return;
+    const signal = this.pageController?.signal;
+    const githubCodeCommentsOnly = this.prefs.githubCodeCommentsOnly;
+    const documents = collectDocuments(this.doc);
     const roots: (Document | ShadowRoot)[] = [];
-    for (const document of collectDocuments(this.doc)) {
+    for (const document of documents) {
       roots.push(document);
       for (const shadow of collectShadowRoots(document)) roots.push(shadow);
     }
 
     let index = 0;
+    let sliceStart = performance.now();
     for (const root of roots) {
-      for (const [block, scopeRoot] of this.blocksIn(root)) {
-        if (!this.active) return;
-        this.addBlock(block, index, scopeRoot);
+      const rowCache = newRepeatedRowCache();
+      for (const [block, scopeRoot] of this.blocksIn(root, githubCodeCommentsOnly, rowCache)) {
+        if (this.disposed || !this.active || this.navigating) return;
+        const pageTextWritesBefore = this.pageTextWrites;
+        this.addBlock(block, index, scopeRoot, rowCache);
         index += 1;
         if (index % SLICE_SIZE === 0) {
           if (this.hasVisibleProse()) this.pump();
-          await new Promise((resolve) => setTimeout(resolve, 0));
+          if (performance.now() - sliceStart >= SLICE_BUDGET_MS) {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            resetRepeatedRowCache(rowCache);
+            if (this.disposed || !this.active || this.navigating || signal?.aborted) return;
+            sliceStart = performance.now();
+            continue;
+          }
         }
+        // A reused translation painted synchronously in addBlock or the slice pump
+        // can shorten its row, leaving the cached row decision stale for the next block.
+        if (this.pageTextWrites !== pageTextWritesBefore) resetRepeatedRowCache(rowCache);
       }
     }
-    this.bindObservers();
-    this.bindVisibility();
+    if (this.disposed || !this.active || this.navigating) return;
+    // Fresh roots after the yields above: the scan's own snapshot is stale by now.
+    // A document that appeared after the snapshot — a reinserted frame that loaded
+    // while its load listener was still released, so no load event reached us — is
+    // handed to bindObservers, which schedules the scan that picks it up.
+    this.bindObservers(documents);
   }
 
   /** Every translatable block of one root, each with the scope root it was found in. */
   private *blocksIn(
     root: Document | ShadowRoot,
+    githubCodeCommentsOnly: boolean | undefined,
+    rowCache: RepeatedRowCache,
   ): Generator<readonly [Element, Element | undefined]> {
     if (!this.scope) {
-      for (const block of eachTranslatableBlock(root)) yield [block, undefined];
+      for (const block of eachTranslatableBlock(root, githubCodeCommentsOnly, rowCache))
+        yield [block, undefined];
       return;
     }
     // Snapshot the roots first: translating a block rewrites text inside a root, and a
     // live query would see the roots move under it.
     for (const scopeRoot of [...this.scope.roots(root)]) {
       if (!scopeRoot.isConnected) continue;
-      for (const block of eachTranslatableBlock(scopeRoot)) yield [block, scopeRoot];
+      for (const block of eachTranslatableBlock(scopeRoot, githubCodeCommentsOnly, rowCache))
+        yield [block, scopeRoot];
     }
   }
 
@@ -1468,10 +1770,29 @@ export class PageSession {
    * prose but that produced no job is reported, so a page whose collector found too
    * little can no longer present "Translated" over an English column.
    */
-  private addBlock(block: Element, index: number, scopeRoot?: Element): void {
-    if (this.liveByBlock.has(block)) return;
+  private hasOwnedSlotAncestor(block: Element, model: SegmentModel): boolean {
+    const slots = new Set(allSlots(model).map((slot) => slot.node));
+    if (slots.size === 0) return false;
+    for (let current = block.parentElement; current; current = current.parentElement) {
+      const ancestor = this.liveByBlock.get(current);
+      if (!ancestor?.model) continue;
+      for (const slot of allSlots(ancestor.model)) {
+        if (slots.has(slot.node)) return true;
+      }
+    }
+    return false;
+  }
 
-    const model = buildSegment(block);
+  private addBlock(
+    block: Element,
+    index: number,
+    scopeRoot?: Element,
+    rowCache?: RepeatedRowCache,
+  ): void {
+    if (this.liveByBlock.has(block) || this.churningBlocks.has(block)) return;
+
+    const model = buildSegment(block, this.prefs.githubCodeCommentsOnly, rowCache);
+    if (model && this.hasOwnedSlotAncestor(block, model)) return;
     // Inside a scope the document-level guess describes the site's interface, not the text.
     const fallback = this.scope ? null : this.detectedLanguage;
     if (
@@ -1487,6 +1808,9 @@ export class PageSession {
     }
 
     if (!model) {
+      // The comment filter intentionally omits settings and non-prose. An
+      // eligible comment that fails during translation is counted separately.
+      if (this.prefs.githubCodeCommentsOnly !== false && githubCommentForBlock(block)) return;
       // A container whose only text belongs to nested blocks is covered by those blocks.
       // Reporting it would turn every page with a menu or a form into a partial result.
       if (
@@ -1541,6 +1865,7 @@ export class PageSession {
     };
 
     this.live.set(item.id, item);
+    this.markPerfDirty();
     this.liveByBlock.set(block, item);
     this.observeBlock(block);
     this.enqueue(item);
@@ -1551,6 +1876,7 @@ export class PageSession {
     engineText: string,
     breakMap: PlainTextBreakMap | null,
     rect: DOMRect,
+    range: Range | null,
   ): Live {
     return {
       id: this.allocateId(),
@@ -1587,11 +1913,13 @@ export class PageSession {
       lastPieceAt: 0,
       partSource: [],
       partAlone: [],
+      range,
     };
   }
 
   private dismissSelection(): void {
     this.clearSelectionOffer();
+    this.revertSelectionReplacement();
     const current = this.selection;
     this.selection = null;
     this.selectionShown = false;
@@ -1632,9 +1960,28 @@ export class PageSession {
 
   private stopForNavigation(): void {
     this.navigating = true;
+    if (this.scanTimer !== null) {
+      clearTimeout(this.scanTimer);
+      this.scanTimer = null;
+    }
     this.invalidatePaints();
     this.pageController?.abort();
+    this.pageController = null;
     this.queue.clear();
+    this.clearCoalescing();
+    for (const item of this.live.values()) {
+      if (item.state !== 'queued') continue;
+      item.state = 'idle';
+      item.partText = [];
+      item.partFinal = [];
+      item.partError = [];
+      this.keepFinalShownParts(item);
+      if (item.model) {
+        this.revealer.forget(item.model.block);
+        item.model.block.removeAttribute('data-sakutto-pending');
+      }
+    }
+    this.revertSelectionReplacement();
     this.selection = null;
     this.selectionShown = false;
     this.clearSelectionOffer();
@@ -1642,6 +1989,22 @@ export class PageSession {
     this.overlay.hideSelectionIcon();
     this.hideHoverOriginal();
     this.abortBatches(() => true, false);
+    this.resolveIdle();
+  }
+
+  private resumeAfterNavigation(): void {
+    this.forgetDisconnected();
+    for (const item of this.live.values()) {
+      if (item.role !== 'page' || item.state === 'done' || item.state === 'running') continue;
+      if (item.streamed && !item.translation && item.model) this.resetLive(item);
+      else if (item.model) this.revealer.forget(item.model.block);
+      this.enqueue(item, true);
+    }
+    this.publishState();
+    this.pump();
+    void this.requestScan().then(() => {
+      if (!this.disposed && this.active && !this.navigating) this.pump();
+    });
   }
 
   private allocateId(): string {
@@ -1649,20 +2012,188 @@ export class PageSession {
     return `s${String(this.nextId)}`;
   }
 
+  private isReaderScopedEco(): boolean {
+    return this.prefs.tier === 'c1' && this.prefs.engineSource !== 'local-server';
+  }
+
   private enqueue(item: Live, force = false): void {
+    this.noteProgressDirty();
     if (this.modelMissingFault) return;
     if (item.state === 'running') return;
     if (item.state === 'queued') {
       if (!force) return;
+      // A queued duplicate is already represented by its leader's queue entry.
+      if (this.coalesceLeaderOf.has(item)) return;
       this.queue.remove((candidate) => candidate === item);
     } else if (item.state === 'done' && !force) {
       return;
     }
+    if (this.shouldDeferFar(item)) {
+      item.state = 'deferred';
+      return;
+    }
+    if (item.role === 'page' && this.tryCoalesce(item)) return;
     item.state = 'queued';
     this.queue.enqueue(item, this.priorityOf(item));
   }
 
-  private priorityOf(item: Live): number {
+  /**
+   * Duplicate page blocks share one engine request only when every input that can change
+   * the answer is the same. `source` is already the normalized segment source, including
+   * the protected inline slots; the newline mode and flatten retry decide how that source
+   * is cut and sent, so they belong to the key as well.
+   */
+  private coalesceKey(item: Live): string | null {
+    if (item.role !== 'page' || !item.model) return null;
+    return JSON.stringify([
+      item.lang ?? '',
+      this.contextFor(item) ?? '',
+      this.prefs.targetLanguage,
+      this.prefs.form,
+      glossaryKey(this.prefs.glossary),
+      this.prefs.engineSource ?? '',
+      item.flatten,
+      shouldPreserveNewlines(item.model.block),
+      item.source,
+    ]);
+  }
+
+  /**
+   * Registers a block under its current key. A retry can change that key (notably when a
+   * placeholder retry flattens the source); the old key then needs a new representative
+   * from its waiting duplicates rather than pointing at a block that no longer uses it.
+   */
+  private rekeyCoalesced(item: Live, nextKey: string): void {
+    const previousKey = this.coalesceKeys.get(item);
+    if (previousKey === undefined || previousKey === nextKey) return;
+    this.detachQueuedFollower(item);
+    if (this.coalesceLeaders.get(previousKey) === item) {
+      if (!this.promoteCoalesceFollower(item, previousKey)) {
+        this.coalesceLeaders.delete(previousKey);
+      }
+    }
+    this.coalesceKeys.delete(item);
+  }
+
+  /** Moves leadership of a still-queued duplicate group to its highest-priority follower. */
+  private promoteCoalesceFollower(leader: Live, key: string): boolean {
+    const followers = this.coalesceQueuedFollowers.get(leader);
+    if (!followers || followers.size === 0) {
+      this.coalesceQueuedFollowers.delete(leader);
+      return false;
+    }
+    const next = [...followers].sort((left, right) => {
+      const priority = this.ownPriorityOf(left) - this.ownPriorityOf(right);
+      return priority !== 0 ? priority : left.index - right.index;
+    })[0];
+    if (!next) return false;
+
+    followers.delete(next);
+    this.coalesceLeaderOf.delete(next);
+    this.coalesceQueuedFollowers.delete(leader);
+    if (followers.size > 0) {
+      this.coalesceQueuedFollowers.set(next, followers);
+      for (const follower of followers) this.coalesceLeaderOf.set(follower, next);
+    }
+    this.coalesceLeaders.set(key, next);
+    this.coalesceKeys.set(next, key);
+    next.state = 'queued';
+    // Followers are not in the scheduler queue while they wait. The promoted one now is.
+    this.queue.remove((candidate) => candidate === next);
+    this.queue.enqueue(next, this.priorityOf(next));
+    return true;
+  }
+
+  private detachQueuedFollower(item: Live): void {
+    const leader = this.coalesceLeaderOf.get(item);
+    if (!leader) return;
+    const followers = this.coalesceQueuedFollowers.get(leader);
+    followers?.delete(item);
+    if (followers && followers.size === 0) this.coalesceQueuedFollowers.delete(leader);
+    this.coalesceLeaderOf.delete(item);
+    this.coalesceKeys.delete(item);
+    this.refreshQueuedLeader(leader);
+  }
+
+  private refreshQueuedLeader(leader: Live): void {
+    if (leader.state !== 'queued' || this.coalesceLeaderOf.has(leader)) return;
+    this.queue.remove((candidate) => candidate === leader);
+    this.queue.enqueue(leader, this.priorityOf(leader));
+  }
+
+  /** Removes a block from duplicate bookkeeping, promoting a queued follower if needed. */
+  private removeCoalescedItem(item: Live): void {
+    this.detachQueuedFollower(item);
+    const key = this.coalesceKeys.get(item);
+    if (key === undefined || this.coalesceLeaders.get(key) !== item) return;
+    if (!this.promoteCoalesceFollower(item, key)) this.coalesceLeaders.delete(key);
+    this.coalesceKeys.delete(item);
+  }
+
+  private clearCoalescing(): void {
+    this.coalesceKeys.clear();
+    this.coalesceLeaders.clear();
+    this.coalesceQueuedFollowers.clear();
+    this.coalesceLeaderOf.clear();
+  }
+
+  /**
+   * Puts a block behind the existing representative for its key, copies a finished result,
+   * or joins the running request. Returns true when no scheduler queue entry is needed.
+   */
+  private tryCoalesce(item: Live): boolean {
+    const key = this.coalesceKey(item);
+    if (key === null) return false;
+    this.rekeyCoalesced(item, key);
+    let leader = this.coalesceLeaders.get(key);
+    if (leader && (!this.live.has(leader.id) || leader.role !== 'page')) {
+      this.coalesceLeaders.delete(key);
+      this.coalesceKeys.delete(leader);
+      leader = undefined;
+    }
+    if (!leader) {
+      this.coalesceLeaders.set(key, item);
+      this.coalesceKeys.set(item, key);
+      return false;
+    }
+    if (leader === item) {
+      this.coalesceKeys.set(item, key);
+      return false;
+    }
+
+    if (leader.state === 'done' && this.adoptFinishedCoalesced(item, leader, key)) {
+      return true;
+    }
+    if (leader.state === 'running' && this.joinRunningCoalesced(item, leader)) {
+      this.coalesceKeys.set(item, key);
+      return true;
+    }
+    if (leader.state === 'queued') {
+      let followers = this.coalesceQueuedFollowers.get(leader);
+      if (!followers) {
+        followers = new Set();
+        this.coalesceQueuedFollowers.set(leader, followers);
+      }
+      followers.add(item);
+      this.coalesceLeaderOf.set(item, leader);
+      this.coalesceKeys.set(item, key);
+      item.state = 'queued';
+      // A visible duplicate of a far leader must pull the shared request forward.
+      this.refreshQueuedLeader(leader);
+      return true;
+    }
+
+    // An idle or failed representative cannot provide a result. Replace it when no queued
+    // group still depends on it; otherwise the group's promoted follower will replace it.
+    if ((this.coalesceQueuedFollowers.get(leader)?.size ?? 0) === 0) {
+      this.coalesceLeaders.set(key, item);
+      this.coalesceKeys.delete(leader);
+      this.coalesceKeys.set(item, key);
+    }
+    return false;
+  }
+
+  private ownPriorityOf(item: Live): number {
     if (item.role === 'selection') return translationPriority('selection', 0, 'prose');
     // Sentence mode keeps the lead of the main column ahead of label-like prose. A tag
     // cloud, a row of tabs or a byline is `prose` to the segment builder, but on a GPU
@@ -1678,11 +2209,25 @@ export class PageSession {
     return translationPriority(item.band, item.index, kind);
   }
 
+  private priorityOf(item: Live): number {
+    let priority = this.ownPriorityOf(item);
+    for (const follower of this.coalesceQueuedFollowers.get(item) ?? []) {
+      priority = Math.min(priority, this.ownPriorityOf(follower));
+    }
+    return priority;
+  }
+
   private hasVisibleProse(): boolean {
     for (const item of this.live.values()) {
       if (item.role === 'page' && item.kind === 'prose' && item.band === 'visible') return true;
     }
     return false;
+  }
+
+  private shouldDeferFar(item: Live): boolean {
+    if (!this.isReaderScopedEco() || item.role !== 'page' || item.band !== 'far') return false;
+    const rect = item.model?.block.getBoundingClientRect();
+    return rect !== undefined && (rect.width > 0 || rect.height > 0);
   }
 
   /**
@@ -1714,6 +2259,10 @@ export class PageSession {
   }
 
   private pump(): void {
+    if (this.disposed) {
+      this.resolveIdle();
+      return;
+    }
     if (this.modelMissingFault) {
       this.resolveIdle();
       return;
@@ -1745,7 +2294,7 @@ export class PageSession {
       this.beginBatch(batch, priority);
     }
 
-    this.publishState();
+    this.publishState('progress');
     this.resolveIdle();
   }
 
@@ -1762,11 +2311,33 @@ export class PageSession {
   }
 
   private beginBatch(batch: Live[], priority: number): void {
-    for (const item of batch) item.state = 'running';
+    this.noteProgressDirty();
+    const owners = [...batch];
+    const items = [...batch];
+    const mirrors = new Map<Live, Set<Live>>();
+    for (const owner of owners) {
+      const followers = this.coalesceQueuedFollowers.get(owner);
+      if (!followers) continue;
+      for (const follower of [...followers]) {
+        this.detachQueuedFollower(follower);
+        if (follower.state !== 'queued') continue;
+        follower.state = 'running';
+        items.push(follower);
+        let shared = mirrors.get(owner);
+        if (!shared) {
+          shared = new Set();
+          mirrors.set(owner, shared);
+        }
+        shared.add(follower);
+      }
+    }
+    for (const item of items) item.state = 'running';
     const controller = new AbortController();
     const entry: InflightBatch = {
       controller,
-      items: batch,
+      items,
+      owners,
+      mirrors,
       priority,
       settled: false,
       streaming: false,
@@ -1785,27 +2356,96 @@ export class PageSession {
     first.state = 'running';
     const batch = [first];
     // The very first request of a run paints one block on its own, so the reader sees text
-    // before the rest of the screen is packed. Every later request packs.
+    // before the rest of the screen is packed. The first visible heading keeps that same
+    // immediate path. Later short headings are independent segments and may share packed
+    // requests; below the fold every short heading may do so.
     const eager = this.eagerOnce;
     this.eagerOnce = false;
-    if (first.role === 'selection' || first.heading || first.solo || eager) return batch;
-
-    const limit = PACK_TOKEN_LIMIT;
-    const firstTokens = estimateTokens(first.source);
+    // A file comment can wrap mid-sentence. Let its first line wait for queued
+    // neighbours, even when it is the first visible prose on the page.
+    let commentRow = first.model?.commentRow;
+    const wireTextOf = (item: Live): string =>
+      item.flatten ? stripPlaceholderTokens(item.source) : (wireOf(item)?.text ?? item.source);
+    const firstWire = wireTextOf(first);
+    const firstTokens = estimateTokens(firstWire);
+    const immediateHeading =
+      first.heading && first.band === 'visible' && !this.visibleHeadingStarted;
+    const immediateProse =
+      first.role === 'page' &&
+      first.band === 'visible' &&
+      first.kind === 'prose' &&
+      !first.heading &&
+      !this.visibleProseStarted;
+    const packableHeading =
+      first.heading &&
+      !first.scopeRoot &&
+      !immediateHeading &&
+      this.visibleProseStarted &&
+      firstTokens <= PACK_SEGMENT_TOKENS;
+    if (
+      first.role === 'selection' ||
+      first.solo ||
+      (!commentRow && (eager || immediateProse)) ||
+      (first.heading && !packableHeading)
+    ) {
+      if (immediateHeading) this.visibleHeadingStarted = true;
+      if (immediateProse) this.visibleProseStarted = true;
+      return batch;
+    }
     if (firstTokens > PACK_SEGMENT_TOKENS) return batch;
 
     let tokens = firstTokens;
-    let placeholders = openPlaceholderCount(first.source);
+    let placeholders = openPlaceholderCount(firstWire);
+    const isVisible = first.band === 'visible';
+    const limit =
+      isVisible && this.prefs.tier === 'c1' ? Math.min(PACK_TOKEN_LIMIT, 96) : PACK_TOKEN_LIMIT;
+    const maxSegments =
+      !isVisible || first.kind === 'chrome'
+        ? MAX_BATCH_SEGMENTS
+        : this.prefs.tier === 'c1'
+          ? 2
+          : this.prefs.tier === 'c4' || this.prefs.tier === 'c8'
+            ? 3
+            : this.prefs.tier === 'g' || this.prefs.engineSource === 'local-server'
+              ? MAX_VISIBLE_BATCH_SEGMENTS
+              : MAX_BATCH_SEGMENTS;
     const firstPriority = this.priorityOf(first);
-    while (this.queue.size > 0 && batch.length < MAX_BATCH_SEGMENTS) {
+    while (this.queue.size > 0 && batch.length < maxSegments) {
       const peeked = this.queue.peek();
       if (!peeked) break;
       const next = peeked.value;
       if (next.role !== 'page' || next.lang !== first.lang) break;
-      if (next.heading || next.solo) break;
+      if (next.solo) break;
+      const nextRow = next.model?.commentRow;
+      if (commentRow || nextRow) {
+        if (!commentRow || !nextRow || previousCodeRow(nextRow) !== commentRow) break;
+        commentRow = nextRow;
+      }
+      // Only the first visible heading starts alone. Later visible headings can join
+      // short neighbours; each block remains its own segment in the request, so the
+      // translation contract and the answer splitting do not change.
+      if (next.heading && next.scopeRoot) break;
+      if (
+        next.heading &&
+        next.band === 'visible' &&
+        (!this.visibleHeadingStarted || !this.visibleProseStarted)
+      ) {
+        break;
+      }
+      if (
+        !commentRow &&
+        next.band === 'visible' &&
+        next.kind === 'prose' &&
+        !next.heading &&
+        !this.visibleProseStarted
+      ) {
+        break;
+      }
+      if ((first.band === 'visible') !== (next.band === 'visible')) break;
       if (peeked.priority > firstPriority + PACK_PRIORITY_SLACK) break;
-      const added = estimateTokens(next.source);
-      const nextPlaceholders = openPlaceholderCount(next.source);
+      const nextWire = wireTextOf(next);
+      const added = estimateTokens(nextWire);
+      const nextPlaceholders = openPlaceholderCount(nextWire);
       if (
         added > PACK_SEGMENT_TOKENS ||
         tokens + added > limit ||
@@ -1820,75 +2460,172 @@ export class PageSession {
       placeholders += nextPlaceholders;
     }
 
+    if (batch.some((item) => item.heading && item.band === 'visible')) {
+      this.visibleHeadingStarted = true;
+    }
+    if (batch.some((item) => item.band === 'visible' && item.kind === 'prose' && !item.heading)) {
+      this.visibleProseStarted = true;
+    }
     return batch;
   }
 
+  /**
+   * Initializes one attempt of a block. Owners use the returned pieces to build the
+   * engine request; mirrors use the same layout so owner chunks can fan out by index.
+   */
+  private prepareAttempt(
+    item: Live,
+    pieces: { id: string; text: string }[] = expandSource(item),
+  ): { id: string; text: string }[] {
+    if (item.role === 'page' && item.model) {
+      item.model.block.setAttribute('data-sakutto-pending', '1');
+      // Claim the block when the request starts, not when its first text is painted.
+      // Smooth mode holds every token until the final, and sentence mode holds
+      // unterminated text on slow and below-fold blocks: without this mark a page
+      // edit in that window is invisible to onMutations and the stale final lands.
+      this.claim(item, item.model);
+      // The source is still on the page here, so measure the blocks that will write
+      // a decoded chunk at once and hold their height before the first token arrives.
+      // Nothing under them may move while the words come in. Blocks that keep their
+      // source until a whole sentence reserve just before that write instead: a page
+      // of labels and sidebar chrome should not hold a queue of layout reads in front
+      // of the first request.
+      if (this.prefs.reveal === 'sentence' && this.firstChunkImmediate(item)) {
+        this.revealer.reserve(item.model.block);
+      }
+    }
+    item.firstPieceAt = null;
+    delete item.firstChunkGeneration;
+    delete item.fastFlushAt;
+    delete item.fastFlushLength;
+    item.partSource = pieces.map((piece) => piece.text.length);
+    item.partAlone = pieces.map(
+      (piece) => piece.text.includes('\n') || estimateTokens(piece.text) > PACK_SEGMENT_TOKENS,
+    );
+    const preserve =
+      item.partText.length === pieces.length && (item.failures > 0 || item.partFinal.some(Boolean));
+    const previousOutput = item.partOutput ?? [];
+    item.partFinal = pieces.map((_, index) => (preserve ? item.partFinal[index] === true : false));
+    item.partError = pieces.map((_, index) => (preserve ? item.partError[index] === true : false));
+    if (preserve) {
+      // A retry restarts unfinished pieces, so their half-decoded text must go;
+      // otherwise attempt two appends onto the fragment attempt one left behind.
+      item.partText = pieces.map((_, index) =>
+        item.partFinal[index] === true ? (item.partText[index] ?? '') : '',
+      );
+      item.partOutput = pieces.map((_, index) =>
+        item.partFinal[index] === true ? (previousOutput[index] ?? '') : '',
+      );
+      // The matching high-water marks must go too: a retry's first clause is not an
+      // extension of the failed attempt's fragment and would otherwise be rejected
+      // until the final settle, leaving the stale fragment on the page.
+      this.keepFinalShownParts(item);
+    } else {
+      item.partText = pieces.map(() => '');
+      item.partOutput = pieces.map(() => '');
+      // Every piece is requested again here, including after an engine abort that does
+      // not burn a page retry. No mark from the interrupted attempt may block the
+      // replacement's partials, so clear the high-water marks and any queued fast flush.
+      this.keepFinalShownParts(item);
+    }
+    return pieces;
+  }
+
+  /**
+   * Copies the engine-facing progress of a duplicate's representative. Each block still
+   * expands the shared wire output through its own placeholder codec, so protected slots
+   * are restored for the DOM node they belong to.
+   */
+  private copyCoalescedProgress(item: Live, leader: Live): void {
+    const output = leader.partOutput ?? [];
+    const count = output.length;
+    const wire = wireOf(item);
+    item.partOutput = [...output];
+    item.partFinal = [...leader.partFinal];
+    item.partError = [...leader.partError];
+    item.partText = output.map((raw, index) => {
+      const final = item.partFinal[index] === true;
+      return wire?.expand(raw, { first: index === 0, last: index === count - 1, final }) ?? raw;
+    });
+    item.engine = leader.engine;
+    if (!output.some((part) => part.length > 0)) return;
+    item.firstPieceAt = leader.firstPieceAt;
+    item.lastPieceAt = leader.lastPieceAt;
+    if (leader.traceRequestedAt !== undefined) item.traceRequestedAt ??= leader.traceRequestedAt;
+    if (leader.traceTokenAt !== undefined) item.traceTokenAt ??= leader.traceTokenAt;
+  }
+
+  private reusableCoalescedResult(leader: Live): boolean {
+    return (
+      leader.state === 'done' &&
+      leader.translation.trim().length > 0 &&
+      leader.partFinal.length > 0 &&
+      leader.partFinal.every(Boolean) &&
+      leader.partOutput !== undefined &&
+      leader.partOutput.length === leader.partFinal.length &&
+      this.endedEarly.get(leader) === undefined
+    );
+  }
+
+  /** Gives a later duplicate the finished answer of the same input without another IPC. */
+  private adoptFinishedCoalesced(item: Live, leader: Live, key: string): boolean {
+    if (!this.reusableCoalescedResult(leader)) return false;
+    const pieces = expandSource(item);
+    if (pieces.length !== leader.partFinal.length) return false;
+    this.prepareAttempt(item, pieces);
+    this.copyCoalescedProgress(item, leader);
+    this.complete(item);
+    // A broken-placeholder final requeues a flattened attempt inside complete(). That
+    // attempt is already scheduled under its new key, so this adoption is handled either
+    // way and the caller must not enqueue the block a second time.
+    if (item.state === 'done') this.coalesceKeys.set(item, key);
+    return true;
+  }
+
+  /** Attaches a newly scanned duplicate to a request that is already decoding. */
+  private joinRunningCoalesced(item: Live, leader: Live): boolean {
+    const entry = [...this.inflightBatches].find((batch) => batch.owners.includes(leader));
+    if (!entry) return false;
+    if (leader.partOutput === undefined || leader.partOutput.length !== leader.partFinal.length) {
+      return false;
+    }
+    const pieces = expandSource(item);
+    if (pieces.length !== leader.partFinal.length) return false;
+
+    this.prepareAttempt(item, pieces);
+    this.copyCoalescedProgress(item, leader);
+    item.state = 'running';
+    item.batchToken = leader.batchToken;
+    entry.items.push(item);
+    let mirrors = entry.mirrors.get(leader);
+    if (!mirrors) {
+      mirrors = new Set();
+      entry.mirrors.set(leader, mirrors);
+    }
+    mirrors.add(item);
+    if (item.partFinal.length > 0 && item.partFinal.every(Boolean)) {
+      this.complete(item);
+    } else if (item.partText.some((part) => part.trim().length > 0)) {
+      this.queuePaint(item);
+    }
+    return true;
+  }
+
   private async runBatch(entry: InflightBatch): Promise<void> {
-    const { controller, items: batch, priority } = entry;
-    const signal = this.pageController
-      ? AbortSignal.any([this.pageController.signal, controller.signal])
+    const { controller, owners: batch, priority } = entry;
+    const pageSignal = this.pageController?.signal ?? null;
+    const signal = pageSignal
+      ? AbortSignal.any([pageSignal, controller.signal])
       : controller.signal;
     const token = ++this.nextBatchToken;
-    for (const item of batch) item.batchToken = token;
+    for (const item of entry.items) item.batchToken = token;
     const requests: { id: string; text: string }[] = [];
     const owners = new Map<string, Live>();
+    const requestOwners = new Set(batch);
 
-    for (const item of batch) {
-      if (item.role === 'page' && item.model) {
-        item.model.block.setAttribute('data-sakutto-pending', '1');
-        // Claim the block when the request starts, not when its first text is painted.
-        // Smooth mode holds every token until the final, and sentence mode holds
-        // unterminated text on slow and below-fold blocks: without this mark a page
-        // edit in that window is invisible to onMutations and the stale final lands.
-        this.claim(item, item.model);
-        // The source is still on the page here, so measure the blocks that will write
-        // a decoded chunk at once and hold their height before the first token arrives.
-        // Nothing under them may move while the words come in. Blocks that keep their
-        // source until a whole sentence reserve just before that write instead: a page
-        // of labels and sidebar chrome should not hold a queue of layout reads in front
-        // of the first request.
-        if (this.prefs.reveal === 'sentence' && this.firstChunkImmediate(item)) {
-          this.revealer.reserve(item.model.block);
-        }
-      }
-      item.firstPieceAt = null;
-      delete item.firstChunkGeneration;
-      delete item.fastFlushAt;
-      delete item.fastFlushLength;
-      const pieces = expandSource(item);
-      delete item.partSent;
-      item.partSource = pieces.map((piece) => piece.text.length);
-      item.partAlone = pieces.map(
-        (piece) => piece.text.includes('\n') || estimateTokens(piece.text) > PACK_SEGMENT_TOKENS,
-      );
-      // A retry after a failure, or a request restarted after an abort, keeps the pieces that
-      // already finished and asks only for the rest.
-      const preserve =
-        item.partText.length === pieces.length &&
-        (item.failures > 0 || item.partFinal.some(Boolean));
-      item.partFinal = pieces.map((_, index) =>
-        preserve ? item.partFinal[index] === true : false,
-      );
-      item.partError = pieces.map((_, index) =>
-        preserve ? item.partError[index] === true : false,
-      );
-      if (preserve) {
-        // A retry restarts unfinished pieces, so their half-decoded text must go;
-        // otherwise attempt two appends onto the fragment attempt one left behind.
-        item.partText = pieces.map((_, index) =>
-          item.partFinal[index] === true ? (item.partText[index] ?? '') : '',
-        );
-        // The matching high-water marks must go too: a retry's first clause is not an
-        // extension of the failed attempt's fragment and would otherwise be rejected
-        // until the final settle, leaving the stale fragment on the page.
-        this.keepFinalShownParts(item);
-      } else {
-        item.partText = pieces.map(() => '');
-        // Every piece is requested again here, including after an engine abort that does
-        // not burn a page retry. No mark from the interrupted attempt may block the
-        // replacement's partials, so clear the high-water marks and any queued fast flush.
-        this.keepFinalShownParts(item);
-      }
+    for (const item of entry.items) {
+      const pieces = this.prepareAttempt(item);
+      if (!requestOwners.has(item)) continue;
       for (const piece of pieces) {
         const index = partIndex(piece.id);
         if (item.partFinal[index]) continue;
@@ -1898,19 +2635,20 @@ export class PageSession {
     }
 
     if (requests.length === 0) {
-      for (const item of batch) {
+      for (const item of entry.items) {
         if (item.partFinal.length > 0 && item.partFinal.every(Boolean)) this.complete(item);
       }
       return;
     }
 
+    this.markPerfDirty();
     this.work.batches += 1;
     this.work.pieces += requests.length;
     const engineStarted = performance.now();
     for (const item of owners.values()) item.traceRequestedAt ??= engineStarted;
     if (this.firstRequestAt === null) {
       this.firstRequestAt = engineStarted;
-      this.writePerf();
+      this.writePerf(true);
     }
     let abortedByEngine = false;
 
@@ -1924,79 +2662,9 @@ export class PageSession {
         const item = owners.get(chunk.id);
         if (!item || item.batchToken !== token) continue;
         const index = partIndex(chunk.id);
-        const wire = wireOf(item);
-        if (item.state !== 'running') {
-          // A line that was finished when the next line of its request began. The request
-          // answers for it now; that answer counts where it says something else.
-          if (chunk.final !== undefined && this.endedEarly.get(item) === token) {
-            const final = wire?.expand(chunk.final, wirePiece(item, index, true)) ?? chunk.final;
-            this.correctLine(item, final, chunk.error === true, token, signal);
-          }
-          continue;
-        }
-        if (chunk.engine) item.engine = chunk.engine;
-        if (chunk.textDelta !== undefined) {
-          const firstChunk = item.firstPieceAt === null;
-          if (wire) {
-            // The tags come back for the whole text so far: a chunk can end inside a tag.
-            const sent = item.partSent ?? [];
-            item.partSent = sent;
-            sent[index] = (chunk.restart === true ? '' : (sent[index] ?? '')) + chunk.textDelta;
-            item.partText[index] = wire.expand(sent[index], wirePiece(item, index, false));
-          } else {
-            const before = chunk.restart === true ? '' : (item.partText[index] ?? '');
-            item.partText[index] = before + chunk.textDelta;
-          }
-          if (item.firstPieceAt === null && chunk.textDelta.length > 0) {
-            this.endLineBefore(batch, item, token);
-          }
-          item.firstPieceAt ??= performance.now();
-          if (chunk.textDelta.length > 0) {
-            item.traceTokenAt ??= performance.now();
-            if (this.firstTokenAt === null) {
-              this.firstTokenAt = performance.now();
-              this.writePerf();
-            }
-            item.lastPieceAt = performance.now();
-            if (this.pieceFor !== item) {
-              this.otherPieceAt = this.pieceAt;
-              this.pieceFor = item;
-            }
-            this.pieceAt = item.lastPieceAt;
-          }
-          // Text that is kept back needs no frame.
-          if (this.holdsBack(item)) this.noteLiveRate();
-          else if (
-            this.prefs.reveal === 'sentence' &&
-            (this.fastVisible(item) || (firstChunk && this.firstChunkImmediate(item)))
-          ) {
-            // The first visible word must not wait for a paint frame: on a busy page the
-            // frame can be far behind the 40 ms decode budget. Write in this turn, both
-            // for a fast block and for the first chunk of any other block on the screen.
-            // A heading or a third paragraph used to hold that chunk until its sentence
-            // ended, which made the page's first paint late and bimodal. paintVisibleTokens
-            // still holds later partials to a clause or budget, and arms the flush timer
-            // from the write it just made, so the timer fires at the deadline. Other
-            // visible blocks go back to sentence discipline after their first chunk.
-            this.paint(item, true);
-            this.noteTiming();
-            this.noteLiveRate();
-          } else this.queuePaint(item);
-        }
-        if (chunk.final !== undefined) {
-          item.partText[index] =
-            wire?.expand(chunk.final, wirePiece(item, index, true)) ?? chunk.final;
-          item.partFinal[index] = true;
-          if (chunk.error === true) item.partError[index] = true;
-          if (item.partFinal.every(Boolean)) {
-            this.notePace(item);
-            if (item.partError.length > 0 && item.partError.every(Boolean)) {
-              this.markUntranslated(item, signal);
-            } else {
-              this.complete(item);
-            }
-          } else if (this.holdsBack(item)) this.noteLiveRate();
-          else this.queuePaint(item);
+        const targets = [item, ...(entry.mirrors.get(item) ?? [])];
+        for (const target of targets) {
+          this.acceptChunk(entry, batch, target, index, chunk, token, signal, target === item);
         }
       }
     } catch (error) {
@@ -2004,7 +2672,7 @@ export class PageSession {
       if (isAbortError(error)) {
         abortedByEngine = true;
       } else if (isModelChangedError(error)) {
-        for (const item of batch) {
+        for (const item of entry.items) {
           if (item.batchToken !== token || item.state !== 'running') continue;
           this.discardUnfinishedPaint(item);
         }
@@ -2016,11 +2684,12 @@ export class PageSession {
       }
     } finally {
       this.work.engineMs += Math.round(performance.now() - engineStarted);
+      this.markPerfDirty();
       // The last `complete()` of this batch already ran inside the loop above, before this
       // time was added, so the payload has to be rewritten once the batch's cost is known.
       this.writePerf();
-      const sessionStopped = this.pageController?.signal.aborted === true;
-      for (const item of batch) {
+      const sessionStopped = pageSignal?.aborted === true;
+      for (const item of entry.items) {
         if (item.batchToken !== token || item.state !== 'running') {
           if (item.batchToken === token) this.showSelectionFailure(item, signal);
           continue;
@@ -2076,6 +2745,94 @@ export class PageSession {
     }
   }
 
+  /** Applies one owner chunk to that owner or to one duplicate sharing its request. */
+  private acceptChunk(
+    entry: InflightBatch,
+    batch: readonly Live[],
+    item: Live,
+    index: number,
+    chunk: TranslationChunk,
+    token: number,
+    signal: AbortSignal,
+    requestOwner: boolean,
+  ): void {
+    const wire = wireOf(item);
+    if (item.state !== 'running') {
+      // A line that was finished when the next line of its request began. The request
+      // answers for it now; that answer counts where it says something else.
+      if (chunk.final !== undefined && this.endedEarly.get(item) === token) {
+        const final = wire?.expand(chunk.final, wirePiece(item, index, true)) ?? chunk.final;
+        this.correctLine(item, final, chunk.error === true, token, signal);
+      }
+      return;
+    }
+    if (chunk.engine) item.engine = chunk.engine;
+    if (chunk.textDelta !== undefined) {
+      const firstChunk = item.firstPieceAt === null;
+      const output = item.partOutput ?? [];
+      item.partOutput = output;
+      // The tags come back for the whole text so far: a chunk can end inside a tag.
+      const sent = (chunk.restart === true ? '' : (output[index] ?? '')) + chunk.textDelta;
+      output[index] = sent;
+      item.partText[index] = wire ? wire.expand(sent, wirePiece(item, index, false)) : sent;
+      if (requestOwner && item.firstPieceAt === null && chunk.textDelta.length > 0) {
+        this.endLineBefore(entry, batch, item, token);
+      }
+      item.firstPieceAt ??= performance.now();
+      if (chunk.textDelta.length > 0) {
+        if (item.traceTokenAt === undefined) {
+          item.traceTokenAt = performance.now();
+          this.markPerfDirty();
+        }
+        if (this.firstTokenAt === null) {
+          this.firstTokenAt = performance.now();
+          this.writePerf(true);
+        }
+        item.lastPieceAt = performance.now();
+        if (this.pieceFor !== item) {
+          this.otherPieceAt = this.pieceAt;
+          this.pieceFor = item;
+        }
+        this.pieceAt = item.lastPieceAt;
+      }
+      // Text that is kept back needs no frame.
+      if (this.holdsBack(item)) this.noteLiveRate();
+      else if (
+        this.prefs.reveal === 'sentence' &&
+        (this.fastVisible(item) || (firstChunk && this.firstChunkImmediate(item)))
+      ) {
+        // The first visible word must not wait for a paint frame: on a busy page the
+        // frame can be far behind the 40 ms decode budget. Write in this turn, both
+        // for a fast block and for the first chunk of any other block on the screen.
+        // A heading or a third paragraph used to hold that chunk until its sentence
+        // ended, which made the page's first paint late and bimodal. paintVisibleTokens
+        // still holds later partials to a clause or budget, and arms the flush timer
+        // from the write it just made, so the timer fires at the deadline. Other
+        // visible blocks go back to sentence discipline after their first chunk.
+        this.paint(item, true);
+        this.noteTiming();
+        this.noteLiveRate();
+      } else this.queuePaint(item);
+    }
+    if (chunk.final !== undefined) {
+      const output = item.partOutput ?? [];
+      item.partOutput = output;
+      output[index] = chunk.final;
+      item.partText[index] = wire?.expand(chunk.final, wirePiece(item, index, true)) ?? chunk.final;
+      item.partFinal[index] = true;
+      if (chunk.error === true) item.partError[index] = true;
+      if (item.partFinal.every(Boolean)) {
+        this.notePace(item);
+        if (item.partError.length > 0 && item.partError.every(Boolean)) {
+          this.markUntranslated(item, signal);
+        } else {
+          this.complete(item);
+        }
+      } else if (this.holdsBack(item)) this.noteLiveRate();
+      else this.queuePaint(item);
+    }
+  }
+
   /**
    * A retry answers every unfinished piece afresh. Keep only the high-water marks of
    * pieces that finished: an old mark would reject the replacement's partials and hold
@@ -2084,9 +2841,11 @@ export class PageSession {
    */
   private keepFinalShownParts(item: Live): void {
     this.cancelFastFlush(item);
+    item.paintAttempt = (item.paintAttempt ?? 0) + 1;
     const shown = item.sentenceShownParts;
     if (!shown) return;
     const kept = shown.map((text, index) => (item.partFinal[index] === true ? text : ''));
+    if (kept.some((text, index) => text !== shown[index])) item.abandonedShown = true;
     if (kept.some((text) => text.length > 0)) item.sentenceShownParts = kept;
     else delete item.sentenceShownParts;
   }
@@ -2102,11 +2861,14 @@ export class PageSession {
       item.partFinal[index] === true ? (item.partText[index] ?? '') : '',
     );
     // What had arrived of the unfinished pieces goes with their text.
-    delete item.partSent;
+    item.partOutput = pieces.map((_, index) =>
+      item.partFinal[index] === true ? (item.partOutput?.[index] ?? '') : '',
+    );
     // A shown clause/token fragment is not a finished sentence. Leaving its high-water
     // mark would make the repaint re-write it and reject every retry partial whose text
     // does not extend that fragment, freezing the block until the final settle.
     delete item.sentenceShownParts;
+    item.paintAttempt = (item.paintAttempt ?? 0) + 1;
     this.cancelFastFlush(item);
     this.dirty.delete(item);
     if (item.partFinal.some(Boolean) && item.partText.some((part) => part.trim().length > 0)) {
@@ -2207,17 +2969,18 @@ export class PageSession {
 
   private complete(item: Live): void {
     if (item.role === 'page' && !this.active) return;
+    const parts = partsWithSourceForEmpty(item);
     let translated: string;
-    if (item.linePieces && item.partText.length > 0) {
+    if (item.linePieces && parts.length > 0) {
       // One request per source line: put the original breaks back rather than gluing
       // the answers into one paragraph. Blank lines live in `lineBreak`, not in a part.
-      translated = joinLinePieces(item, item.partText);
+      translated = joinLinePieces(item, parts);
     } else {
       const joined = joinTranslatedSentences(
-        item.partText.map((part) => part.trim()).filter((part) => part.length > 0),
+        parts.map((part) => part.trim()).filter((part) => part.length > 0),
         this.prefs.targetLanguage,
       );
-      translated = joined.length > 0 ? joined : item.partText.join('');
+      translated = joined.length > 0 ? joined : parts.join('');
     }
     if (item.role === 'selection' && item.plainBreakMap) {
       translated = applyPlainTextLineBreaks(
@@ -2240,14 +3003,21 @@ export class PageSession {
     // Whatever was or was not painted, the block is no longer filling in.
     if (item.model) this.revealer.release(item.model.block);
     this.noteTiming(item);
-    this.publishState();
+    this.noteProgressDirty();
+    this.publishState('progress');
   }
 
   private acceptTranslation(item: Live, output: string): string | 'retry' {
-    if (item.role === 'selection' || !item.model?.placeholder || item.flatten) {
+    if (item.role === 'selection') {
+      return stripPlaceholderTokensNotInSource(output, item.source);
+    }
+    if (!item.model?.placeholder || item.flatten) {
       return stripPlaceholderTokens(output);
     }
-    const verdict = assessTranslation(output, placeholderIds(item.model));
+    const verdict = assessTranslation(
+      restoreDroppedPieces(output, item.model),
+      placeholderIds(item.model),
+    );
     if (verdict.ok) return verdict.text;
     if (item.attempts < 1) {
       item.attempts += 1;
@@ -2286,8 +3056,9 @@ export class PageSession {
     const visibleProse =
       priority < 24 &&
       batch.some((item) => item.role === 'page' && item.kind === 'prose' && !item.heading);
-    const eager = this.eagerOnce && visibleProse;
-    if (eager) this.eagerOnce = false;
+    const isSelection = batch.some((item) => item.role === 'selection');
+    const eager = isSelection || (this.eagerOnce && visibleProse);
+    if (this.eagerOnce && visibleProse) this.eagerOnce = false;
 
     return {
       tgt: this.prefs.targetLanguage,
@@ -2298,6 +3069,7 @@ export class PageSession {
       ...(glossary.length > 0 ? { glossary } : {}),
       ...(context ? { context } : {}),
       ...(eager ? { eager: true } : {}),
+      ...(isSelection ? { preempt: true } : {}),
     };
   }
 
@@ -2392,10 +3164,15 @@ export class PageSession {
     if (text.trim().length === 0) return;
 
     if (item.role === 'selection') {
-      if (!this.selectionShown || item !== this.selection || !item.rect) return;
+      if (item !== this.selection || !item.rect) return;
+      // Prefetch completes without revealing the popup; only an explicit selection replaces.
+      if (!this.selectionShown) return;
+      if (!partial && this.prefs.selectionReplace) {
+        if (this.replaceSelectionInPlace(item, stripPlaceholderTokens(text))) return;
+      }
       this.overlay.showSelection(
         item.rect,
-        stripPlaceholderTokens(text),
+        stripPlaceholderTokensNotInSource(text, item.source),
         item.engine,
         false,
         this.prefs.targetLanguage,
@@ -2621,7 +3398,10 @@ export class PageSession {
     // Neither may a restart's shorter prefix replace sentences already shown: each
     // piece keeps the longest prefix the reader has seen until the final settle.
     const advanced = extendShownParts(parts, item.sentenceShownParts);
-    if (advanced === null) return true;
+    if (advanced === null) {
+      this.dropAbandonedSentences(item, model, bilingual);
+      return true;
+    }
     const ready = joinSentenceParts(item, advanced.parts, this.prefs.targetLanguage);
     if (ready.length === 0) return true;
     if (item.sentenceShownParts === undefined) {
@@ -2630,8 +3410,10 @@ export class PageSession {
     }
     item.sentenceShownParts = advanced.shown;
     const generation = this.paintGeneration;
+    const attempt = item.paintAttempt ?? 0;
     const write = (): void => {
       if (generation !== this.paintGeneration || !this.active) return;
+      if ((item.paintAttempt ?? 0) !== attempt) return;
       if (item.model !== model || !model.block.isConnected) return;
       if (item.state !== 'running' && item.state !== 'queued') return;
       if (ready.trim().length === 0) return;
@@ -2650,6 +3432,20 @@ export class PageSession {
       });
     }
     return true;
+  }
+
+  /**
+   * Takes the sentences of an abandoned attempt off a block whose retry is streaming but has
+   * no finished sentence to write over them yet. Sentence mode writes only whole sentences,
+   * so they stayed up as if the retry had written them until its first sentence ended.
+   * Finished pieces keep their text; with none, the block shows its source again.
+   */
+  private dropAbandonedSentences(item: Live, model: SegmentModel, bilingual: boolean): void {
+    if (item.abandonedShown !== true) return;
+    const kept = item.sentenceShownParts ?? [];
+    const text = joinSentenceParts(item, kept, this.prefs.targetLanguage);
+    if (text.trim().length > 0) this.write(item, model, text, true, bilingual);
+    else this.resetLive(item);
   }
 
   /**
@@ -2704,7 +3500,7 @@ export class PageSession {
       item,
       this.outputRatio ?? this.usualOutputRatio(item),
       this.pace,
-      this.decodesAlone(item),
+      this.decodesAlone(item) || this.prefs.tier === 'c1',
     );
   }
 
@@ -2726,27 +3522,41 @@ export class PageSession {
    * after it in the request, and the reader would see a screen of labels change all at once
    * where the text came line by line.
    */
-  private endLineBefore(batch: readonly Live[], item: Live, token: number): void {
+  private endLineBefore(
+    entry: InflightBatch,
+    batch: readonly Live[],
+    item: Live,
+    token: number,
+  ): void {
     if (this.prefs.reveal !== 'smooth' && this.prefs.reveal !== 'sentence') {
       return;
     }
     if (item.partAlone[0] === true) return;
     const line = batch[batch.indexOf(item) - 1];
-    if (!line || line.role !== 'page' || line.state !== 'running' || line.batchToken !== token) {
-      return;
+    if (!line) return;
+    for (const target of [line, ...(entry.mirrors.get(line) ?? [])]) {
+      if (
+        target.role !== 'page' ||
+        target.state !== 'running' ||
+        target.batchToken !== token ||
+        target.partText.length !== 1 ||
+        target.partAlone[0] === true ||
+        target.partFinal[0] === true ||
+        (target.partText[0] ?? '').trim().length === 0
+      ) {
+        continue;
+      }
+      // The line is whole, so the tags its request left out close here as on a final answer.
+      const sent = target.partOutput?.[0];
+      const wire = wireOf(target);
+      if (wire && sent !== undefined) {
+        target.partText[0] = wire.expand(sent, wirePiece(target, 0, true));
+      }
+      target.partFinal[0] = true;
+      this.endedEarly.set(target, token);
+      this.notePace(target);
+      this.complete(target);
     }
-    if (line.partText.length !== 1 || line.partAlone[0] === true || line.partFinal[0] === true) {
-      return;
-    }
-    if ((line.partText[0] ?? '').trim().length === 0) return;
-    // The line is whole, so the tags its request left out close here as on a final answer.
-    const sent = line.partSent?.[0];
-    const wire = wireOf(line);
-    if (wire && sent !== undefined) line.partText[0] = wire.expand(sent, wirePiece(line, 0, true));
-    line.partFinal[0] = true;
-    this.endedEarly.set(line, token);
-    this.notePace(line);
-    this.complete(line);
   }
 
   /** Takes the request's own answer for a line that `endLineBefore` finished. */
@@ -2832,6 +3642,7 @@ export class PageSession {
    */
   private offerStream(item: Live, model: SegmentModel): void {
     const generation = this.paintGeneration;
+    const attempt = item.paintAttempt ?? 0;
     this.claim(item, model);
     this.revealer.offer({
       block: model.block,
@@ -2839,6 +3650,7 @@ export class PageSession {
       keepHeight: true,
       apply: () => {
         if (generation !== this.paintGeneration || !this.active) return;
+        if ((item.paintAttempt ?? 0) !== attempt) return;
         if (item.model !== model || !model.block.isConnected) return;
         // Finished or given up meanwhile: what is on the page now is newer than these pieces.
         if (item.state !== 'running' && item.state !== 'queued') return;
@@ -2867,11 +3679,28 @@ export class PageSession {
     partial: boolean,
     bilingual: boolean,
   ): void {
-    if (item.role === 'page' && this.firstDomWriteAt === null) {
-      this.firstDomWriteAt = performance.now();
-      this.writePerf();
+    // A virtualized row can be reclassified without a text mutation while a
+    // translation is queued. Check the original token at the actual write,
+    // including deferred, streaming and bilingual paints.
+    const comment = model.githubComment;
+    if (comment) {
+      if (!this.ownsBlock(item) || item.model !== model) return;
+      if (!isCurrentGitHubComment(model.block, comment)) {
+        this.forgetLive(item, false);
+        return;
+      }
     }
-    item.traceWriteAt ??= performance.now();
+    const writeAt = performance.now();
+    if (item.traceWriteAt === undefined) {
+      item.traceWriteAt = writeAt;
+      this.markPerfDirty();
+    }
+    if (item.role === 'page' && this.firstDomWriteAt === null) {
+      this.firstDomWriteAt = writeAt;
+      this.writePerf(true);
+    }
+    // Every write replaces the whole text of the block, sentences of an abandoned attempt too.
+    delete item.abandonedShown;
     this.editDom(() => {
       model.block.setAttribute('data-sakutto-id', item.id);
       if (item.engine) model.block.setAttribute('data-sakutto-engine', item.engine);
@@ -2898,10 +3727,13 @@ export class PageSession {
       }
       this.remember(model, item.created);
     });
+    this.pageTextWrites += 1;
     if (partial) {
       item.streamed = true;
       this.shown.delete(model.block);
     } else {
+      item.lastPaintedAt = performance.now();
+      this.recentlyWritten.add(item);
       this.shown.set(model.block, shownAs(text, bilingual));
     }
   }
@@ -2937,6 +3769,11 @@ export class PageSession {
     this.pace = null;
     this.invalidatePaints();
     this.abortRunning(false);
+    this.clearCoalescing();
+    if (this.active && !this.navigating && !this.pageController) {
+      this.pageController = new AbortController();
+    }
+    if (this.active) this.doc.documentElement.lang = this.prefs.targetLanguage;
     const target = isPlamoOnlyTarget(this.prefs.targetLanguage)
       ? null
       : canonicalPageLanguage(this.prefs.targetLanguage);
@@ -2952,6 +3789,9 @@ export class PageSession {
       item.flatten = false;
       item.attempts = 0;
       item.failures = 0;
+      item.reverted = false;
+      item.quickReverts = 0;
+      delete item.lastPaintedAt;
       item.partText = [];
       item.partFinal = [];
       item.partError = [];
@@ -2970,6 +3810,7 @@ export class PageSession {
       this.shown.delete(block);
       item.streamed = false;
       delete item.sentenceShownParts;
+      delete item.abandonedShown;
       delete item.fastFlushAt;
       delete item.fastFlushLength;
       this.cancelFastFlush(item);
@@ -3036,7 +3877,7 @@ export class PageSession {
   private abortBatches(
     match: (batch: InflightBatch) => boolean,
     requeue: boolean,
-    except?: Live,
+    except: ReadonlySet<Live> = new Set(),
   ): void {
     let released = false;
     for (const batch of [...this.inflightBatches]) {
@@ -3045,16 +3886,19 @@ export class PageSession {
       this.releaseBatch(batch);
       released = true;
       for (const item of batch.items) {
-        if (item === except) {
-          // Its owner drops this item because its source changed mid-flight. Clearing it
-          // here stops `pump()` from starting a second request for the old source before
-          // the caller can forget it. Invalidating the token makes every chunk the still-open
-          // request sends a no-op, so a stale final cannot repaint the newer page text.
+        if (except.has(item)) {
+          // Its owner drops this item because its source changed mid-flight or its document
+          // left the page. Clearing it here stops `pump()` from starting a second request
+          // for the old source before the caller can forget it. Invalidating the token makes
+          // every chunk the still-open request sends a no-op, so a stale final cannot repaint
+          // the newer page text.
+          this.removeCoalescedItem(item);
           item.state = 'idle';
           item.batchToken = -1;
           item.partText = [];
           item.partFinal = [];
           item.partError = [];
+          delete item.partOutput;
           this.cancelFastFlush(item);
           item.model?.block.removeAttribute('data-sakutto-pending');
           continue;
@@ -3087,7 +3931,10 @@ export class PageSession {
         item.partText = [];
         item.partFinal = [];
         item.partError = [];
+        delete item.partOutput;
+        if (batch.streaming) this.restorePaintedSource(item);
         this.keepFinalShownParts(item);
+        if (this.navigating && item.model) this.revealer.forget(item.model.block);
         item.model?.block.removeAttribute('data-sakutto-pending');
       }
     }
@@ -3101,6 +3948,7 @@ export class PageSession {
     } finally {
       queueMicrotask(() => {
         this.applying = Math.max(0, this.applying - 1);
+        if (this.applying === 0) this.checkPostApplyReverts();
       });
     }
   }
@@ -3135,6 +3983,9 @@ export class PageSession {
   }
 
   private forgetLive(item: Live, restore: boolean): void {
+    this.noteProgressDirty();
+    this.markPerfDirty();
+    this.removeCoalescedItem(item);
     this.changingReveal(() => {
       if (item.model) {
         if (restore) this.resetLive(item);
@@ -3232,13 +4083,34 @@ export class PageSession {
     if (last && last.segments === segments && now - last.atMs < 200) {
       last.tokens = tokens;
       last.atMs = now;
+      this.markPerfDirty();
       return;
     }
     this.throughputSamples.push({ atMs: now, tokens, segments });
+    this.markPerfDirty();
     const cutoff = now - RATE_HOLD_MS * 2;
     while (this.throughputSamples.length > 2 && (this.throughputSamples[0]?.atMs ?? 0) < cutoff) {
       this.throughputSamples.shift();
     }
+  }
+
+  /** Hides normal progress and asks the caller to save the reader's choice. */
+  private dismissBar(): void {
+    this.prefs = { ...this.prefs, showPageBar: false };
+    this.overlay.hideBar();
+    this.overlay.showStatus(this.labels.barHidden);
+    void this.onBarDismiss?.();
+  }
+
+  /**
+   * Action and error states stay on the bar even when the reader hid normal progress:
+   * the bar is the only place these messages name what the reader has to do.
+   */
+  private barRequired(view: PageViewState): boolean {
+    if (this.modelMissingFault) return true;
+    if (this.folderPermissionFault) return true;
+    if (this.serverFault && this.labels.engineFailed !== undefined) return true;
+    return view.pending === 0 && view.skipped > 0;
   }
 
   private barText(view: PageViewState): string {
@@ -3252,7 +4124,7 @@ export class PageSession {
     }
     const base =
       view.pending > 0
-        ? this.labels.barProgress(view.done, view.total)
+        ? this.labels.barProgress(wholeBlocks(view), view.total)
         : view.skipped > 0
           ? this.labels.barPartial(view.skipped)
           : this.labels.barDone;
@@ -3264,7 +4136,8 @@ export class PageSession {
     const now = performance.now();
     if (now - this.lastRateAt < 500) return;
     this.lastRateAt = now;
-    this.publishState();
+    this.noteProgressDirty();
+    this.publishState('progress');
   }
 
   private noteTiming(item?: Live): void {
@@ -3273,12 +4146,14 @@ export class PageSession {
       (item?.translation || item?.partText.some((part) => part.length > 0))
     ) {
       this.firstTextAt = performance.now();
+      this.markPerfDirty();
     }
     if (!item?.translation) return;
     this.samples.push({
       id: item.id,
       ms: Math.round(performance.now() - this.startedAt),
     });
+    this.markPerfDirty();
     this.ensurePerf();
     this.writePerf();
   }
@@ -3301,7 +4176,33 @@ export class PageSession {
    * token and paint milestones over the harness clock; the *Ms fields are already
    * relative to `startedAt` and add up to the time to the first painted word.
    */
-  private writePerf(): void {
+  private writePerf(force = false): void {
+    if (!this.perf || !this.perfDirty) return;
+    if (!force) {
+      const now = performance.now();
+      const wait = this.perfWriteAt + PERF_WRITE_MS - now;
+      if (this.perfWriteAt !== 0 && wait > 0) {
+        if (this.perfWriteTimer === null) {
+          this.perfWriteTimer = (this.doc.defaultView ?? globalThis).setTimeout(() => {
+            this.perfWriteTimer = null;
+            this.writePerf(true);
+          }, wait);
+        }
+        return;
+      }
+    }
+    this.cancelScheduledPerfWrite();
+    this.perfWriteAt = performance.now();
+    this.writePerfNow();
+  }
+
+  private cancelScheduledPerfWrite(): void {
+    if (this.perfWriteTimer === null) return;
+    clearTimeout(this.perfWriteTimer);
+    this.perfWriteTimer = null;
+  }
+
+  private writePerfNow(): void {
     if (!this.perf) return;
     const rates = this.rates();
     const { firstRequestAt, firstTokenAt, firstDomWriteAt } = this;
@@ -3329,6 +4230,7 @@ export class PageSession {
       engineMs: this.work.engineMs,
       blocks: this.blockTrace(),
     });
+    this.perfDirty = false;
   }
 
   /**
@@ -3367,26 +4269,71 @@ export class PageSession {
     });
   }
 
-  private publishState(): void {
+  private markPerfDirty(): void {
+    this.perfDirty = true;
+  }
+
+  private noteProgressDirty(): void {
+    this.progressDirty = true;
+    this.idlePublished = false;
+  }
+
+  private publishState(mode: 'now' | 'progress' = 'now'): void {
+    if (this.disposed) return;
+    if (mode === 'progress' && !this.progressDirty) return;
+    if (mode === 'progress') {
+      const now = performance.now();
+      const wait = this.statePublishAt + STATE_PUBLISH_MS - now;
+      if (this.statePublishAt !== 0 && wait > 0) {
+        if (this.statePublishTimer === null) {
+          this.statePublishTimer = (this.doc.defaultView ?? globalThis).setTimeout(() => {
+            this.statePublishTimer = null;
+            this.publishState();
+          }, wait);
+        }
+        return;
+      }
+    }
+    this.cancelScheduledStatePublish();
+    this.statePublishAt = performance.now();
+    this.publishStateNow();
+  }
+
+  private cancelScheduledStatePublish(): void {
+    if (this.statePublishTimer === null) return;
+    clearTimeout(this.statePublishTimer);
+    this.statePublishTimer = null;
+  }
+
+  private publishStateNow(): void {
+    if (this.disposed) return;
     const root = this.doc.documentElement;
     if (!this.active) {
       this.resetPill();
       delete root.dataset.sakuttoState;
       delete root.dataset.sakuttoProgress;
       this.overlay.hideBar();
+      this.progressDirty = false;
       return;
     }
     const view = this.state();
+    this.progressDirty = false;
     // `translated` is what the popup and the e2e suite read, so it may only appear when
     // the page really is translated. Leftover source prose keeps the page `partial`.
-    const finished = view.pending === 0;
+    const scanPending =
+      !this.initialScanComplete || this.scanTimer !== null || this.pendingScans > 0;
+    const finished = view.pending === 0 && !scanPending;
+    if (finished && this.isIdle()) this.idlePublished = true;
+    else if (!finished) this.idlePublished = false;
+    // The final payload must be complete before the translated marker becomes visible to
+    // a bench or an e2e reader. Intermediate snapshots stay on the coalesced path above.
+    if (finished) this.writePerf(true);
     root.dataset.sakuttoState = finished
       ? view.skipped > 0
         ? 'partial'
         : 'translated'
       : 'translating';
-    const blocksDone = Math.min(view.total, Math.floor(view.done));
-    root.dataset.sakuttoProgress = `${String(blocksDone)}/${String(view.total)}`;
+    root.dataset.sakuttoProgress = `${String(wholeBlocks(view))}/${String(view.total)}`;
     if (view.tokensPerSecond !== null && view.segmentsPerSecond !== null) {
       root.dataset.sakuttoRate = `${formatRate(view.tokensPerSecond)} tok/s, ${formatRate(view.segmentsPerSecond)} seg/s`;
     } else {
@@ -3439,15 +4386,27 @@ export class PageSession {
       }
       return;
     }
+    const required = this.barRequired(view);
+    if (this.prefs.showPageBar === false && !required) {
+      this.overlay.hideBar();
+      return;
+    }
     this.overlay.showBar({
       text: this.barText(view),
       original: this.labels.barOriginal,
       always: view.auto === 'always' ? this.labels.barAlwaysOn : this.labels.barAlways,
       alwaysEnabled: view.auto !== 'always',
+      closable: !required,
     });
   }
 
   private showHover(event: Event): void {
+    if (
+      !this.scope &&
+      this.prefs.display !== 'bilingual' &&
+      this.prefs.showOriginalOnHover !== true
+    )
+      return;
     const block = blockFromEvent(event);
     if (!block) return;
     const item = this.hoverableItem(block);
@@ -3574,9 +4533,22 @@ export class PageSession {
     for (const record of records) {
       if (record.type === 'characterData') {
         if (this.isExpectedText(record.target)) continue;
+        const muted = this.churningAncestor(record.target);
+        if (muted) {
+          this.armChurnSettle(muted);
+          continue;
+        }
         external = true;
         const block = this.blockOf(record.target);
         if (block) stale.add(block);
+        continue;
+      }
+      const mutedTarget = this.churningAncestor(record.target);
+      if (mutedTarget) {
+        const changed =
+          [...record.addedNodes].some((node) => !this.isOwnNode(node)) ||
+          [...record.removedNodes].some((node) => !this.isOwnNode(node));
+        if (changed) this.armChurnSettle(mutedTarget);
         continue;
       }
       for (const node of record.addedNodes) {
@@ -3681,7 +4653,7 @@ export class PageSession {
       // instead of the detached ones the request started with.
       const rebuilt = this.wasRebuilt(existing, block);
       if (rebuilt) this.dropCreated(existing);
-      const model = buildSegment(block);
+      const model = buildSegment(block, this.prefs.githubCodeCommentsOnly);
       if (model && model.source === existing.source) {
         if (!rebuilt) return;
         this.adoptModel(existing, model);
@@ -3691,11 +4663,12 @@ export class PageSession {
       // the page kept the nodes, that is our own partial replace paint unless the page rewrote
       // a slot in place; a swap is handled here and anything else once the request finishes.
       if (!rebuilt && !this.pageRewroteText(existing)) return;
+      if (this.noteBlockChurn(block, existing)) return;
       // X swapped this tweet's text while its request was in flight — show-more expanded
       // it or the virtual list recycled the cell. The in-flight output belongs to the old
       // source. Abort only that batch, requeue its other items, restore whatever a partial
       // replace paint overwrote, then enqueue the changed source from a clean segment.
-      this.abortBatches((batch) => batch.items.includes(existing), true, existing);
+      this.abortBatches((batch) => batch.items.includes(existing), true, new Set([existing]));
       this.restorePaintedSource(existing);
       this.forgetLive(existing, false);
       this.addBlock(block, existing.index, existing.scopeRoot);
@@ -3706,8 +4679,37 @@ export class PageSession {
     // page's own text. Otherwise a page that adds to a translated block (X's "Show more"
     // appends the rest of a post) would send the old translation in as new source text.
     this.unpaint(existing, block);
-    const model = buildSegment(block);
+    const model = buildSegment(block, this.prefs.githubCodeCommentsOnly);
     if (model && model.source === existing.source) {
+      if (!existing.scopeRoot) {
+        if (existing.reverted) return;
+        if (existing.state === 'done' && existing.translation.trim().length > 0) {
+          const elapsed =
+            existing.lastPaintedAt !== undefined
+              ? performance.now() - existing.lastPaintedAt
+              : Number.POSITIVE_INFINITY;
+          if (elapsed < REVERT_WINDOW_MS) {
+            existing.quickReverts = (existing.quickReverts ?? 0) + 1;
+            if (existing.quickReverts >= 2) {
+              this.markReverted(existing);
+              return;
+            }
+          } else {
+            existing.quickReverts = 0;
+          }
+        }
+        // React can replace the children while keeping this block mounted. Rebind the live
+        // segment to those new nodes, then put back cached output the reconciliation removed.
+        // A later scan would skip this already-known block and leave the source text bare.
+        existing.model = model;
+        existing.originalChildren = model.order.filter(
+          (node) => !(node instanceof Element && isOwnUi(node)),
+        );
+        if (existing.state === 'done' && existing.translation.trim().length > 0) {
+          this.paint(existing, false);
+        }
+        return;
+      }
       // The page's text did not change: the translation still applies. React can replace
       // the children while keeping this block mounted; rebind the live segment to those new
       // nodes, then put back the cached output the reconciliation removed. A later scan
@@ -3715,6 +4717,7 @@ export class PageSession {
       this.adoptModel(existing, model);
       return;
     }
+    if (this.noteBlockChurn(block, existing)) return;
     const index = existing.index;
     const scopeRoot = existing.scopeRoot;
     // Dropping the old reveal reports it settled. Keep that report back until the
@@ -3795,12 +4798,127 @@ export class PageSession {
   }
 
   /**
-   * Forgets the blocks the page took out of the document and stops only the requests that
-   * carry one of them. Requests for blocks still on the page keep running. A list that
-   * unmounts rows when the height above them changes (X's replies beside a photo, under a
-   * long post whose streamed translation keeps resizing it) would otherwise restart that
-   * post every time a row went away, so the post could translate the same text forever.
+   * A frame that navigates takes its document out of the page, yet every element in it stays
+   * `isConnected`. Its blocks would keep their place in the progress and be translated for
+   * nobody, and in Firefox the old document's `defaultView` is the frame's next window, which
+   * throws SecurityError on every style read once it shows another origin.
    */
+  private forgetLeftDocuments(shown: ReadonlySet<Document>): void {
+    for (const block of [...this.skippedBlocks.keys()]) {
+      if (!shown.has(block.ownerDocument)) this.skippedBlocks.delete(block);
+    }
+    const left = new Set<Live>();
+    for (const [block, item] of this.liveByBlock) {
+      if (!shown.has(block.ownerDocument)) left.add(item);
+    }
+    if (left.size === 0) return;
+    this.queue.remove((item) => left.has(item));
+    this.abortBatches((batch) => batch.items.some((item) => left.has(item)), true, left);
+    for (const item of left) this.forgetLive(item, false);
+  }
+
+  private noteBlockChurn(block: Element, existing: Live): boolean {
+    const now = performance.now();
+    const cutoff = now - CHURN_WINDOW_MS;
+    const history = (this.blockChanges.get(block) ?? []).filter((at) => at >= cutoff);
+    history.push(now);
+    this.blockChanges.set(block, history);
+    if (history.length < CHURN_THRESHOLD) return false;
+    this.muteChurningBlock(block, existing);
+    return true;
+  }
+
+  private muteChurningBlock(block: Element, existing: Live): void {
+    if (existing.state === 'running') {
+      this.abortBatches((batch) => batch.items.includes(existing), true, new Set([existing]));
+    }
+    this.forgetLive(existing, false);
+    this.skippedBlocks.delete(block);
+    this.armChurnSettle(block);
+    this.publishState();
+  }
+
+  private armChurnSettle(block: Element): void {
+    const existing = this.churningBlocks.get(block);
+    if (existing !== undefined) clearTimeout(existing);
+    const timer = (this.doc.defaultView ?? globalThis).setTimeout(() => {
+      this.churningBlocks.delete(block);
+      if (this.active && !this.navigating && block.isConnected) this.scheduleScan();
+    }, CHURN_SETTLE_MS);
+    this.churningBlocks.set(block, timer);
+  }
+
+  private clearChurningBlocks(): void {
+    for (const timer of this.churningBlocks.values()) clearTimeout(timer);
+    this.churningBlocks.clear();
+  }
+
+  private churningAncestor(node: Node): Element | null {
+    if (this.churningBlocks.size === 0) return null;
+    const start = node instanceof Element ? node : node.parentElement;
+    for (let current: Element | null = start; current; current = current.parentElement) {
+      if (this.churningBlocks.has(current)) return current;
+    }
+    return null;
+  }
+
+  private checkPostApplyReverts(): void {
+    if (this.recentlyWritten.size === 0) return;
+    const items = [...this.recentlyWritten];
+    this.recentlyWritten.clear();
+    if (!this.active) return;
+    for (const item of items) {
+      if (item.role !== 'page' || item.state !== 'done' || item.translation.trim().length === 0) {
+        continue;
+      }
+      if (!this.ownsBlock(item) || !item.model?.block.isConnected) continue;
+      if (this.isBlockReverted(item)) this.markReverted(item);
+    }
+  }
+
+  private isBlockReverted(item: Live): boolean {
+    const model = item.model;
+    if (!model || !model.block.isConnected) return false;
+    const block = model.block;
+    const bilingual = this.prefs.display === 'bilingual' && this.keepsOriginalVisible(item);
+    if (bilingual) return block.querySelector(`:scope > ${LINE_TAG}`) === null;
+    const intact =
+      allSlots(model).every(
+        (slot) =>
+          slot.node.isConnected && this.expected.get(slot.node) === (slot.node.nodeValue ?? ''),
+      ) &&
+      item.created.every(
+        (node) => node.isConnected && this.expected.get(node) === (node.nodeValue ?? ''),
+      );
+    if (intact) return false;
+    const rebuilt = buildSegment(block, this.prefs.githubCodeCommentsOnly);
+    return rebuilt !== null && rebuilt.source === item.source;
+  }
+
+  private markReverted(item: Live): void {
+    const block = item.model?.block;
+    if (block) {
+      this.revealer.forget(block);
+      this.shown.delete(block);
+      this.editDom(() => {
+        removeTranslationUi(block);
+        block.removeAttribute('data-sakutto-pending');
+        block.removeAttribute('data-sakutto-engine');
+        block.removeAttribute('data-sakutto-id');
+      });
+      this.skippedBlocks.set(block, block.textContent ?? '');
+    }
+    item.reverted = true;
+    item.streamed = false;
+    item.translation = '';
+    item.engine = null;
+    item.state = 'done';
+    item.partText = [];
+    item.partFinal = [];
+    item.partError = [];
+    this.publishState();
+  }
+
   private forgetDisconnected(): void {
     const gone = new Set<Live>();
     for (const [block, item] of this.liveByBlock) {
@@ -3813,12 +4931,11 @@ export class PageSession {
   }
 
   private scheduleScan(): void {
-    if (this.scanTimer !== null) return;
+    if (this.disposed || this.scanTimer !== null) return;
     this.scanTimer = setTimeout(() => {
       this.scanTimer = null;
-      void this.requestScan().then(() => {
-        if (this.active) this.pump();
-      });
+      if (this.disposed) return;
+      void this.scanThenPump();
     }, this.debounceMs);
   }
 
@@ -3827,16 +4944,35 @@ export class PageSession {
    * on every scan dropped the mutations that arrived while a scan was walking, which is
    * exactly the window in which a single-page app mounts its sidebar. Only roots that
    * disappeared are dropped, so a long page does not pay for a full teardown per scan.
+   *
+   * One fresh snapshot of the documents and their shadow roots drives every rebinding
+   * on this refresh — mutation, pointer, frame-load and visibility observers — so a
+   * refresh costs one document walk and one shadow-root walk per document instead of
+   * repeating both in each helper. Standalone visibility rebinds (scroll direction,
+   * resize, pace change) still collect fresh documents, as before.
+   *
+   * Only the just-finished scan passes `scannedDocuments`, the snapshot it walked.
+   * A readable document in this refresh's snapshot that the scan never walked
+   * appeared while the scan was awaiting (its frame's load event, if any, reached
+   * no listener, because rebinds happen here at the end), so one more scan is
+   * scheduled through the usual debounce. That scan's start snapshot contains the
+   * document, so it cannot retrigger this; every other caller passes nothing.
    */
-  private bindObservers(): void {
+  private bindObservers(scannedDocuments?: readonly Document[]): void {
+    if (this.disposed) return;
     const documents = collectDocuments(this.doc);
+    this.forgetLeftDocuments(new Set(documents));
     const roots = new Set<Node>();
+    const workRoots = new Set<Document | ShadowRoot>(documents);
     for (const document of documents) {
       roots.add(document.body ?? document.documentElement);
-      for (const shadow of collectShadowRoots(document)) roots.add(shadow);
+      for (const shadow of collectShadowRoots(document)) {
+        roots.add(shadow);
+        workRoots.add(shadow);
+      }
     }
 
-    for (const [root, observer] of [...this.observedRoots]) {
+    for (const [root, observer] of this.observedRoots) {
       if (roots.has(root)) continue;
       observer.disconnect();
       this.observedRoots.delete(root);
@@ -3848,40 +4984,26 @@ export class PageSession {
         const observer = new MutationObserver((records) => this.onMutations(records));
         observer.observe(root, { childList: true, subtree: true, characterData: true });
         this.observedRoots.set(root, observer);
-        this.observers.push(observer);
       } catch {
         // Documents without MutationObserver still translate the tree captured at start.
       }
     }
 
-    this.bindKeys();
-    for (const document of documents) this.bindPointerRoot(document);
-    for (const document of documents) {
-      for (const shadow of collectShadowRoots(document)) this.bindPointerRoot(shadow);
+    this.keyWindows.sync(documents);
+    // Release pointer roots that left the page (detached hosts, navigated frames), so
+    // the set cannot keep their subtrees alive; reattachment rebinds them below.
+    for (const root of this.pointerRoots) {
+      if (workRoots.has(root)) continue;
+      this.unbindPointerRoot(root);
+      this.pointerRoots.delete(root);
     }
-    this.watchFrames();
-  }
-
-  private bindKeys(): void {
-    const live = new Set<Window>();
-    for (const document of collectDocuments(this.doc)) {
-      const view = document.defaultView;
-      if (!view) continue;
-      live.add(view);
-      if (this.keyWindows.has(view)) continue;
-      view.addEventListener('keydown', this.onKeyDown, true);
-      this.keyWindows.add(view);
+    for (const root of workRoots) this.bindPointerRoot(root);
+    this.watchFrames(workRoots);
+    this.bindVisibility(documents);
+    if (scannedDocuments !== undefined && this.active) {
+      const scanned = new Set(scannedDocuments);
+      if (documents.some((document) => !scanned.has(document))) this.scheduleScan();
     }
-    for (const view of this.keyWindows) {
-      if (live.has(view)) continue;
-      view.removeEventListener('keydown', this.onKeyDown, true);
-      this.keyWindows.delete(view);
-    }
-  }
-
-  private unbindKeys(): void {
-    for (const view of this.keyWindows) view.removeEventListener('keydown', this.onKeyDown, true);
-    this.keyWindows.clear();
   }
 
   private invalidatePaints(): void {
@@ -3916,46 +5038,75 @@ export class PageSession {
     this.pointerRoots.add(root);
   }
 
-  private unbindPointers(): void {
-    for (const root of this.pointerRoots) {
-      root.removeEventListener('pointerover', this.onPointerOver);
-      root.removeEventListener('pointerout', this.onPointerOut);
-      root.removeEventListener('pointermove', this.onPointerMove);
-      root.removeEventListener('pointerdown', this.onPointerDown);
-      root.removeEventListener('pointerup', this.onPointerUp);
-      root.removeEventListener('pointercancel', this.onPointerUp);
-      root.removeEventListener('focusin', this.onFocusIn);
-      root.removeEventListener('focusout', this.onFocusOut);
-      if (isSelectionRoot(root)) {
-        root.removeEventListener('selectionchange', this.onSelectionChange);
-      }
+  private unbindPointerRoot(root: Document | ShadowRoot): void {
+    root.removeEventListener('pointerover', this.onPointerOver);
+    root.removeEventListener('pointerout', this.onPointerOut);
+    root.removeEventListener('pointermove', this.onPointerMove);
+    root.removeEventListener('pointerdown', this.onPointerDown);
+    root.removeEventListener('pointerup', this.onPointerUp);
+    root.removeEventListener('pointercancel', this.onPointerUp);
+    root.removeEventListener('focusin', this.onFocusIn);
+    root.removeEventListener('focusout', this.onFocusOut);
+    if (isSelectionRoot(root)) {
+      root.removeEventListener('selectionchange', this.onSelectionChange);
     }
+  }
+
+  private unbindPointers(): void {
+    for (const root of this.pointerRoots) this.unbindPointerRoot(root);
     this.pointerRoots.clear();
   }
 
-  private watchFrames(): void {
-    const frames: HTMLIFrameElement[] = [];
-    const gather = (root: ParentNode): void => {
+  /**
+   * `roots` is the document+shadow-root snapshot `bindObservers` just collected
+   * (own-UI shadow roots already excluded), so each root is queried for iframes
+   * exactly once and never re-walked with `querySelectorAll('*')` here.
+   */
+  private watchFrames(roots: ReadonlySet<Document | ShadowRoot>): void {
+    const current = new Set<HTMLIFrameElement>();
+    for (const root of roots) {
       for (const frame of root.querySelectorAll('iframe')) {
-        if (frame instanceof HTMLIFrameElement) frames.push(frame);
+        if (frame instanceof HTMLIFrameElement) current.add(frame);
       }
-      for (const element of root.querySelectorAll('*')) {
-        if (!element.shadowRoot || isOwnUi(element)) continue;
-        gather(element.shadowRoot);
-      }
-    };
-    for (const document of collectDocuments(this.doc)) gather(document);
+    }
 
-    for (const frame of frames) {
+    // A frame that left the page swaps its normal listener for the shared weak
+    // one, so its next load reaches us wherever it is reinserted — even a new
+    // shadow root no observer watches yet, or while inactive (when mutations
+    // never refresh). The weak listener stays until a refresh finds the frame
+    // again and rebinds the normal one below.
+    for (const [frame, onLoad] of this.frameLoads) {
+      if (current.has(frame)) continue;
+      frame.removeEventListener('load', onLoad);
+      this.frameLoads.delete(frame);
+      frame.addEventListener('load', this.detachedFrameLoad);
+    }
+
+    for (const frame of current) {
       if (this.frameLoads.has(frame)) continue;
+      frame.removeEventListener('load', this.detachedFrameLoad);
       const onLoad = (): void => {
         this.bindObservers();
-        this.bindVisibility();
         if (this.active) this.scheduleScan();
       };
       frame.addEventListener('load', onLoad);
       this.frameLoads.set(frame, onLoad);
     }
+  }
+
+  private static makeDetachedFrameLoad(sessionRef: WeakRef<PageSession>): (event: Event) => void {
+    return function detachedFrameLoad(event: Event): void {
+      const frame = event.currentTarget as HTMLIFrameElement | null;
+      if (!frame) return;
+      const session = sessionRef.deref();
+      if (!session || session.disposed) {
+        frame.removeEventListener('load', detachedFrameLoad);
+        return;
+      }
+      if (!frame.isConnected) return;
+      session.bindObservers();
+      if (session.active && session.frameLoads.has(frame)) session.scheduleScan();
+    };
   }
 
   private bindHistory(): void {
@@ -3986,7 +5137,13 @@ export class PageSession {
     };
   }
 
-  private bindVisibility(): void {
+  /**
+   * With `documents`, reuses the snapshot a just-finished `bindObservers` collected.
+   * Without it (scroll direction change, resize, pace change) collects fresh documents
+   * and re-evaluates margins and every block exactly as before.
+   */
+  private bindVisibility(documents?: readonly Document[]): void {
+    if (this.disposed) return;
     for (const observer of this.visibilities.values()) observer.disconnect();
     this.visibilities.clear();
 
@@ -4016,7 +5173,7 @@ export class PageSession {
       if (changed) this.reprioritize();
     };
 
-    for (const document of collectDocuments(this.doc)) {
+    for (const document of documents ?? collectDocuments(this.doc)) {
       const Observer = document.defaultView?.IntersectionObserver;
       if (!Observer) continue;
       try {
@@ -4045,11 +5202,41 @@ export class PageSession {
   private reprioritize(): void {
     const queued: Live[] = [];
     this.queue.clear();
+    const eco = this.isReaderScopedEco();
     for (const item of this.live.values()) {
+      if (this.coalesceLeaderOf.has(item)) continue;
+      if (eco && item.role === 'page') {
+        if (item.state === 'deferred' && !this.shouldDeferFar(item)) {
+          if (this.tryCoalesce(item)) continue;
+          item.state = 'queued';
+          this.noteProgressDirty();
+        } else if (item.state === 'queued' && this.shouldDeferFar(item)) {
+          this.removeCoalescedItem(item);
+          item.state = 'deferred';
+          this.noteProgressDirty();
+          continue;
+        }
+      } else if (!eco && item.state === 'deferred') {
+        if (item.role === 'page' && this.tryCoalesce(item)) continue;
+        item.state = 'queued';
+        this.noteProgressDirty();
+      }
       if (item.state === 'queued') queued.push(item);
     }
     if (this.selection?.state === 'queued') queued.push(this.selection);
-    for (const item of queued) this.queue.enqueue(item, this.priorityOf(item));
+    let hasQueuedVisible = false;
+    for (const item of queued) {
+      if (item.role === 'page' && item.band === 'visible') hasQueuedVisible = true;
+      this.queue.enqueue(item, this.priorityOf(item));
+    }
+    if (hasQueuedVisible) {
+      // When scrolling or jumping brings untranslated text into view, cancel running
+      // far-only batches immediately so llama.cpp releases their slots for the viewport.
+      this.abortBatches(
+        (batch) => batch.items.every((item) => item.role === 'page' && item.band === 'far'),
+        true,
+      );
+    }
     this.pump();
   }
 
@@ -4093,6 +5280,14 @@ export class PageSession {
       return;
     }
     if (!this.isIdle()) return;
+    // Idle is the final state transition. Publish it outside the progress throttle so
+    // waiters and DOM readers never observe completion before its final progress marker.
+    // Once that idle snapshot is out, visibility reprioritization alone must not publish
+    // (and serialize the final trace) again.
+    if (this.active && (this.progressDirty || !this.idlePublished)) {
+      this.publishState();
+      this.idlePublished = true;
+    }
     const waiters = this.idleWaiters.splice(0);
     for (const resolve of waiters) resolve();
   }
@@ -4160,7 +5355,7 @@ function locationChanged(before: string, url: string | URL | null | undefined): 
 }
 
 function openPlaceholderCount(source: string): number {
-  return [...source.matchAll(/<i\d+>/g)].length;
+  return [...source.matchAll(/<(?:i\d+|b|i|u|s|span|strong|small|sub|sup)>/g)].length;
 }
 
 /**
@@ -4170,7 +5365,10 @@ function openPlaceholderCount(source: string): number {
 function wireOf(item: Live): PlaceholderWire | null {
   if (item.flatten || item.role !== 'page' || !item.model?.placeholder) return null;
   if (item.wire?.source !== item.source) {
-    item.wire = { source: item.source, codec: compactPlaceholders(item.source, item.model) };
+    item.wire = {
+      source: item.source,
+      codec: compactPlaceholders(item.source, item.model, { aliasInlineTags: !item.scopeRoot }),
+    };
   }
   return item.wire.codec;
 }
@@ -4197,16 +5395,45 @@ function expandSource(item: Live): { id: string; text: string }[] {
   }
   delete item.linePieces;
   const wire = item.flatten ? null : wireOf(item);
-  let pieces = chunkForTranslation(whole);
+  const chunkSource =
+    item.role === 'selection' ? chunkPlainTextForTranslation : chunkForTranslation;
+  let pieces = chunkSource(whole);
   if (pieces.length > 1) {
-    if (wire) pieces = pieces.map((piece) => wire.strip(piece));
-  } else if (wire && wire.head.length > 0) {
+    if (wire) {
+      pieces = pieces.map((piece) => wire.strip(piece)).filter((piece) => piece.length > 0);
+    }
+  } else if (wire && (wire.head.length > 0 || wire.tail.length > 0)) {
     // The tag around the whole text kept it in one request. Without that tag it is cut like
     // any other long text, so a piece that fails takes only itself back to the source.
-    pieces = chunkForTranslation(source);
+    pieces = chunkSource(source);
   }
   if (pieces.length <= 1) return [{ id: item.id, text: source }];
   return pieces.map((text, index) => ({ id: `${item.id}#${String(index)}`, text }));
+}
+
+/**
+ * The answers of a finished page block, with its source in place of a piece that came back
+ * empty. An empty answer is not a translation: a block whose whole answer is empty is not
+ * painted and keeps its source, and a piece of a longer block keeps its own source the same
+ * way, as `settleFailed` does for a piece that never finished. Joined without it, the piece
+ * vanished under the translation painted over the whole block: a line of a line-by-line body
+ * went blank, and the sentences of one piece of a long paragraph went missing. When every
+ * piece is empty the parts are left as they are, so the block keeps its source unpainted.
+ */
+function partsWithSourceForEmpty(item: Live): readonly string[] {
+  const parts = item.partText;
+  if (item.role !== 'page' || parts.length < 2) return parts;
+  const empty = parts.map((part) => part.trim().length === 0);
+  if (!empty.includes(true) || empty.every(Boolean)) return parts;
+  const pieces = expandSource(item);
+  if (pieces.length !== parts.length) return parts;
+  const wire = wireOf(item);
+  return parts.map((part, index) => {
+    if (empty[index] !== true) return part;
+    // The source of the piece, with the tags its request left out.
+    const piece = pieces[index]?.text ?? '';
+    return wire?.expand(piece, wirePiece(item, index, true)) ?? piece;
+  });
 }
 
 /** Rebuilds one translated line per request, with the source's own break bytes. */
@@ -4548,4 +5775,9 @@ function blockFromEvent(event: Event): Element | null {
     if (closest) return closest;
   }
   return null;
+}
+
+/** Finished blocks as a whole count; `done` also carries half credit for text on screen. */
+function wholeBlocks(view: PageViewState): number {
+  return Math.min(view.total, Math.floor(view.done));
 }

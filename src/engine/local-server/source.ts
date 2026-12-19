@@ -3,7 +3,7 @@ import type {
   TranslateOptions,
   TranslateSegment,
   TranslationChunk,
-} from '../types';
+} from '@sakutto/core/engine/types';
 import type { EngineSource } from '@/shared/engine-status';
 
 /**

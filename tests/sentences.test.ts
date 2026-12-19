@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   chunkForTranslation,
+  chunkPlainTextForTranslation,
   hasSentenceTerminator,
   joinTranslatedSentences,
   sentenceSeparator,
   splitForTranslation,
-} from '@/engine/text/sentences';
+} from '@sakutto/core/engine/text/sentences';
 
 const LONG_EN =
   'Modern browsers can translate pages on the device itself. ' +
@@ -52,7 +53,7 @@ describe('sentence splitting', () => {
   it('does not split inside URLs or placeholder tags', () => {
     const text =
       'Read https://example.com/a.b for details before you start. ' +
-      'Click <a1>Settings. Then</a1> to pick a profile. ' +
+      'Click <i1>Settings. Then</i1> to pick a profile. ' +
       'Continue with the rest of the setup when you are ready. ' +
       'This extra sentence pushes the paragraph past the split threshold.';
 
@@ -61,10 +62,60 @@ describe('sentence splitting', () => {
 
     expect(joined).toContain('https://example.com/a.b');
     for (const part of parts) {
-      const opens = part.match(/<a1>/g)?.length ?? 0;
-      const closes = part.match(/<\/a1>/g)?.length ?? 0;
+      const opens = part.match(/<i1>/g)?.length ?? 0;
+      const closes = part.match(/<\/i1>/g)?.length ?? 0;
       expect(opens).toBe(closes);
     }
+  });
+
+  it('splits long source text after a cut-off HTML-like tag', () => {
+    const text = `Use <div> markup when needed. ${'word '.repeat(300)}`;
+    const pieces = chunkForTranslation(text, 600);
+
+    expect(pieces.length).toBeGreaterThan(1);
+    expect(pieces[0]).toBe('Use <div> markup when needed.');
+    expect(pieces.every((piece) => piece.length <= 600)).toBe(true);
+  });
+
+  it('does not split inside a compact inline placeholder tag', () => {
+    const text = `Click <b>Settings. Then</b> to pick a profile. ${'word '.repeat(120)}`;
+    const pieces = chunkForTranslation(text, 180);
+
+    for (const piece of pieces) {
+      const opens = piece.match(/<b>/g)?.length ?? 0;
+      const closes = piece.match(/<\/b>/g)?.length ?? 0;
+      expect(opens).toBe(closes);
+    }
+  });
+
+  it('splits HTML-like inline tags in plaintext selections', () => {
+    const text = `Example <span>${'word '.repeat(200)}</span>`;
+    const pieces = chunkPlainTextForTranslation(text, 600);
+
+    expect(pieces.length).toBeGreaterThan(1);
+    expect(pieces.every((piece) => piece.length <= 600)).toBe(true);
+  });
+
+  it('keeps numbered wire structure around unmatched inline-looking text', () => {
+    const inner = `Keep <span> together. ${'word '.repeat(60)}`;
+    const text = `${'word '.repeat(70)}<i1>${inner}</i1>${'tail '.repeat(70)}`;
+    const pieces = chunkForTranslation(text, 600);
+
+    expect(pieces.length).toBeGreaterThan(1);
+    for (const piece of pieces) {
+      const opens = piece.match(/<i1>/g)?.length ?? 0;
+      const closes = piece.match(/<\/i1>/g)?.length ?? 0;
+      expect(opens).toBe(closes);
+    }
+  });
+
+  it('does not split through a point placeholder token', () => {
+    const text = `${'x'.repeat(597)}<i0>${'y'.repeat(100)}`;
+    const pieces = chunkForTranslation(text, 600);
+
+    expect(pieces.length).toBeGreaterThan(1);
+    expect(pieces.some((piece) => piece.includes('<i0>'))).toBe(true);
+    expect(pieces.every((piece) => piece.length <= 600)).toBe(true);
   });
 
   it('splits Japanese paragraphs on full stops', () => {

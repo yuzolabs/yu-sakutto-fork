@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID } from '@/engine/model/catalog';
-import type { BackendSelection } from '@/engine/in-browser/backend';
+import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID } from '@sakutto/models/catalog';
+import type { BackendSelection } from '@sakutto/core/engine/in-browser/backend';
 import { CpuRetryRuntimeSlot } from '@/engine/offscreen/retry-runtime';
 import { FakeRuntime } from './support/fakes';
 import { deferred, flushTasks } from './support/ports';

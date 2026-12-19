@@ -28,7 +28,7 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   ...svelte.configs['flat/recommended'],
   {
-    files: ['**/*.svelte'],
+    files: ['**/*.svelte', '**/*.svelte.ts'],
     languageOptions: {
       parserOptions: {
         parser: tseslint.parser,
@@ -44,13 +44,13 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/**/*.{ts,svelte}'],
+    files: ['src/**/*.{ts,svelte}', 'packages/**/*.ts'],
     rules: {
       'no-console': 'error',
     },
   },
   {
-    files: ['*.{js,mjs,cjs,ts}', 'scripts/**/*', 'tests/**/*', 'e2e/**/*'],
+    files: ['*.{js,mjs,cjs,ts}', 'scripts/**/*', 'tests/**/*', 'e2e/**/*', 'packages/**/*'],
     languageOptions: {
       globals: {
         ...globals.node,

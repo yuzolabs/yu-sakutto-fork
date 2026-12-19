@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { InBrowserEngine } from '@/engine/in-browser/engine';
-import type { TranslateOptions, TranslationChunk } from '@/engine/types';
+import { SakuttoTranslationEngine } from '@sakutto/core/engine/in-browser/engine';
+import type { TranslateOptions, TranslationChunk } from '@sakutto/core/engine/types';
 import { MAX_SEGMENT_TEXT } from '@/engine/offscreen/protocol';
-import { MAX_GLOSSARY_ENTRIES } from '@/shared/glossary';
-import { JobScheduler, type SchedulerJob } from '@/engine/queue/scheduler';
+import { MAX_GLOSSARY_ENTRIES } from '@sakutto/core/shared/glossary';
+import { JobScheduler, type SchedulerJob } from '@sakutto/core/engine/queue/scheduler';
 import { collectChunks, FakeRuntime } from './support/fakes';
 import { promptSource } from './support/sim-runtime';
 
@@ -25,7 +25,7 @@ function deltaText(chunks: readonly TranslationChunk[]): string {
   return chunks.map((chunk) => chunk.textDelta ?? '').join('');
 }
 
-describe('InBrowserEngine', () => {
+describe('SakuttoTranslationEngine', () => {
   it('translates the pieces of a long text together and streams them in reading order', async () => {
     const first = 'A'.repeat(300);
     const text = `${first}. ${'B'.repeat(300)}. ${'C'.repeat(300)}.`;
@@ -47,7 +47,7 @@ describe('InBrowserEngine', () => {
       }
     }
     const runtime = new WaitingRuntime(() => '', 4);
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
 
     const collected = collectChunks(engine.translate([{ id: 'long', text }], options()));
     for (let attempt = 0; attempt < 50 && inFlight.length === 0; attempt += 1) {
@@ -73,7 +73,7 @@ describe('InBrowserEngine', () => {
     }
     const scheduler = new CapturingScheduler(16, 'staged');
     const runtime = new FakeRuntime(() => 'translated', 16, 'webgpu');
-    const engine = new InBrowserEngine(runtime, { scheduler });
+    const engine = new SakuttoTranslationEngine(runtime, { scheduler });
     const text = `${'A'.repeat(300)}. ${'B'.repeat(300)}. ${'C'.repeat(300)}.`;
 
     await collectChunks(engine.translate([{ id: 'body#0', text }], options()));
@@ -85,7 +85,7 @@ describe('InBrowserEngine', () => {
 
   it('streams deltas and a final tagged with the PLaMo engine', async () => {
     const runtime = new FakeRuntime(() => 'こんにちは');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
 
     const chunks = await collectChunks(engine.translate([{ id: 'a', text: 'Hello.' }], options()));
 
@@ -100,7 +100,7 @@ describe('InBrowserEngine', () => {
 
   it('keeps Easy Japanese as the prompt target and applies the Japanese tone', async () => {
     const runtime = new FakeRuntime(() => 'この機能は便利です。');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
 
     await collectChunks(
       engine.translate(
@@ -116,7 +116,7 @@ describe('InBrowserEngine', () => {
 
   it('omits the Japanese form option for other targets and forwards context', async () => {
     const runtime = new FakeRuntime(() => 'Hello.');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
 
     await collectChunks(
       engine.translate(
@@ -140,7 +140,7 @@ describe('InBrowserEngine', () => {
 
   it('drops glossary rows that do not appear in the segment', async () => {
     const runtime = new FakeRuntime(() => 'こんにちは');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
 
     await collectChunks(
       engine.translate(
@@ -154,7 +154,7 @@ describe('InBrowserEngine', () => {
 
   it('packs only the matching rows from a 5000-entry glossary', async () => {
     const runtime = new FakeRuntime(() => 'こんにちは');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const glossary = Array.from({ length: MAX_GLOSSARY_ENTRIES }, (_, index) => ({
       source: `term-${String(index)}`,
       target: `訳-${String(index)}`,
@@ -176,7 +176,7 @@ describe('InBrowserEngine', () => {
 
   it('translates an ordinary paragraph as one prompt, not one sentence per line', async () => {
     const runtime = new FakeRuntime(() => '段落の訳。');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const text =
       'First sentence explains the feature in enough detail that readers can follow it on their own. ' +
       'Second sentence explains the workflow in enough detail that readers can repeat it on their own. ' +
@@ -196,7 +196,7 @@ describe('InBrowserEngine', () => {
       calls += 1;
       return `訳${String(calls)}。`;
     });
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const sentence = 'This sentence explains one more step of the long procedure in detail. ';
     const text = sentence.repeat(20).trim();
 
@@ -216,7 +216,7 @@ describe('InBrowserEngine', () => {
 
   it('translates a typed-length segment above the old 20,000-character ceiling', async () => {
     const runtime = new FakeRuntime(() => '訳。');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const sentence = 'This sentence explains one more step of the long procedure in detail. ';
     const text = sentence.repeat(320).trim();
     expect(text.length).toBeGreaterThan(20_000);
@@ -233,7 +233,7 @@ describe('InBrowserEngine', () => {
     const runtime = new FakeRuntime((prompt) =>
       prompt.includes('Sign in\nSettings') ? 'サインイン\n設定\nもっと見る' : 'unexpected',
     );
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
 
     const chunks = await collectChunks(
       engine.translate(
@@ -258,7 +258,7 @@ describe('InBrowserEngine', () => {
     const runtime = new FakeRuntime((prompt) =>
       prompt.includes('Sign in\nSettings') ? 'サインイン\n設定\nもっと見る' : 'unexpected',
     );
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
 
     const chunks = await collectChunks(
       engine.translate(
@@ -290,7 +290,7 @@ describe('InBrowserEngine', () => {
     const runtime = new FakeRuntime((prompt) =>
       prompt.includes('Sign in\nSettings') ? 'サインイン\n設定\nもっと見る\n\n' : 'unexpected',
     );
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
 
     const chunks = await collectChunks(
       engine.translate(
@@ -313,7 +313,7 @@ describe('InBrowserEngine', () => {
 
   it('drops blank glossary rows instead of failing the segment', async () => {
     const runtime = new FakeRuntime(() => 'Translated');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
 
     await collectChunks(
       engine.translate(
@@ -336,7 +336,7 @@ describe('InBrowserEngine', () => {
 
   it('normalizes regional source tags before building the prompt', async () => {
     const runtime = new FakeRuntime(() => 'Translated');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
 
     await collectChunks(
       engine.translate([{ id: 'a', text: 'Hello.' }], options({ src: 'en-US', tgt: 'ja-JP' })),
@@ -353,7 +353,7 @@ describe('InBrowserEngine', () => {
       if (prompt.includes('Settings')) return '設定';
       return 'もっと見る';
     });
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
 
     const chunks = await collectChunks(
       engine.translate(
@@ -383,7 +383,7 @@ describe('InBrowserEngine', () => {
       if (prompt.includes('Settings')) return '設定';
       return 'もっと見る';
     });
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
 
     const chunks = await collectChunks(
       engine.translate(
@@ -419,7 +419,7 @@ describe('InBrowserEngine', () => {
       if (prompt.includes('Settings')) return '設定';
       return 'もっと見る';
     });
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
 
     const chunks = await collectChunks(
       engine.translate(
@@ -447,7 +447,7 @@ describe('InBrowserEngine', () => {
 
   it('keeps the next segment when one piece does not fit in the context', async () => {
     const runtime = new FakeRuntime(() => '訳');
-    const engine = new InBrowserEngine(runtime, { contextTokens: 96 });
+    const engine = new SakuttoTranslationEngine(runtime, { contextTokens: 96 });
 
     const chunks = await collectChunks(
       engine.translate(
@@ -466,7 +466,7 @@ describe('InBrowserEngine', () => {
 
   it('returns empty segments without calling the runtime', async () => {
     const runtime = new FakeRuntime(() => 'unused');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
 
     const chunks = await collectChunks(engine.translate([{ id: 'blank', text: '   ' }], options()));
 
@@ -476,7 +476,7 @@ describe('InBrowserEngine', () => {
 
   it('does nothing when the signal is already aborted', async () => {
     const runtime = new FakeRuntime(() => 'unused');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const controller = new AbortController();
     controller.abort();
 
@@ -490,7 +490,7 @@ describe('InBrowserEngine', () => {
 
   it('stops without a final result when aborted mid-stream', async () => {
     const runtime = new FakeRuntime(() => 'abcdefghijklmnopqrstuvwxyz');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const controller = new AbortController();
     const iterator = engine
       .translate([{ id: 'a', text: 'Hello.' }], options({ signal: controller.signal }))
@@ -531,7 +531,7 @@ describe('InBrowserEngine', () => {
       requests: ReadonlyArray<readonly string[]>,
     ): { runtime: HeldRuntime; finish: () => Promise<void> } => {
       const runtime = new HeldRuntime(() => '', parallel, 'webgpu');
-      const engine = new InBrowserEngine(runtime);
+      const engine = new SakuttoTranslationEngine(runtime);
       const work = requests.map((texts, request) =>
         collectChunks(
           engine.translate(

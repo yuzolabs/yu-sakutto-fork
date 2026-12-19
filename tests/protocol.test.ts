@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { EngineError } from '@/engine/errors';
+import { EngineError } from '@sakutto/core/engine/errors';
 import {
   MAX_PRIORITY,
   MAX_SEGMENT_TEXT,
@@ -20,8 +20,8 @@ import {
   isTranslationStartRequest,
   serializeTranslateOptions,
 } from '@/engine/offscreen/protocol';
-import type { TranslateOptions } from '@/engine/types';
-import { MAX_GLOSSARY_ENTRIES, MAX_GLOSSARY_MESSAGE_ENTRIES } from '@/shared/glossary';
+import type { TranslateOptions } from '@sakutto/core/engine/types';
+import { MAX_GLOSSARY_ENTRIES, MAX_GLOSSARY_MESSAGE_ENTRIES } from '@sakutto/core/shared/glossary';
 
 const OPTIONS: TranslateOptions = {
   tgt: 'ja',

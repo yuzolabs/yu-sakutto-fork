@@ -15,8 +15,8 @@ import type { BrowserContext, Page } from '@playwright/test';
 import {
   DEFAULT_LOCAL_SERVER_PARALLEL,
   parseServerUrl,
-} from '../../src/engine/local-server/url.ts';
-import { DEFAULT_MODEL_ID, getModel } from '../../src/engine/model/catalog.ts';
+} from '@sakutto/core/engine/local-server/url';
+import { DEFAULT_MODEL_ID, getModel } from '@sakutto/models/catalog';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 

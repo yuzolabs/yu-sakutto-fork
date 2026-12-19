@@ -1,4 +1,4 @@
-import { hasSentenceTerminator } from '@/engine/text/sentences';
+import { hasSentenceTerminator } from '@sakutto/core/engine/text/sentences';
 import { captionCueId, joinCaptionFragments, normalizeCaptionText, type CaptionCue } from './cues';
 
 export const VOD_WORD_PAUSE_MS = 700;

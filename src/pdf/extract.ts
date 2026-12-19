@@ -1,5 +1,5 @@
 import type { Box } from './geometry';
-import { figureAreas, rasterCoverage, type FigureAreas } from './figures';
+import { figureAreas, rasterCoverage, type FigureAreas, type PdfOperatorList } from './figures';
 import { traitsOfStyle, type FontTraits } from './fonts';
 import { groupLines, isRotated, type TextLine, type TextPiece } from './lines';
 
@@ -50,11 +50,7 @@ export interface PdfRenderTask {
   cancel?: () => void;
 }
 
-/** The operator list pdf.js builds for a page, as far as the reader reads it. */
-export interface PdfOperatorList {
-  fnArray: number[];
-  argsArray: unknown[][];
-}
+export type { PdfOperatorList } from './figures';
 
 /** The pdf.js operator codes the figure detection needs, passed in by the caller. */
 export interface PdfOperatorCodes {
@@ -126,33 +122,44 @@ export async function extractPage(
 ): Promise<ExtractedPage> {
   const viewport = page.getViewport({ scale: 1 });
   const content = await page.getTextContent();
-  const traits = await readFontTraits(page, content);
+  const fonts = await readFonts(page, content);
   const pieces: TextPiece[] = [];
+  const rotatedFigurePieces: TextPiece[] = [];
 
   for (const item of content.items) {
     if (!('str' in item)) continue;
-    if (item.str.length === 0) continue;
+    const font = fonts.get(item.fontName);
+    const extension = font?.legacyMathExtension ? CMEX_FALLBACK.get(item.str) : undefined;
+    const text = normalizeGlyphRun(extension?.text ?? item.str);
+    if (text.length === 0) continue;
     const placed = placeTextItem(item, viewport);
-    const font = traits.get(item.fontName) ?? {
-      family: 'serif',
-      bold: false,
-      italic: false,
-      math: false,
-    };
+    // This font draws its large glyphs below their PDF origin. Use the nearby text
+    // baseline so an extensible parenthesis stays on its own equation's row.
+    if (extension && placed.orientation === 0 && placed.displayed === 0) {
+      const shift = placed.size * extension.baselineOffset;
+      placed.baseline += shift;
+      placed.box.y += shift;
+    }
 
-    pieces.push({
-      text: normalizeGlyphRun(item.str),
+    const piece: TextPiece = {
+      text,
       box: placed.box,
       baseline: placed.baseline,
       fontName: item.fontName,
-      family: font.family,
-      bold: font.bold,
-      italic: font.italic,
-      math: font.math,
+      family: font?.traits.family ?? 'serif',
+      bold: font?.traits.bold ?? false,
+      italic: font?.traits.italic ?? false,
+      math: font?.traits.math ?? false,
       orientation: placed.orientation,
       size: placed.size,
       displayed: placed.displayed,
-    });
+    };
+    pieces.push(piece);
+    if (codes && placed.orientation !== 0) {
+      // Figure detection counts line centres against a 50% page-text threshold.
+      // Keep its page-axis measurements and grouping independent of obstacle geometry.
+      rotatedFigurePieces.push({ ...piece, ...mapTextItem(item, viewport, 'page') });
+    }
   }
 
   const lines = groupLines(pieces);
@@ -162,10 +169,20 @@ export async function extractPage(
     .getOperatorList()
     .then((value) => value as PdfOperatorList)
     .catch(() => null);
+  const figureLines = rotatedFigurePieces.length
+    ? [...lines.filter((line) => !isRotated(line)), ...groupLines(rotatedFigurePieces)]
+    : lines;
   const figures =
     codes === null
       ? { images: [] }
-      : figureAreas(operators, codes, viewport.height, viewport.width, lines);
+      : figureAreas(
+          operators,
+          codes,
+          viewport.height,
+          viewport.width,
+          figureLines,
+          viewport.transform,
+        );
 
   return {
     index,
@@ -215,6 +232,7 @@ export function normalizeGlyphRun(text: string): string {
     '\ufb06': 'st',
   };
   return text
+    .replaceAll('\0', '')
     .normalize('NFC')
     .replace(/[\ufb00-\ufb06]/gu, (character) => LIGATURES[character] ?? character)
     .replace(/[\u00ad\u200b\u2060]/gu, '')
@@ -225,10 +243,9 @@ export function normalizeGlyphRun(text: string): string {
  * Maps one glyph run from PDF user space into the viewport the canvas was drawn in.
  *
  * pdf.js reports `item.transform` in unrotated page space. The viewport's own 6-number
- * matrix (`Util.transform` in pdf.js) includes `/Rotate`, so the three corners of the run
- * — origin, end of the advance, top of the em — become the axis-aligned box the overlay
- * paints. Without that multiply, a 90° page places covers off the canvas while the toolbar
- * still says the page is translated.
+ * matrix (`Util.transform` in pdf.js) includes `/Rotate`. The run's transformed corners
+ * define the overlay's axis-aligned box. Without the viewport transform, a rotated page
+ * can place covers outside the canvas.
  *
  * Line grouping keys off the baseline perpendicular to the writing direction *after* that
  * rotation: `/Rotate 90` and `/Rotate 270` put a column of body lines on the same `origin.y`,
@@ -241,25 +258,34 @@ export function placeTextItem(
   item: PdfTextItem,
   viewport: PdfViewport,
 ): { box: Box; baseline: number; orientation: number; size: number; displayed: number } {
+  return mapTextItem(item, viewport, 'text');
+}
+
+function mapTextItem(item: PdfTextItem, viewport: PdfViewport, axes: 'text' | 'page') {
   const [a = 1, b = 0, c = 0, d = 0, e = 0, f = 0] = item.transform;
-  const height = Math.hypot(c, d) || item.height || 1;
+  const emSize = Math.hypot(c, d);
   const orientation = orientationOf(a, b);
-  const matrix = viewport.transform;
-  if (!matrix || matrix.length < 6) {
-    const baseline = viewport.height - f;
-    return {
-      box: { x: e, y: baseline - height, width: item.width, height },
-      baseline,
-      orientation,
-      size: height,
-      displayed: orientation,
-    };
-  }
+  const rotated = axes === 'text' && orientation !== 0;
+  const directionSize = Math.hypot(a, b) || 1;
+  // pdf.js can report zero height when the em vector is missing.
+  const height = emSize || item.height || (rotated ? directionSize : 1);
+  const matrix =
+    viewport.transform && viewport.transform.length >= 6
+      ? viewport.transform
+      : [1, 0, 0, -1, 0, viewport.height];
+  // pdf.js measures width along the writing direction, including upside-down runs.
+  const advance = item.width / directionSize;
+  const alongX = rotated ? a * advance : item.width;
+  const alongY = rotated ? b * advance : 0;
+  // With no em vector, use the perpendicular to the advance direction.
+  const emX = rotated ? (emSize ? c : (-b / directionSize) * height) : 0;
+  const emY = rotated ? (emSize ? d : (a / directionSize) * height) : height;
   const origin = applyViewport(matrix, e, f);
-  const end = applyViewport(matrix, e + item.width, f);
-  const top = applyViewport(matrix, e, f + height);
-  const xs = [origin.x, end.x, top.x];
-  const ys = [origin.y, end.y, top.y];
+  const end = applyViewport(matrix, e + alongX, f + alongY);
+  const top = applyViewport(matrix, e + emX, f + emY);
+  const far = applyViewport(matrix, e + alongX + emX, f + alongY + emY);
+  const xs = [origin.x, end.x, top.x, far.x];
+  const ys = [origin.y, end.y, top.y, far.y];
   const left = Math.min(...xs);
   const north = Math.min(...ys);
   const displayed = orientationOf(a, b, matrix);
@@ -299,19 +325,30 @@ function orientationOf(a: number, b: number, matrix?: readonly number[]): number
   return normalized < 135 ? 90 : normalized < 225 ? 180 : 270;
 }
 
+// Raw OMX codes exposed by PDF.js when a CMEX font lacks Unicode mappings.
+// https://tug.org/fontname/texmext.html
+const CMEX_FALLBACK = new Map([
+  ['\0', { text: '(', baselineOffset: 0.8 }],
+  ['\x01', { text: ')', baselineOffset: 0.8 }],
+  ['L', { text: '⨁', baselineOffset: 0.75 }],
+  // The raw summation already groups with its surrounding line at the original baseline.
+  ['P', { text: '∑', baselineOffset: 0 }],
+]);
+
+interface ExtractedFont {
+  traits: FontTraits;
+  legacyMathExtension: boolean;
+}
+
 /**
- * Font names, once the page's fonts are resolved.
- *
- * The text content only knows pdf.js's internal aliases (`g_d0_f2`), and its `styles` map
- * reports one generic family per alias with no weight or slant. The real name — which carries
- * both — only exists on the font object, and that object is resolved during rendering, so the
- * operator list is built first to force it. That costs one parse of the page's content stream,
- * which is the same work the first render does and is cached with it.
+ * The text content only knows PDF.js's internal aliases (`g_d0_f2`). The embedded names
+ * identify font traits and legacy encodings. The operator list resolves these names and
+ * is reused by the first render.
  */
-async function readFontTraits(
+async function readFonts(
   page: PdfPage,
   content: PdfTextContent,
-): Promise<Map<string, FontTraits>> {
+): Promise<Map<string, ExtractedFont>> {
   const names = new Set<string>();
   const samples = new Map<string, string>();
   for (const item of content.items) {
@@ -323,7 +360,7 @@ async function readFontTraits(
 
   if (names.size > 0) await page.getOperatorList().catch(() => null);
 
-  const traits = new Map<string, FontTraits>();
+  const fonts = new Map<string, ExtractedFont>();
   for (const name of names) {
     let fontName = name;
     try {
@@ -332,12 +369,12 @@ async function readFontTraits(
     } catch {
       // The font was not resolved; the alias is all there is, and it carries no traits.
     }
-    traits.set(
-      name,
-      traitsOfStyle(content.styles[name]?.fontFamily, fontName, samples.get(name) ?? ''),
-    );
+    fonts.set(name, {
+      traits: traitsOfStyle(content.styles[name]?.fontFamily, fontName, samples.get(name) ?? ''),
+      legacyMathExtension: /^(?:[a-z]{6}\+)?cmex(?:[7-9]|10)(?:-regular)?$/iu.test(fontName),
+    });
   }
-  return traits;
+  return fonts;
 }
 
 interface PdfRenderOptions {

@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { EngineError } from '@/engine/errors';
+import { EngineError } from '@sakutto/core/engine/errors';
 import {
   MODEL_IMPORT_DIGEST_ERROR,
   MODEL_IMPORT_SIZE_ERROR,
   importModelFile,
   isModelImportIntegrityError,
 } from '@/engine/model/import-export';
-import { getModel } from '@/engine/model/catalog';
+import { getModel } from '@sakutto/models/catalog';
 import type { ModelFileStore } from '@/engine/model/file-store';
-import { sha256Hex } from '@/engine/model/sha256';
+import { sha256Hex } from '@sakutto/core/engine/model/sha256';
 import { bytesOf, MemoryFileStore, makeEntry } from './support/fakes';
 
 const PAYLOAD = bytesOf('official model bytes');

@@ -19,6 +19,18 @@ export interface PdfForgetRequest {
   id: string;
 }
 
+/**
+ * The stored copy a local file was just written to.
+ *
+ * The typed page writes the bytes itself, through the same OPFS module the background uses,
+ * so a large file never has to fit in one runtime message. The background only opens the
+ * reader tab and cleans the copy up if that fails.
+ */
+export interface PdfOpenStoredRequest {
+  type: 'pdf:open-stored';
+  id: string;
+}
+
 export interface PdfOpenRequest {
   type: 'pdf:open';
   tabId: number;
@@ -77,6 +89,11 @@ export const PDF_MENU_URL_PATTERNS = [
 
 /** The query the reader page uses to find its bytes. */
 export const PDF_ID_PARAM = 'id';
+
+/** True for the random ids the store writes, and nothing a caller could use as a path. */
+export function isPdfStoreId(value: string): boolean {
+  return /^[0-9a-f-]{36}$/iu.test(value);
+}
 
 export function readerUrl(id: string, pages = 0): string {
   if (id.length === 0) return '/reader.html';
@@ -186,6 +203,27 @@ export function looksLikePdfBytes(bytes: Uint8Array): boolean {
   return false;
 }
 
+/** The bits of a local `File` that decide whether the typed page can hand it to the reader. */
+export interface LocalPdfFileInfo {
+  name: string;
+  type: string;
+  size: number;
+}
+
+/**
+ * Classifies a file the user picked or dropped on the typed page.
+ *
+ * Browsers sometimes leave the type empty for a PDF, so the extension counts either the
+ * `.pdf` name or the PDF media type as an offer. The bytes still have to pass
+ * `looksLikePdfBytes` before anything is stored.
+ */
+export function classifyLocalPdfFile(file: LocalPdfFileInfo): 'ok' | 'too-large' | 'not-pdf' {
+  if (file.size > MAX_PDF_BYTES) return 'too-large';
+  const namedPdf = file.name.toLowerCase().endsWith('.pdf');
+  const typedPdf = isPdfContentType(file.type);
+  return namedPdf || typedPdf ? 'ok' : 'not-pdf';
+}
+
 /** A file name for a PDF URL, used when the server sends no name of its own. */
 export function pdfFileName(url: string): string {
   try {
@@ -216,6 +254,14 @@ export function isPdfForgetRequest(value: unknown): value is PdfForgetRequest {
   if (typeof value !== 'object' || value === null) return false;
   const record = value as { type?: unknown; id?: unknown };
   return record.type === 'pdf:forget' && typeof record.id === 'string' && record.id.length > 0;
+}
+
+export function isPdfOpenStoredRequest(value: unknown): value is PdfOpenStoredRequest {
+  if (typeof value !== 'object' || value === null) return false;
+  const record = value as { type?: unknown; id?: unknown };
+  return (
+    record.type === 'pdf:open-stored' && typeof record.id === 'string' && isPdfStoreId(record.id)
+  );
 }
 
 export function isPdfOpenRequest(value: unknown): value is PdfOpenRequest {

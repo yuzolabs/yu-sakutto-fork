@@ -1,64 +1,23 @@
-export const SUPPORTED_LANGUAGES = [
-  'ja',
-  'en',
-  'zh-hans',
-  'zh-hant',
-  'ko',
-  'ar',
-  'az',
-  'be',
-  'bg',
-  'bn',
-  'ca',
-  'ceb',
-  'de',
-  'es',
-  'et',
-  'eu',
-  'fa',
-  'fr',
-  'gu',
-  'he',
-  'hi',
-  'hr',
-  'hu',
-  'hy',
-  'id',
-  'it',
-  'jv',
-  'ka',
-  'kk',
-  'km',
-  'lt',
-  'lv',
-  'ml',
-  'mr',
-  'ms',
-  'my',
-  'ne',
-  'nl',
-  'pa',
-  'pl',
-  'ru',
-  'si',
-  'sk',
-  'sl',
-  'sr',
-  'sw',
-  'ta',
-  'te',
-  'th',
-  'tl',
-  'ur',
-  'uz',
-  'vi',
-] as const;
+import {
+  canonicalLanguage,
+  DEFAULT_TARGET_LANGUAGE,
+  isLanguageCode,
+  isPlamoOnlyTarget,
+  JA_EASY_TARGET,
+  type LanguageCode,
+} from '@sakutto/core/shared/languages';
 
-export type LanguageCode = (typeof SUPPORTED_LANGUAGES)[number];
-
-export const DEFAULT_TARGET_LANGUAGE: LanguageCode = 'en';
-
-const SUPPORTED_SET: ReadonlySet<string> = new Set(SUPPORTED_LANGUAGES);
+export {
+  canonicalLanguage,
+  DEFAULT_TARGET_LANGUAGE,
+  isCjkTarget,
+  isLanguageCode,
+  isPlamoOnlyTarget,
+  JA_EASY_TARGET,
+  plamoPromptTargetLanguage,
+  SUPPORTED_LANGUAGES,
+  type LanguageCode,
+} from '@sakutto/core/shared/languages';
 
 export const CHROME_ONLY_LANGUAGES = [
   'cs',
@@ -113,19 +72,6 @@ export const CHROME_SUPPORTED_LANGUAGES = [
 const CHROME_SET: ReadonlySet<string> = new Set(CHROME_SUPPORTED_LANGUAGES);
 const CHROME_ONLY_SET: ReadonlySet<string> = new Set(CHROME_ONLY_LANGUAGES);
 
-/** A PLaMo output style rather than a language Chrome's translator can produce. */
-export const JA_EASY_TARGET = 'ja-easy' as const;
-const PLAMO_ONLY_SET: ReadonlySet<string> = new Set([JA_EASY_TARGET]);
-const NON_SPACE_DELIMITED_BASES: ReadonlySet<string> = new Set(['ja', 'zh', 'th']);
-
-/**
- * True when a translation target writes clauses without ASCII spaces (Japanese, Chinese, Thai).
- * Korean output is space-delimited like Western languages; this describes the *target* script.
- */
-export function isCjkTarget(value: string | null | undefined): boolean {
-  return NON_SPACE_DELIMITED_BASES.has(baseTag(value ?? ''));
-}
-
 const displayNamesCache = new Map<string, Intl.DisplayNames>();
 
 function normalizeTag(tag: string): string {
@@ -137,37 +83,10 @@ function baseTag(tag: string): string {
 }
 
 /**
- * Reduces a language tag to one of the model's supported codes. Regional and script
- * subtags are dropped, except for Chinese, where the script decides between zh-hans and
- * zh-hant.
- */
-export function canonicalLanguage(tag: string): LanguageCode | null {
-  const normalized = normalizeTag(tag);
-  if (normalized.length === 0) return null;
-
-  const [base, ...subtags] = normalized.split('-');
-  if (base === 'zh') {
-    if (
-      subtags.includes('hant') ||
-      subtags.includes('tw') ||
-      subtags.includes('hk') ||
-      subtags.includes('mo')
-    ) {
-      return 'zh-hant';
-    }
-    return 'zh-hans';
-  }
-
-  if (base === 'sr' && subtags.includes('latn')) return 'sr';
-  return base !== undefined && SUPPORTED_SET.has(base) ? (base as LanguageCode) : null;
-}
-
-/**
  * Resolves a tag to a code the built-in translator accepts, including the Chrome-only
  * languages that the on-device model does not support.
  */
 export function canonicalChromeLanguage(tag: string): string | null {
-  // PLaMo-only styles are not a language Chrome's translator can produce.
   if (isPlamoOnlyTarget(tag)) return null;
 
   const canonical = canonicalLanguage(tag);
@@ -184,21 +103,6 @@ export function isChromeLanguage(value: unknown): boolean {
 export function isChromeOnlyLanguage(value: string): boolean {
   const canonical = canonicalChromeLanguage(value);
   return canonical !== null && CHROME_ONLY_SET.has(canonical);
-}
-
-/** True for a target only the PLaMo model can produce. */
-export function isPlamoOnlyTarget(value: string): boolean {
-  return PLAMO_ONLY_SET.has(normalizeTag(value));
-}
-
-/**
- * The target the PLaMo prompt should name. Easy Japanese is passed through as its own
- * tag; every other language falls back to its model code. Unsupported tags return '',
- * so the engine's unsupported-language guard rejects them.
- */
-export function plamoPromptTargetLanguage(tgt: string): string {
-  if (isPlamoOnlyTarget(tgt)) return JA_EASY_TARGET;
-  return canonicalLanguage(tgt) ?? '';
 }
 
 export function toChromeLanguage(code: string): string {
@@ -226,18 +130,14 @@ function getDisplayNames(locale: string): Intl.DisplayNames | null {
   }
 }
 
-export function isLanguageCode(value: unknown): value is LanguageCode {
-  return typeof value === 'string' && SUPPORTED_SET.has(value);
-}
-
 export type TargetLanguage =
   LanguageCode | (typeof CHROME_ONLY_LANGUAGES)[number] | typeof JA_EASY_TARGET;
 
 /** A translation target the page can request: a PLaMo language, or a Chrome-only one. */
 export function isTargetLanguage(value: unknown): value is TargetLanguage {
   return (
-    isLanguageCode(value) ||
-    (typeof value === 'string' && (CHROME_ONLY_SET.has(value) || isPlamoOnlyTarget(value)))
+    typeof value === 'string' &&
+    (isLanguageCode(value) || CHROME_ONLY_SET.has(value) || isPlamoOnlyTarget(value))
   );
 }
 

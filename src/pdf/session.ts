@@ -1,39 +1,44 @@
-import { PriorityQueue } from '@/engine/queue/priority-queue';
-import { isAbortError } from '@/engine/errors';
-import { chunkForTranslation, sentenceSeparator } from '@/engine/text/sentences';
-import { estimateTokens } from '@/engine/text/tokens';
-import type { EngineKind, GlossaryEntry, TranslateOptions, TranslationChunk } from '@/engine/types';
+import { PriorityQueue } from '@sakutto/core/engine/queue/priority-queue';
+import { isAbortError } from '@sakutto/core/engine/errors';
+import { chunkForTranslation, sentenceSeparator } from '@sakutto/core/engine/text/sentences';
+import { estimateTokens } from '@sakutto/core/engine/text/tokens';
+import type {
+  EngineKind,
+  GlossaryEntry,
+  TranslateOptions,
+  TranslationChunk,
+} from '@sakutto/core/engine/types';
 import { MAX_PRIORITY } from '@/engine/offscreen/protocol';
-import { glossaryEquals } from '@/shared/glossary';
+import { glossaryEquals } from '@sakutto/core/shared/glossary';
 import { canonicalLanguage, isTargetLanguage } from '@/shared/languages';
 import type { Formality } from '@/shared/settings';
 import { pageRates, type ThroughputSample } from '@/dom/throughput';
 import { translationConcurrencyFor } from '@/dom/priority';
-import { fitText, type FitResult } from './fit';
+import type { FitResult } from './fit';
 import { verticalWriting, type AnyBlockRole, type LayoutBlock, type PageLayout } from './layout';
 import {
-  columnRefitEligible,
   drawnBox,
   exceedsPage,
-  fitBox,
-  inlineProseFragment,
+  fitTranslation,
   lineOverflows,
-  paintLineLimit,
-  pageGrowBudget,
   resolveOverlaps,
   wrapWidth,
+  type PlacementObstacle,
 } from './place';
 import {
   hasTranslatableProse,
   isSameLanguage,
   pdfPageLanguage,
   splitQuotedReferenceTitle,
+  splitUnquotedReferenceTitle,
   translationEchoesSource,
   translationRepeatsSource,
   unwrapReferenceTitle,
 } from './language';
-import { protectInlineMath, restoreInlineMath, shouldSkipInlineMath } from './protect';
+import { protectInlineMath, restoreInlineMathWithScripts, shouldSkipInlineMath } from './protect';
+import { inlineScriptAtoms, RTL_SCRIPT_TARGETS, type InlineScriptRange } from './inline-script';
 import { isNoiseBlockText } from './prose-detect';
+import type { PageReferencePart } from './reference-page-break';
 
 /** What the reader shows about how fast the document is being translated. */
 export interface PdfRates {
@@ -44,8 +49,10 @@ export interface PdfRates {
 /** What the reader knows about one block: where it is, and what it became. */
 export interface BlockState {
   block: LayoutBlock;
+  pageReference?: PageReferencePart;
   state: 'idle' | 'queued' | 'running' | 'done' | 'failed';
   translation: string;
+  scripts?: InlineScriptRange[];
   engine: EngineKind | null;
   /** The layout the renderer draws, once a translation exists. */
   fit: FitResult | null;
@@ -191,8 +198,8 @@ export interface PdfSessionOptions {
   targetLanguage: string;
   form: Formality;
   glossary?: readonly GlossaryEntry[] | undefined;
-  /** Called when a block's state or translation changed, at most once per frame. */
-  onChange: () => void;
+  /** Called with the pages whose painted blocks changed, at most once per frame. */
+  onChange: (pages: readonly number[]) => void;
   /** Measures a string's width at a font size, in points. */
   measure: (text: string, fontSize: number, traits: BlockTraits) => number;
   /**
@@ -204,6 +211,11 @@ export interface PdfSessionOptions {
    * of that throughput, and a long document could take many minutes and still not finish.
    */
   concurrency?: number;
+  /**
+   * Following pages that may join the oldest unfinished page in flight. Zero keeps strict
+   * page-at-a-time scheduling; the parallel GPU reader opts into a small bounded window.
+   */
+  pageLookahead?: number;
 }
 
 /**
@@ -217,6 +229,53 @@ export interface PdfSessionOptions {
 const PDF_PIECE_CHARS = 1200;
 
 /**
+ * Placeholder-bearing notation in one model piece. This is a conservative ceiling: the
+ * small model sometimes drops `<iN>` tags in dense proof text, and one dropped tag discards
+ * the whole block, so such text is sent in smaller sentence runs instead.
+ */
+const PDF_PIECE_SLOT_LIMIT = 10;
+const PDF_DENSE_PIECE_CHAR_STEPS = [600, 420, 300, 210, 150, 100, 70] as const;
+const INLINE_MATH_TAG = /<i\d+>/g;
+
+function inlineMathTagCount(text: string): number {
+  return text.match(INLINE_MATH_TAG)?.length ?? 0;
+}
+
+/**
+ * Masks point placeholders as empty tag pairs before the generic sentence splitter sees them.
+ * That splitter treats `<i0>` as an unclosed HTML inline element and merges the whole
+ * paragraph; the PDF placeholder is a single atomic token, not a tag pair.
+ */
+function maskInlineMathTags(text: string): string {
+  return text.replace(/<i(\d+)>/g, '<i$1></i$1>');
+}
+
+function unmaskInlineMathTags(text: string): string {
+  return text.replace(/<i(\d+)><\/i\1>/g, '<i$1>');
+}
+
+function chunkMaskedPdfTranslation(masked: string, maxChars: number): string[] {
+  return chunkForTranslation(masked, maxChars).map((piece) => unmaskInlineMathTags(piece));
+}
+
+/** Splits dense inline-math text finely enough that the model can keep every placeholder. */
+export function chunkPdfTranslation(text: string): string[] {
+  const masked = maskInlineMathTags(text);
+  const pieces = chunkMaskedPdfTranslation(masked, PDF_PIECE_CHARS);
+  if (pieces.every((piece) => inlineMathTagCount(piece) < PDF_PIECE_SLOT_LIMIT)) return pieces;
+  for (const maxChars of PDF_DENSE_PIECE_CHAR_STEPS) {
+    const densePieces = chunkMaskedPdfTranslation(masked, maxChars);
+    if (densePieces.every((piece) => inlineMathTagCount(piece) < PDF_PIECE_SLOT_LIMIT)) {
+      return densePieces;
+    }
+  }
+  return chunkMaskedPdfTranslation(
+    masked,
+    PDF_DENSE_PIECE_CHAR_STEPS[PDF_DENSE_PIECE_CHAR_STEPS.length - 1] ?? 70,
+  );
+}
+
+/**
  * Blocks this session keeps in flight when nobody says otherwise.
  *
  * The engine packs every segment of one request into a single prompt and decodes the batch
@@ -227,6 +286,17 @@ const PDF_PIECE_CHARS = 1200;
  * paragraph and each request has to finish before its box can be drawn.
  */
 export const DEFAULT_PDF_CONCURRENCY = 8;
+
+/** Following pages the in-browser GPU reader may use to fill otherwise idle model slots. */
+export const PDF_READER_GPU_PAGE_LOOKAHEAD = 2;
+
+/** Streaming layouts are coalesced to about two frames; final chunks still fit synchronously. */
+const PDF_STREAM_LAYOUT_MS = 32;
+
+/** Later pages join only when the visible page is down to this many running blocks. */
+const PDF_GATE_TAIL_RUNNING = 1;
+/** Lookahead jobs in flight at once, so their prompts cannot crowd out the visible tail. */
+const PDF_LOOKAHEAD_MAX_RUNNING = 4;
 
 /** How many times a prose block is retried before the page gives up on it. */
 const MAX_PDF_ATTEMPTS = 2;
@@ -248,6 +318,29 @@ export function pdfConcurrencyFor(
 }
 
 /**
+ * The reader's concurrency, or undefined when a cold in-browser engine has not chosen a tier
+ * yet. Falling back to the generic null-tier answer there would silently pin a GPU reader at
+ * the CPU serial limit for the whole document.
+ */
+export function pdfReaderConcurrencyFor(
+  tier: 'g' | 'c8' | 'c4' | 'c1' | null,
+  engineSource: 'in-browser' | 'local-server' | undefined,
+  parallel?: number,
+): number | undefined {
+  if (engineSource === 'local-server') return pdfConcurrencyFor(tier, engineSource, parallel);
+  if (tier === null) return undefined;
+  return pdfConcurrencyFor(tier, engineSource, parallel);
+}
+
+/** Page lookahead is a parallel in-browser GPU scheduling policy, not a server or CPU one. */
+export function pdfReaderPageLookaheadFor(
+  tier: 'g' | 'c8' | 'c4' | 'c1' | null,
+  engineSource: 'in-browser' | 'local-server' | undefined,
+): number {
+  return engineSource !== 'local-server' && tier === 'g' ? PDF_READER_GPU_PAGE_LOOKAHEAD : 0;
+}
+
+/**
  * Translates one document page by page and keeps the result for the renderer.
  *
  * The extension's page session translates DOM blocks and paints into them; a PDF has no DOM
@@ -258,9 +351,14 @@ export function pdfConcurrencyFor(
 export class PdfSession {
   private readonly engine: PdfEngine;
   private readonly measure: PdfSessionOptions['measure'];
-  private readonly onChange: () => void;
+  private readonly onChange: PdfSessionOptions['onChange'];
   private readonly concurrency: number;
+  private readonly pageLookahead: number;
   private readonly pages = new Map<number, BlockState[]>();
+  /** Unsettled blocks on each page, so scheduling does not rescan the document per pump. */
+  private readonly openBlocks = new Map<number, number>();
+  private readonly queuedBlocks = new Map<number, number>();
+  private readonly runningBlocks = new Map<number, number>();
   /** Blocks per page that the reader leaves in the page's own typesetting. */
   private readonly skipped = new Map<number, readonly LayoutBlock[]>();
   /** Page height in points, used as the floor a last paragraph must not grow past. */
@@ -268,10 +366,7 @@ export class PdfSession {
   /** Page width in points, used when a paragraph may wrap into unused space on its right. */
   private readonly pageWidths = new Map<number, number>();
   /** Drawn areas that occupy space even when they hold no text: figure images. */
-  private readonly obstacles = new Map<
-    number,
-    readonly { x: number; y: number; width: number; height: number }[]
-  >();
+  private readonly obstacles = new Map<number, readonly PlacementObstacle[]>();
   private readonly queue = new PriorityQueue<Job>();
   private running = 0;
   /**
@@ -282,6 +377,11 @@ export class PdfSession {
   private controller = new AbortController();
   /** Pages whose painted boxes still need an overlap pass, coalesced to one run per frame. */
   private overlapDirty = new Set<number>();
+  /** Pages the reader must repaint after the next notification. */
+  private readonly paintDirty = new Set<number>();
+  /** Streaming block layouts waiting for the bounded coalesced flush, keyed to their page. */
+  private readonly layoutDirty = new Map<BlockState, number>();
+  private layoutTimer: ReturnType<typeof setTimeout> | null = null;
   private target: string;
   private form: Formality;
   private glossary: readonly GlossaryEntry[];
@@ -306,51 +406,172 @@ export class PdfSession {
     this.measure = options.measure;
     this.onChange = options.onChange;
     this.concurrency = options.concurrency ?? DEFAULT_PDF_CONCURRENCY;
+    this.pageLookahead = Math.max(0, Math.trunc(options.pageLookahead ?? 0));
     this.target = options.targetLanguage;
     this.form = options.form;
     this.glossary = options.glossary ?? [];
+  }
+
+  private static blocksScheduling(state: BlockState['state']): boolean {
+    return state === 'idle' || state === 'queued' || state === 'running';
+  }
+
+  private static adjustCount(map: Map<number, number>, page: number, delta: number): void {
+    const next = (map.get(page) ?? 0) + delta;
+    if (next > 0) map.set(page, next);
+    else map.delete(page);
+  }
+
+  private static countOf(map: ReadonlyMap<number, number>, page: number): number {
+    return map.get(page) ?? 0;
+  }
+
+  /** Moves queue state while keeping the per-page scheduling counts exact. */
+  private transitionState(state: BlockState, page: number, next: BlockState['state']): void {
+    const previous = state.state;
+    const before = PdfSession.blocksScheduling(previous);
+    state.state = next;
+    const after = PdfSession.blocksScheduling(next);
+    // A replaced page's old in-flight jobs may still finish. They were removed from the
+    // scheduling counts with that layout, so their late transition must not move the new one.
+    if (this.pages.get(page)?.includes(state) !== true) return;
+    if (before !== after) {
+      PdfSession.adjustCount(this.openBlocks, page, after ? 1 : -1);
+    }
+    if (previous === 'queued') PdfSession.adjustCount(this.queuedBlocks, page, -1);
+    if (next === 'queued') PdfSession.adjustCount(this.queuedBlocks, page, 1);
+    if (previous === 'running') PdfSession.adjustCount(this.runningBlocks, page, -1);
+    if (next === 'running') PdfSession.adjustCount(this.runningBlocks, page, 1);
+  }
+
+  private markPaintDirty(page: number): void {
+    this.paintDirty.add(page);
+  }
+
+  private dropStreamingLayout(state: BlockState): void {
+    this.layoutDirty.delete(state);
+    if (this.layoutDirty.size === 0 && this.layoutTimer !== null) {
+      clearTimeout(this.layoutTimer);
+      this.layoutTimer = null;
+    }
+  }
+
+  private layoutNow(state: BlockState, page: number): void {
+    this.dropStreamingLayout(state);
+    this.layout(state, page);
+  }
+
+  /**
+   * Coalesce token-by-token fitting. The first partial paint is at most one small interval
+   * behind the stream, while a final chunk still gets its fit before completion logic runs.
+   */
+  private queueStreamingLayout(state: BlockState, page: number): void {
+    this.layoutDirty.set(state, page);
+    if (this.layoutTimer !== null) return;
+    this.layoutTimer = setTimeout(() => {
+      this.layoutTimer = null;
+      this.flushStreamingLayouts();
+      this.scheduleNotify();
+    }, PDF_STREAM_LAYOUT_MS);
+  }
+
+  private flushStreamingLayouts(): void {
+    if (this.layoutTimer !== null) {
+      clearTimeout(this.layoutTimer);
+      this.layoutTimer = null;
+    }
+    if (this.layoutDirty.size === 0) return;
+    const pending = [...this.layoutDirty.entries()];
+    this.layoutDirty.clear();
+    for (const [state, page] of pending) this.layout(state, page);
+  }
+
+  private clearStreamingLayouts(): void {
+    if (this.layoutTimer !== null) {
+      clearTimeout(this.layoutTimer);
+      this.layoutTimer = null;
+    }
+    this.layoutDirty.clear();
+  }
+
+  /** Clears a visible translation and tells the reader exactly which page changed. */
+  private clearVisualState(state: BlockState, page: number): void {
+    state.translation = '';
+    delete state.scripts;
+    state.fit = null;
+    state.paint = false;
+    state.overflow = false;
+    this.dropStreamingLayout(state);
+    this.markPaintDirty(page);
   }
 
   /**
    * Registers one page's layout. Called as pages are parsed, which may be before or after the
    * reader has scrolled to them.
    */
-  addPage(index: number, layout: PageLayout, pageHeight = 0): void {
+  addPage(
+    index: number,
+    layout: PageLayout,
+    pageHeight = 0,
+    references?: ReadonlyMap<LayoutBlock, PageReferencePart>,
+  ): void {
     if (this.pages.has(index)) return;
     this.skipped.set(index, layout.skipped);
     const height = pageHeight > 0 ? pageHeight : layout.pageHeight;
     if (height > 0) this.pageHeights.set(index, height);
     if ((layout.pageWidth ?? 0) > 0) this.pageWidths.set(index, layout.pageWidth);
-    this.obstacles.set(index, layout.obstacles ?? []);
+    this.obstacles.set(
+      index,
+      (layout.obstacles ?? []).map((box) => ({ ...box, artwork: true })),
+    );
     this.pageLanguages.set(index, pdfPageLanguage(layout.blocks));
-    const states: BlockState[] = layout.blocks.map((block) => ({
-      block,
-      state: 'idle',
-      translation: '',
-      engine: null,
-      fit: null,
-      paint: false,
-      overflow: false,
-      intentionallyKept: false,
-    }));
+    const states: BlockState[] = layout.blocks.map((block) => {
+      const pageReference = references?.get(block);
+      return {
+        block,
+        ...(pageReference ? { pageReference } : {}),
+        state: 'idle',
+        translation: '',
+        engine: null,
+        fit: null,
+        paint: false,
+        overflow: false,
+        intentionallyKept: false,
+      };
+    });
     this.pages.set(index, states);
+    this.openBlocks.set(index, states.length);
+    this.markPaintDirty(index);
     for (const state of states) this.enqueue(state, index);
     this.pump();
   }
 
   /** Replaces a provisional native/empty page when a delayed OCR retry succeeds. */
-  replacePage(index: number, layout: PageLayout, pageHeight = 0): void {
+  replacePage(
+    index: number,
+    layout: PageLayout,
+    pageHeight = 0,
+    references?: ReadonlyMap<LayoutBlock, PageReferencePart>,
+  ): void {
     if (!this.pages.has(index)) {
-      this.addPage(index, layout, pageHeight);
+      this.addPage(index, layout, pageHeight, references);
       return;
     }
     this.queue.remove((job) => {
       if (job.page !== index) return false;
-      if (job.state.state === 'queued') job.state.state = 'idle';
+      if (job.state.state === 'queued') this.transitionState(job.state, index, 'idle');
       return true;
     });
     this.pages.delete(index);
-    this.addPage(index, layout, pageHeight);
+    this.openBlocks.delete(index);
+    this.queuedBlocks.delete(index);
+    this.runningBlocks.delete(index);
+    for (const [state, page] of [...this.layoutDirty.entries()]) {
+      if (page === index) this.layoutDirty.delete(state);
+    }
+    if (this.layoutDirty.size === 0) this.clearStreamingLayouts();
+    this.markPaintDirty(index);
+    this.addPage(index, layout, pageHeight, references);
   }
 
   /**
@@ -372,16 +593,18 @@ export class PdfSession {
       id: number;
       bypassCache: boolean;
       attempts: number;
+      conciseTableLabel: boolean;
     }[] = [];
     this.queue.remove((job) => {
       if (job.state.state !== 'queued') return false;
-      job.state.state = 'idle';
+      this.transitionState(job.state, job.page, 'idle');
       waiting.push({
         state: job.state,
         page: job.page,
         id: job.id,
         bypassCache: job.bypassCache === true,
         attempts: job.attempts,
+        conciseTableLabel: job.conciseTableLabel === true,
       });
       return true;
     });
@@ -390,7 +613,13 @@ export class PdfSession {
     // of reshuffling equal-priority blocks every time the reader scrolls.
     waiting.sort((left, right) => left.id - right.id);
     for (const entry of waiting) {
-      this.enqueue(entry.state, entry.page, entry.bypassCache, entry.attempts);
+      this.enqueue(
+        entry.state,
+        entry.page,
+        entry.bypassCache,
+        entry.attempts,
+        entry.conciseTableLabel,
+      );
     }
     this.pump();
   }
@@ -493,7 +722,7 @@ export class PdfSession {
     for (const [page, states] of this.pages) {
       for (const state of states) {
         if (state.state !== 'failed' && state.state !== 'idle') continue;
-        state.state = 'idle';
+        this.transitionState(state, page, 'idle');
         this.enqueue(state, page, true);
       }
     }
@@ -507,7 +736,7 @@ export class PdfSession {
         if (state.state === 'running') continue;
         if (state.intentionallyKept === true) continue;
         if (state.state === 'done' && hasDeliverableTranslation(state)) continue;
-        state.state = 'idle';
+        this.transitionState(state, page, 'idle');
         state.intentionallyKept = false;
         this.enqueue(state, page, true);
       }
@@ -524,6 +753,7 @@ export class PdfSession {
     for (const [page, states] of this.pages) {
       for (const state of states) {
         if (state.state === 'running') continue;
+        if (state.pageReference?.part === 'head') continue;
         // Prose is the point of the page: a prose block that is not painted is incomplete
         // even if it was previously marked kept. Never let an echo hide behind that flag.
         const unpaintedProse = state.block.role === 'prose' && !state.paint;
@@ -532,7 +762,15 @@ export class PdfSession {
         const needs =
           unpaintedProse ||
           state.state === 'failed' ||
-          (text.length > 0 && translationEchoesSource(state.block.text, text, this.target)) ||
+          (text.length > 0 &&
+            translationEchoesSource(
+              state.pageReference?.reference.title ?? state.block.text,
+              text,
+              this.target,
+              state.pageReference?.reference ??
+                splitUnquotedReferenceTitle(state.block) ??
+                undefined,
+            )) ||
           (state.state === 'done' && !hasDeliverableTranslation(state));
         if (!needs) continue;
         // A sweep is not a fresh translation run: it must not hand a permanently failing block
@@ -546,9 +784,10 @@ export class PdfSession {
         const attempts = state.state === 'failed' ? spent + 1 : spent;
         // Keep the previous cover until the replacement arrives. Blanking it on every sweep
         // flashed the source through a box the reader was already reading.
-        state.state = 'idle';
+        this.transitionState(state, page, 'idle');
         state.intentionallyKept = false;
         this.enqueue(state, page, true, attempts);
+        this.markPaintDirty(page);
         requeued += 1;
       }
     }
@@ -564,18 +803,25 @@ export class PdfSession {
     this.queue.clear();
     this.running = 0;
     this.overlapDirty.clear();
-    for (const states of this.pages.values()) {
+    for (const [page, states] of this.pages) {
       for (const state of states) {
-        if (state.state === 'running' || state.state === 'queued') state.state = 'idle';
+        if (state.state === 'running' || state.state === 'queued') {
+          this.transitionState(state, page, 'idle');
+        }
       }
     }
-    this.onChange();
+    this.clearStreamingLayouts();
+    this.scheduleNotify();
   }
 
   dispose(): void {
     this.controller.abort();
     this.queue.clear();
     this.pages.clear();
+    this.openBlocks.clear();
+    this.queuedBlocks.clear();
+    this.runningBlocks.clear();
+    this.clearStreamingLayouts();
   }
 
   private retranslateAll(): void {
@@ -591,13 +837,19 @@ export class PdfSession {
     this.pump();
   }
 
-  private enqueue(state: BlockState, page: number, bypassCache = false, attempts = 0): void {
+  private enqueue(
+    state: BlockState,
+    page: number,
+    bypassCache = false,
+    attempts = 0,
+    conciseTableLabel = false,
+  ): void {
     if (state.state === 'running' || state.state === 'queued') return;
     this.nextJob += 1;
-    state.state = 'queued';
+    this.transitionState(state, page, 'queued');
     state.attempts = attempts;
     this.queue.enqueue(
-      { state, id: this.nextJob, page, bypassCache, attempts },
+      { state, id: this.nextJob, page, bypassCache, attempts, conciseTableLabel },
       this.priorityOf(state.block, page),
     );
   }
@@ -613,39 +865,46 @@ export class PdfSession {
   /** Earliest page that still has work that should block later pages. */
   private gatePage(): number {
     let gate = Number.POSITIVE_INFINITY;
-    for (const [page, states] of this.pages) {
-      for (const state of states) {
-        if (state.intentionallyKept === true) continue;
-        if (state.state === 'done' && hasDeliverableTranslation(state)) continue;
-        // A failed block is settled for scheduling. It stays visible as failed with a retry,
-        // but it must not hold every later page behind the gate forever.
-        if (state.state === 'failed') continue;
-        if (state.state !== 'done') gate = Math.min(gate, page);
-      }
+    for (const [page, open] of this.openBlocks) {
+      if (open > 0) gate = Math.min(gate, page);
     }
-    return Number.isFinite(gate) ? gate : Number.POSITIVE_INFINITY;
+    return gate;
   }
 
   private pump(): void {
     const signal = this.controller.signal;
     const generation = this.generation;
     const gate = this.gatePage();
-    // The heap can have out-of-gate jobs above in-gate ones when the focus moved. Inspect the
-    // jobs that were queued at entry, putting out-of-gate jobs back, and keep looking for
-    // eligible work rather than stopping at the first one. Re-enqueueing and breaking here
-    // left the session idle with startable work still in the queue.
-    const inspect = this.queue.size;
-    for (let examined = 0; examined < inspect && this.running < this.concurrency;) {
-      const next = this.queue.dequeue();
+    // Serial work keeps strict one-page-at-a-time ordering. A wide parallel GPU session may
+    // look ahead only after every block on the gate page has been dispatched and that page is
+    // down to its small running tail. Even then only a few later jobs join, so their prompts
+    // cannot turn the reader's visible page into the slowest part of the document again.
+    const lookahead = this.concurrency > 1 ? this.pageLookahead : 0;
+    const lastEligible = gate + lookahead;
+    const gateOpen = Number.isFinite(gate) ? PdfSession.countOf(this.openBlocks, gate) : 0;
+    const gateQueued = Number.isFinite(gate) ? PdfSession.countOf(this.queuedBlocks, gate) : 0;
+    const gateRunning = Number.isFinite(gate) ? PdfSession.countOf(this.runningBlocks, gate) : 0;
+    const gateIdle = Math.max(0, gateOpen - gateQueued - gateRunning);
+    const gateInTail = gateQueued + gateIdle === 0 && gateRunning <= PDF_GATE_TAIL_RUNNING;
+    let lookaheadRunning = 0;
+    for (const [page, count] of this.runningBlocks) {
+      if (page > gate) lookaheadRunning += count;
+    }
+    while (this.running < this.concurrency) {
+      const next = this.queue.peek();
       if (!next) break;
-      examined += 1;
-      const job = next;
-      if (job.state.state !== 'queued') continue;
-      if (job.page > gate) {
-        this.queue.enqueue(job, this.priorityOf(job.state.block, job.page));
+      const job = next.value;
+      if (job.state.state !== 'queued') {
+        this.queue.dequeue();
         continue;
       }
-      job.state.state = 'running';
+      if (job.page > lastEligible) break;
+      if (job.page > gate && (!gateInTail || lookaheadRunning >= PDF_LOOKAHEAD_MAX_RUNNING)) {
+        break;
+      }
+      this.queue.dequeue();
+      this.transitionState(job.state, job.page, 'running');
+      if (job.page > gate) lookaheadRunning += 1;
       this.running += 1;
       void this.run(job, signal, generation).finally(() => {
         if (this.generation !== generation) return;
@@ -664,32 +923,72 @@ export class PdfSession {
   /** Re-queues an errored block instead of leaving prose in the source language. */
   private retry(job: Job): boolean {
     if (job.attempts >= MAX_PDF_ATTEMPTS) return false;
-    job.state.state = 'idle';
-    this.enqueue(job.state, job.page, true, job.attempts + 1);
+    this.transitionState(job.state, job.page, 'idle');
+    this.enqueue(job.state, job.page, true, job.attempts + 1, job.conciseTableLabel === true);
     return true;
   }
 
-  private failBlock(state: BlockState): void {
-    state.translation = '';
-    state.fit = null;
-    state.paint = false;
-    state.overflow = false;
+  private failBlock(state: BlockState, page: number): void {
+    this.clearVisualState(state, page);
     state.intentionallyKept = false;
-    state.state = 'failed';
+    this.transitionState(state, page, 'failed');
+    this.syncReferenceHead(state, false);
   }
 
   /** Leave the source typesetting: same-language text, or a sentence that is mostly formula. */
-  private keepOriginal(state: BlockState): void {
-    state.translation = '';
-    state.fit = null;
-    state.paint = false;
-    state.overflow = false;
+  private keepOriginal(state: BlockState, page: number): void {
+    this.clearVisualState(state, page);
     state.intentionallyKept = true;
-    state.state = 'done';
+    this.transitionState(state, page, 'done');
+    this.syncReferenceHead(state, false);
+  }
+
+  private paintReferenceHead(state: BlockState, page: number, authors: string): void {
+    state.translation = authors;
+    state.intentionallyKept = false;
+    this.layoutNow(state, page);
+    this.markPaintDirty(page);
+    if (!state.paint) this.keepOriginal(state, page);
+    else this.transitionState(state, page, 'done');
+  }
+
+  private syncReferenceHead(state: BlockState, painted: boolean): void {
+    const ref = state.pageReference;
+    if (ref?.part !== 'tail') return;
+    const head = this.pages
+      .get(ref.headPage)
+      ?.find(
+        (entry) =>
+          entry.pageReference?.part === 'head' &&
+          entry.pageReference.reference.number === ref.reference.number,
+      );
+    if (head?.state !== 'done') return;
+    if (painted && head.intentionallyKept) this.paintReferenceHead(head, ref.headPage, ref.authors);
+    else if (!painted && !head.intentionallyKept) {
+      this.keepOriginal(head, ref.headPage);
+      this.overlapDirty.add(ref.headPage);
+    }
   }
 
   private async run(job: Job, signal: AbortSignal, generation: number): Promise<void> {
     const { state } = job;
+    const pageReference = state.pageReference;
+    if (pageReference?.part === 'head') {
+      // Keep the original title fragment until the complete translation can be drawn
+      // on the following page. The author list does not need an engine request.
+      const tail = this.pages
+        .get(job.page + 1)
+        ?.find(
+          (entry) =>
+            entry.pageReference?.part === 'tail' && entry.pageReference.headPage === job.page,
+        );
+      if (tail?.state === 'done' && isTranslated(tail)) {
+        this.paintReferenceHead(state, job.page, pageReference.authors);
+      } else {
+        this.keepOriginal(state, job.page);
+      }
+      return;
+    }
     // OCR debris and wrapped one-glyph tails must not consume a translation request or paint a
     // hallucinated cover. The source glyphs stay visible, as with other kept-as-is blocks.
     // Whitespace-only blocks keep the existing failure path (they are not OCR debris).
@@ -697,13 +996,15 @@ export class PdfSession {
       state.block.text.trim().length > 0 &&
       isNoiseBlockText(state.block.text, state.block.role)
     ) {
-      this.keepOriginal(state);
+      this.keepOriginal(state, job.page);
       return;
     }
     const pageLanguage = this.pageLanguages.get(job.page) ?? null;
-    const sourceReference = splitQuotedReferenceTitle(state.block.text);
+    const quoted = splitQuotedReferenceTitle(state.block.text);
+    const unquoted = quoted ? null : splitUnquotedReferenceTitle(state.block);
+    const sourceReference = pageReference?.reference ?? quoted ?? unquoted;
     if (isSameLanguage(sourceReference?.title ?? state.block.text, this.target, pageLanguage)) {
-      this.keepOriginal(state);
+      this.keepOriginal(state, job.page);
       return;
     }
     // Inline mathematics is replaced with the same numbered placeholders the page translator
@@ -711,22 +1012,28 @@ export class PdfSession {
     // refused below and the source stays on the page.
     const protectedText = protectInlineMath(state.block);
     if (shouldSkipInlineMath(protectedText, state.block.text)) {
-      this.keepOriginal(state);
+      this.keepOriginal(state, job.page);
       return;
     }
     // A block longer than a paragraph is chunked here rather than in the engine, so a long
     // paragraph shows its first sentences while the rest is still decoding.
     const reference =
-      sourceReference && splitQuotedReferenceTitle(protectedText.text, sourceReference.number);
-    const pieces = chunkForTranslation(reference?.title ?? protectedText.text, PDF_PIECE_CHARS);
+      pageReference?.reference ??
+      (quoted
+        ? splitQuotedReferenceTitle(protectedText.text, quoted.number)
+        : protectedText.text === state.block.text
+          ? unquoted
+          : null);
+    const pieces = chunkPdfTranslation(reference?.title ?? protectedText.text);
     if (pieces.length === 0) {
-      this.failBlock(state);
+      this.failBlock(state, job.page);
       return;
     }
     const id = `b${String(job.id)}`;
     const segments = pieces.map((text, index) => ({
       id: pieces.length === 1 ? id : `${id}#${String(index)}`,
       text,
+      noBatch: pieces.length > 1,
     }));
     const parts: string[] = Array.from({ length: pieces.length }, () => '');
     const finals = Array.from({ length: pieces.length }, () => false);
@@ -740,6 +1047,12 @@ export class PdfSession {
       for await (const chunk of this.engine.translate(segments, {
         tgt: this.target,
         form: this.form,
+        ...(job.conciseTableLabel === true
+          ? {
+              context:
+                'A narrow table cell. Prefer concise established technical terms and compact noun phrases while preserving the technical meaning.',
+            }
+          : {}),
         priority: pdfEnginePriority(this.priorityOf(state.block, job.page)),
         signal,
         eager: job.page === this.focus,
@@ -774,24 +1087,34 @@ export class PdfSession {
           reference && translatedText.length > 0
             ? reference.before + translatedText + reference.after
             : translatedText;
-        const restored = restoreInlineMath(withMetadata, protectedText.slots);
+        const restored = restoreInlineMathWithScripts(withMetadata, protectedText.slots);
         if (restored === null) {
           // A partial delta may simply be missing the tag that arrives in a later chunk. Never
           // paint a translation with a hole in it, but only a failed final is a real failure.
           if (isFinal) restoreFailed = true;
-          state.translation = '';
-          state.fit = null;
-          state.paint = false;
-          state.overflow = false;
+          this.clearVisualState(state, job.page);
           continue;
         }
         // The model kept every placeholder in the finished text: any earlier partial miss
         // was a streaming artefact, not a reason to retranslate this block.
         if (isFinal) restoreFailed = false;
-        state.translation = restored;
-        this.layout(state, job.page);
+        state.translation = restored.text;
+        if (
+          restored.scripts.length &&
+          !verticalWriting(state.block) &&
+          !RTL_SCRIPT_TARGETS.has(this.target)
+        ) {
+          state.scripts = restored.scripts;
+        } else {
+          delete state.scripts;
+        }
+        // A split reference keeps its original title until the complete translation is valid.
+        if (!pageReference) {
+          if (isFinal) this.layoutNow(state, job.page);
+          else this.queueStreamingLayout(state, job.page);
+          this.markPaintDirty(job.page);
+        }
         this.noteOutput(chunk.final ?? chunk.textDelta ?? '', 1);
-        this.scheduleNotify();
       }
     } catch (error) {
       if (this.stale(generation, signal)) return;
@@ -799,12 +1122,12 @@ export class PdfSession {
       // re-queues that work; treating it as failed leaves English on the page the reader is
       // looking at while later pages keep finishing.
       if (isAbortError(error) && !signal.aborted) {
-        state.state = 'idle';
+        this.transitionState(state, job.page, 'idle');
         this.enqueue(state, job.page);
         return;
       }
       if (this.retry(job)) return;
-      this.failBlock(state);
+      this.failBlock(state, job.page);
       return;
     }
 
@@ -816,36 +1139,51 @@ export class PdfSession {
     const anyError = errors.some(Boolean);
     if (!allFinal || anyError) {
       if (this.retry(job)) return;
-      this.failBlock(state);
+      this.failBlock(state, job.page);
       return;
     }
-    const sourceText = state.block.text;
-    if (translationEchoesSource(sourceText, state.translation, this.target)) {
+    const sourceText = pageReference?.reference.title ?? state.block.text;
+    const echoReference =
+      pageReference?.reference ?? (reference && unquoted ? unquoted : undefined);
+    if (translationEchoesSource(sourceText, state.translation, this.target, echoReference)) {
       // An echo of prose, a caption or a heading is a failed translation, not a deliberate
       // keep. Short prose was slipping through the word-count gate above and was counted as
       // finished with no cover on the page.
-      if (mayKeepOriginal(state.block, sourceText)) this.keepOriginal(state);
+      if (mayKeepOriginal(state.block, sourceText)) this.keepOriginal(state, job.page);
       else if (this.retry(job)) return;
-      else this.failBlock(state);
+      else this.failBlock(state, job.page);
       return;
     }
-    if (translationRepeatsSource(sourceText, state.translation)) {
+    if (translationRepeatsSource(sourceText, state.translation, echoReference)) {
       // Short labels, numeric rows, headers and notation come back as themselves. Keeping the
       // source is honest and avoids failed retries on strings that have nothing to translate.
-      if (mayKeepOriginal(state.block, sourceText)) this.keepOriginal(state);
-      else this.failBlock(state);
+      if (mayKeepOriginal(state.block, sourceText)) this.keepOriginal(state, job.page);
+      else this.failBlock(state, job.page);
       return;
     }
     if (state.translation.trim().length === 0) {
       // A normal final chunk with no text is still a failure. Count it against the same retry
       // budget as an error chunk so repeated coverage sweeps cannot buy unlimited engine calls.
       if (this.retry(job)) return;
-      this.failBlock(state);
+      this.failBlock(state, job.page);
       return;
     }
-    this.layout(state, job.page);
-    if (hasDeliverableTranslation(state)) state.state = 'done';
-    else this.failBlock(state);
+    this.layoutNow(state, job.page);
+    this.markPaintDirty(job.page);
+    if (
+      state.block.tableCell === true &&
+      job.conciseTableLabel !== true &&
+      job.attempts < MAX_PDF_ATTEMPTS &&
+      state.translation.trim().length > 0 &&
+      !state.paint
+    ) {
+      this.transitionState(state, job.page, 'idle');
+      this.enqueue(state, job.page, true, job.attempts + 1, true);
+    } else if (hasDeliverableTranslation(state)) {
+      this.transitionState(state, job.page, 'done');
+    } else {
+      this.failBlock(state, job.page);
+    }
   }
 
   /** Recomputes the layout the renderer draws for a block. */
@@ -854,89 +1192,46 @@ export class PdfSession {
       state.fit = null;
       state.paint = false;
       state.overflow = false;
+      this.markPaintDirty(page);
       return;
     }
     const block = state.block;
     const obstacles = this.neighbourBoxes(state, page);
     const pageWidth = this.pageWidths.get(page) ?? 0;
     const measureAt = (text: string, size: number) => this.measure(text, size, traitsOf(block));
-    const fitAt = (wrap: number): FitResult =>
-      fitText(
-        {
-          box: fitBox(block, wrap),
-          growBudget:
-            verticalWriting(block) || block.role === 'label' ? 0 : this.growBudget(state, page),
-          fontSize: block.fontSize,
-          lineHeight: block.lineHeight,
-          width: wrap,
-          measure: measureAt,
-          role: block.role,
-          singleLine: block.singleLine,
-          ...(block.floatInset ? { floatInset: block.floatInset } : {}),
-        },
-        state.translation,
-        targetScript(this.target),
-      );
-    let width = wrapWidth(block, obstacles, pageWidth);
-    let fit = fitAt(width);
-    // A wrap wider than the painted cover's column wall cannot be drawn honestly. Refit to
-    // the wall first; only a text that still cannot fit there becomes an overflow marker.
-    const drawnX = inlineProseFragment(block) ? block.box.x : Math.min(block.box.x, block.room.x);
-    const limit = columnRefitEligible(block, pageWidth)
-      ? paintLineLimit(block, width, drawnX, pageWidth)
-      : width;
-    if (limit + 1 < width && lineOverflows(fit, limit, (text) => measureAt(text, fit.fontSize))) {
-      width = Math.max(1, limit);
-      fit = fitAt(width);
+    const pageHeight = this.pageHeights.get(page) ?? 0;
+    const atoms = state.scripts ? inlineScriptAtoms(state.translation, state.scripts) : null;
+    let fit = fitTranslation(
+      block,
+      atoms?.text ?? state.translation,
+      targetScript(this.target),
+      atoms ? (text, size) => measureAt(atoms.expand(text), size) : measureAt,
+      obstacles,
+      pageWidth,
+      pageHeight,
+    );
+    if (atoms) {
+      const lines = fit.lines.map(atoms.expand);
+      fit = fit.fits
+        ? { ...fit, lines }
+        : { ...fit, lines, visibleLines: fit.visibleLines.map(atoms.expand) };
     }
     state.fit = fit;
-    const pageHeight = this.pageHeights.get(page) ?? 0;
-    const tooWide = lineOverflows(state.fit, width, (text) =>
-      measureAt(text, state.fit?.fontSize ?? block.fontSize),
-    );
-    const drawn =
-      state.fit.fits === true && !tooWide
-        ? drawnBox(state.block, state.fit, width, pageWidth)
-        : null;
-    state.paint =
-      state.fit.fits && !tooWide && drawn !== null && !exceedsPage(drawn, pageWidth, pageHeight);
+    const tooWide = lineOverflows(fit, fit.width, (text) => measureAt(text, fit.fontSize));
+    const drawn = fit.fits && !tooWide ? drawnBox(block, fit, fit.width, pageWidth) : null;
+    state.paint = drawn !== null && !exceedsPage(drawn, pageWidth, pageHeight);
     state.overflow = !state.paint;
+    this.markPaintDirty(page);
     this.overlapDirty.add(page);
   }
 
-  /**
-   * Room below a block, in points.
-   *
-   * A paragraph may grow into the space between itself and the next block in its column and
-   * no further: the next block is either translated or about to be, and covering it would
-   * hide text the reader wants. `pageGrowBudget` walks the boxes to find that neighbour.
-   *
-   * Two things count as a neighbour, and both were missing before. A block the reader skipped
-   * — an equation, a figure's label — still occupies its place on the page: it is drawn by the
-   * page's own canvas, and a paragraph that grew over it would cover the formula this reader
-   * exists to preserve. And a block on another page is never a neighbour, however close its
-   * coordinates happen to be, because the two are drawn in different page elements.
-   *
-   * The floor of the page is the page's own height, not the highest other block. Using the
-   * smallest neighbouring bottom as a ceiling (the previous rule) forbade every paragraph
-   * from growing at all, because some heading above it always sat higher on the page.
-   */
-  private growBudget(state: BlockState, page: number): number {
-    const block = state.block;
-    const below = this.neighbourBoxes(state, page);
-    return pageGrowBudget(block, below, this.pageHeights.get(page) ?? 0);
-  }
-
-  private neighbourBoxes(
-    state: BlockState,
-    page: number,
-  ): { x: number; y: number; width: number; height: number }[] {
-    const below: { x: number; y: number; width: number; height: number }[] = [];
+  private neighbourBoxes(state: BlockState, page: number): PlacementObstacle[] {
+    const below: PlacementObstacle[] = [];
     for (const other of this.pages.get(page) ?? []) {
       if (other === state) continue;
       below.push(other.block.box);
     }
-    for (const kept of this.skipped.get(page) ?? []) below.push(kept.box);
+    for (const kept of this.skipped.get(page) ?? []) below.push({ ...kept.box, fixed: true });
     for (const obstacle of this.obstacles.get(page) ?? []) below.push(obstacle);
     return below;
   }
@@ -980,8 +1275,14 @@ export class PdfSession {
     for (const [index, entry] of resolved.entries()) {
       const state = states[index];
       if (!state) continue;
+      const painted = state.paint;
+      const overflowed = state.overflow;
       state.paint = entry.paint;
       state.overflow = entry.overflow;
+      if (state.paint !== painted || state.overflow !== overflowed) this.markPaintDirty(page);
+      if (state.state === 'done' && state.pageReference?.part === 'tail') {
+        this.syncReferenceHead(state, isTranslated(state));
+      }
     }
   }
 
@@ -990,12 +1291,16 @@ export class PdfSession {
     this.notifyQueued = true;
     queueMicrotask(() => {
       this.notifyQueued = false;
+      this.flushStreamingLayouts();
       if (this.overlapDirty.size > 0) {
-        const pages = [...this.overlapDirty];
+        const overlapping = [...this.overlapDirty];
         this.overlapDirty.clear();
-        for (const page of pages) this.resolvePageOverlaps(page);
+        for (const page of overlapping) this.resolvePageOverlaps(page);
       }
-      this.onChange();
+      const pages = [...this.paintDirty].sort((left, right) => left - right);
+      this.paintDirty.clear();
+      this.onChange(pages);
+      if (this.overlapDirty.size > 0) this.scheduleNotify();
     });
   }
 }
@@ -1008,6 +1313,8 @@ interface Job {
   bypassCache: boolean;
   /** Number of automatic retries after an engine error or a lost placeholder. */
   attempts: number;
+  /** Retry a table label with a concise-label context after its normal translation cannot fit. */
+  conciseTableLabel?: boolean | undefined;
 }
 
 function pieceIndex(id: string): number {

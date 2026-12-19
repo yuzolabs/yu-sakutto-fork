@@ -5,6 +5,7 @@ import {
   playerResponseForPage,
   playerResponseFromDocument,
   captionSourceIsTargetLanguage,
+  isYouTubeAdPlaying,
   peekYoutubeCaptionDom,
   readYoutubeCaptionDom,
   videoIdFromPlayerResponse,
@@ -14,6 +15,25 @@ import { pickXSubtitleRendition } from '@/captions/x';
 describe('YouTube caption DOM source', () => {
   afterEach(() => {
     document.documentElement.innerHTML = '<head></head><body></body>';
+  });
+
+  it('detects the player ad state without treating a normal player as an ad', () => {
+    document.body.innerHTML = `
+      <div id="movie_player" class="html5-video-player">
+        <video class="html5-main-video"></video>
+      </div>
+    `;
+    expect(isYouTubeAdPlaying(document)).toBe(false);
+    const player = document.getElementById('movie_player') as HTMLElement;
+    player.classList.add('ad-showing');
+    expect(isYouTubeAdPlaying(document)).toBe(true);
+    player.classList.replace('ad-showing', 'ad-interrupting');
+    expect(isYouTubeAdPlaying(document)).toBe(true);
+    player.classList.remove('ad-interrupting');
+    expect(isYouTubeAdPlaying(document)).toBe(false);
+
+    document.body.innerHTML = '<div class="html5-video-player ad-showing"></div>';
+    expect(isYouTubeAdPlaying(document)).toBe(true);
   });
 
   it('reads the spoken-language window and ignores auto-translate plus overlay nodes', () => {

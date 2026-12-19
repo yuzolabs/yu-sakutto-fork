@@ -7,6 +7,8 @@ function source(path: string): string {
 
 const onboarding = source('entrypoints/onboarding/App.svelte');
 const typed = source('entrypoints/typed/App.svelte');
+const typedMain = source('entrypoints/typed/main.ts');
+const optionsMain = source('entrypoints/options/main.ts');
 const popup = source('entrypoints/popup/App.svelte');
 const modelManager = source('ui/ModelManager.svelte');
 
@@ -218,7 +220,7 @@ describe('start controls while the model downloads', () => {
 });
 
 describe('X post translation surfaces', () => {
-  const settingsFields = source('ui/SettingsFields.svelte');
+  const settingsFields = source('entrypoints/options/App.svelte');
   const xBodySetting = source('ui/XBodySetting.svelte');
   const content = source('content/main.ts');
 
@@ -232,7 +234,9 @@ describe('X post translation surfaces', () => {
 
     expect(settingsFields).toContain('<XBodySetting');
     expect(settingsFields).toContain('checked={settings.translateXBody}');
-    expect(settingsFields).toContain('onChange={(translateXBody) => onChange({ translateXBody })}');
+    expect(settingsFields).toContain(
+      'onChange={(translateXBody) => updateSettings({ translateXBody })}',
+    );
 
     expect(onboarding).toContain(
       'shouldShowOnboardingXBody({ phase, xBodySupported: xBodySupported() })',
@@ -325,14 +329,33 @@ describe('typed translation layout', () => {
     expect(typed).toContain('typedSwap');
   });
 
-  it('never borrows the reference product’s furniture', () => {
-    // No document drop target for PDFs, Word files, or slides; no dictionary panel; no
-    // Google copy for the empty state.
-    expect(typed).not.toMatch(/type="file"/u);
-    expect(typed).not.toMatch(/drop|dragover|DataTransfer/u);
-    expect(typed).not.toMatch(/\.pdf|\.docx|\.pptx/iu);
+  it('offers PDF documents beside text without borrowing other document furniture', () => {
+    // Only PDF can be handed to the local reader; Word files, slides, and a dictionary
+    // panel stay out of this surface.
+    expect(typed).toMatch(/type="file"/u);
+    expect(typed).toContain('application/pdf,.pdf');
+    expect(typed).toMatch(/ondrop|ondragover/u);
+    expect(typed).not.toMatch(/\.docx|\.pptx/iu);
     expect(typed).not.toContain('dictionary');
     expect(typed).not.toContain('辞書');
+  });
+
+  it('switches between the text box and the PDF handoff', () => {
+    expect(typed).toContain("let mode = $state<'text' | 'pdf'>('text')");
+    expect(typed).toContain('role="radiogroup"');
+    expect(typed).toContain("hidden={mode !== 'text'}");
+    expect(typed).toContain("hidden={mode !== 'pdf'}");
+    expect(typed).toContain('handOffPdf');
+    expect(typed).toContain('storePdfBytes');
+    expect(typed).toContain('requestOpenStoredPdf');
+    expect(typed).toContain('sweepStoredPdfs');
+  });
+
+  it('shares the settings page card styles and tokens', () => {
+    expect(typedMain).toContain("'@/ui/settings.css'");
+    expect(optionsMain).toContain("'@/ui/settings.css'");
+    expect(typed).toContain('var(--opt-card-bg)');
+    expect(typed).toContain('var(--opt-card-radius)');
   });
 
   it('keeps the PLaMo engine, consent gate and ready rule in place', () => {
@@ -463,6 +486,24 @@ describe('shortcut settings', () => {
   });
 });
 
+describe('page translation bar setting', () => {
+  const translationSettings = source('entrypoints/options/TranslationSettings.svelte');
+  const content = source('content/main.ts');
+
+  it('offers a switch on the page translation pane', () => {
+    expect(translationSettings).toContain("t('settingsPageBar')");
+    expect(translationSettings).toContain('role="switch"');
+    expect(translationSettings).toContain('data-sakutto="page-bar-switch"');
+    expect(translationSettings).toContain('checked={settings.showPageBar}');
+    expect(translationSettings).toContain('onChange({ showPageBar:');
+  });
+
+  it('saves the bar choice through normal settings storage', () => {
+    expect(content).toContain('onBarDismiss');
+    expect(content).toContain('saveSettings({ showPageBar: false })');
+  });
+});
+
 describe('popup shortcut hints', () => {
   it('names live bindings and says why a command has no key', () => {
     // Every row stays; a command without a key names "Not set" or "Off" in its place.
@@ -588,7 +629,7 @@ describe('local server settings', () => {
     const beforeSwitch = applyBody.slice(0, applyBody.indexOf('await resolveEngineSourceSwitch'));
     expect(beforeSwitch).not.toMatch(/\bawait\b/);
     expect(applyBody).toContain('result.denied');
-    expect(applyBody).toContain('syncEngineSourceRadios(settings.engineSource');
+    expect(applyBody).toContain('restoreSavedEngineSource()');
     expect(panel).toContain('bind:this={builtinRadio}');
     expect(panel).toContain('bind:this={localRadio}');
 
@@ -597,6 +638,28 @@ describe('local server settings', () => {
     const confirmBody = panel.slice(confirmStart, confirmEnd);
     expect(confirmBody).toContain("void applySource('local-server', true)");
     expect(confirmBody).not.toMatch(/\bawait\b/);
+  });
+
+  it('restores the saved engine radio while the experimental confirm is pending and when it is cancelled', () => {
+    const chooseStart = panel.indexOf('function chooseSource');
+    const chooseEnd = panel.indexOf('function keepBuiltIn');
+    const chooseBody = panel.slice(chooseStart, chooseEnd);
+    expect(chooseBody).toContain('confirmOpen = true');
+    expect(chooseBody).toContain('restoreSavedEngineSource()');
+    expect(chooseBody).not.toContain('.checked = false');
+
+    const keepStart = panel.indexOf('function keepBuiltIn');
+    const keepEnd = panel.indexOf('async function changeUrl');
+    const keepBody = panel.slice(keepStart, keepEnd);
+    expect(keepBody).toContain('confirmOpen = false');
+    expect(keepBody).toContain('restoreSavedEngineSource()');
+
+    const restoreStart = panel.indexOf('function restoreSavedEngineSource');
+    const restoreEnd = panel.indexOf('function chooseSource');
+    const restoreBody = panel.slice(restoreStart, restoreEnd);
+    expect(restoreBody).toContain('syncEngineSourceRadios(settings.engineSource');
+    expect(restoreBody).toContain('builtin: builtinRadio');
+    expect(restoreBody).toContain('local: localRadio');
   });
 
   it('shows a permission denial on the engine radio when the switch did not stick', () => {
@@ -653,17 +716,22 @@ describe('shared folder activation and recovery', () => {
     expect(folderSettings).not.toContain('modelFolderDeleteOpfs');
     expect(folderSettings).toContain('requestModelFolderAdopt');
     expect(folderSettings).toContain('requestModelFolderToBrowser');
-    expect(source('engine/model/manager.ts')).toContain('adoptPresentModelsAndRemoveOpfs');
-    expect(source('engine/model/manager.ts')).toContain('copyPresentModelsToBrowser');
+    const manager = readFileSync(
+      new URL('../packages/models/src/manager.ts', import.meta.url),
+      'utf8',
+    );
+    expect(manager).toContain('adoptPresentModelsAndRemoveOpfs');
+    expect(manager).toContain('copyPresentModelsToBrowser');
     expect(source('engine/model/folder-session.ts')).toContain('moveOpfs');
     expect(source('engine/offscreen/host.ts')).toContain('copyPresentModelsToBrowser');
   });
 
-  it('uses one storage choice component in onboarding and settings', () => {
+  it('offers the storage choice as cards in onboarding and as a dropdown in settings', () => {
     expect(storageChoice).toContain('data-store-recommended');
     expect(storageChoice).toContain('SharedFolderBenefits');
     expect(onboarding).toContain('<ModelStorageChoice');
-    expect(folderSettings).toMatch(/\{#if pickerAvailable\}[\s\S]*<ModelStorageChoice/);
+    expect(folderSettings).toMatch(/\{#if pickerAvailable\}[\s\S]*<select\s+id="model-storage"/);
+    expect(folderSettings).toContain('<SharedFolderBenefits');
   });
 
   it('explains browser-only storage when Chromium has no folder picker', () => {
@@ -729,7 +797,6 @@ describe('shared folder activation and recovery', () => {
     expect(folderSettings).not.toMatch(
       /\{:else if showFirefoxImportUi\}[\s\S]*<ModelStorageChoice/,
     );
-    expect(folderSettings).not.toMatch(/\{:else if showFirefoxImportUi\}[\s\S]*modelStorageIntro/);
     expect(folderSettings).not.toContain('firefoxNotes');
     expect(onboarding).toContain('modelStorageCopyFolder');
   });

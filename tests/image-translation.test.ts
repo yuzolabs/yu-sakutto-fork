@@ -10,7 +10,7 @@ import {
   visibleImageRect,
 } from '@/dom/image-translation';
 import { uiShadow } from '@/dom/overlay';
-import type { OcrResult } from '@/engine/ocr/types';
+import type { OcrResult } from '@sakutto/ocr/types';
 import { createDefaultSettings } from '@/shared/settings';
 
 const region = {

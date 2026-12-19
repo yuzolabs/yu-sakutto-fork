@@ -7,7 +7,7 @@ import { isTargetLanguage } from '@/shared/languages';
 import { FOLDER_PERMISSION_ERROR } from '@/engine/model/folder-permission';
 import { sharedFolderNeedsUserAction } from '@/shared/engine-status';
 import { isModelProgressMessage, requestEngineStatus } from '@/shared/messages';
-import { loadSettings } from '@/shared/storage';
+import { loadSettings, saveSettings, subscribeSettings } from '@/shared/storage';
 import { translateViaBackground } from '@/shared/translation-client';
 
 function overlayLabels(): OverlayLabels {
@@ -24,6 +24,8 @@ function overlayLabels(): OverlayLabels {
     selectionCopied: t('selectionCopied'),
     selectionCopyFailed: t('selectionCopyFailed'),
     close: t('close'),
+    barHide: t('pageBarHide'),
+    barHidden: t('pageBarHidden'),
     bilingualOn: t('displayNowBilingual'),
     replaceOn: t('displayNowReplace'),
     barLabel: t('pageProgressLabel'),
@@ -71,6 +73,15 @@ const session = new PageSession(document, {
     { host: 'sample', auto: 'ask' },
     'sample',
   ),
+  onBarDismiss: () => {
+    void saveSettings({ showPageBar: false });
+  },
+});
+
+subscribeSettings((next) => {
+  session.setPreferences(
+    preferencesFor({ ...next, targetLanguage }, { host: 'sample', auto: 'ask' }, 'sample'),
+  );
 });
 
 browser.runtime.onMessage.addListener((message) => {

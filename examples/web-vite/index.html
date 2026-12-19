@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sakutto local SDK example</title>
+  </head>
+  <body>
+    <main>
+      <h1>Sakutto on your device</h1>
+      <p>PLaMo translation and PP-OCRv6 recognition in your browser.</p>
+      <section aria-labelledby="translate-title">
+        <h2 id="translate-title">Japanese → English</h2>
+        <label>
+          <input id="license" type="checkbox" />
+          I accept the
+          <a href="https://huggingface.co/pfnet/plamo-3-translate-0.8b/blob/main/LICENSE"
+            >PLaMo Community License</a
+          >.
+        </label>
+        <div class="actions"><button id="download-model">Download PLaMo model</button></div>
+        <label for="text">Japanese source text</label>
+        <textarea id="text" rows="3">猫が窓のそばで眠っています。</textarea>
+        <button id="translate">Translate</button>
+        <p id="translation-status" role="status"></p>
+        <output id="translation" aria-label="Translation"></output>
+      </section>
+      <section aria-labelledby="ocr-title">
+        <h2 id="ocr-title">Image OCR</h2>
+        <button id="download-ocr">Download OCR models</button>
+        <label for="image">Choose an image, or use the sample below</label>
+        <input id="image" type="file" accept="image/*" />
+        <canvas id="preview" width="600" height="120" aria-label="Image to recognize"></canvas>
+        <button id="recognize">Recognize text</button>
+        <p id="ocr-status" role="status"></p>
+        <output id="recognition" aria-label="Recognized text"></output>
+      </section>
+    </main>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>

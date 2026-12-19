@@ -31,6 +31,36 @@ English: [TRANSLATING.md](TRANSLATING.md)
 
 `pt_BR` だけ手書きです。PLaMo 3 Translate は `SUPPORTED_LANGUAGES` の 53 言語しか訳さず、`pt` は `CHROME_ONLY_LANGUAGES` に入っているためです。
 
+## 既存の言語にキーを足す手順
+
+1. `en/messages.json` にキーを足すか、文言を変えます。日本語を自分で書けるときは `ja` も自分で書きます。`ja` は原本側のカタログなので、機械翻訳を読まずに採用しません。
+2. PLaMo 3 Translate をローカルで立てます。
+
+   ```sh
+   llama-server -m plamo-3-translate-0.8b-Q4_K_M.gguf -ngl 99 -c 4096 --port 11501
+   ```
+
+   スクリプトは `http://127.0.0.1:11501` に接続します。別の場所で動かすときは `SAKUTTO_PLAMO_URL` を設定します。
+
+3. 不足分を埋めるスクリプトを実行します。
+
+   ```sh
+   pnpm i18n:fill
+   ```
+
+   PLaMo が訳せるカタログのうち、まだ入っていないキーだけを英語から下書きします。既存の訳は残し、`description` と `placeholders` は英語から複製し、`$TOKEN$` を落とした出力では止まります。ほかのカタログへ英語を仮置きしないでください。空いていることが新しいキーの印です。
+
+4. 同じキーを `pt_BR` に手で訳します。PLaMo はポルトガル語に対応していないためで、スクリプトが `pt_BR` に足りないキーを表示します。
+5. 機械翻訳の下書きは全部読み、文体と用語を直します。そのあと `pnpm i18n:check` と通常の確認を実行します。
+
+既存キーの英語の意味を変えたときは、ほかのカタログには空きではなく古い訳が残っています。そのキーだけを作り直すには次を実行します。
+
+```sh
+pnpm i18n:fill --key <key> --force
+```
+
+`--force` は確認済みの `ja` も含めて上書きします。1 言語だけ作り直すときは `--locale <catalog>` を足してください。
+
 ## 言語を足す手順
 
 1. 英語のカタログを複製します。
@@ -41,7 +71,11 @@ English: [TRANSLATING.md](TRANSLATING.md)
 
    ディレクトリ名は Chrome の `_locales` の書き方に合わせます。小文字の言語コードと、必要なときだけ大文字の地域コードです（`pt_BR`、`zh_CN`、`zh_TW`）。
 
-2. 複製した `messages.json` の `message` の値だけを訳します。ほかの項目はそのまま残します。
+2. PLaMo でカタログの下書きを作り、`message` の値を確認します。ほかの項目はそのまま残します。
+
+   ```sh
+   pnpm i18n:draft <catalog> <plamo-language>
+   ```
 
 3. `src/shared/locales.ts` の `UI_LOCALES` にディレクトリ名を足します。ここがディレクトリと一致するまでテストは落ちるので、Chrome が選ばないカタログが混ざることはありません。
 
@@ -71,7 +105,7 @@ English: [TRANSLATING.md](TRANSLATING.md)
 
 - `onboardingCommercialRevenue` の売上の上限
 - `plamoRegistrationLink` の PFN の登録フォーム
-- `onboardingModelNote` の標準モデルのサイズ（`src/engine/model/catalog.ts` が原典）
+- `onboardingModelNote` の標準モデルのサイズ（`packages/models/src/catalog.ts` が原典）
 
 訳すのは構いませんが、数値を丸めたり、やわらげたり、言い換えたりしないでください。
 
@@ -82,7 +116,7 @@ English: [TRANSLATING.md](TRANSLATING.md)
 - 結果を書く（例:「モデルの準備ができるまで、ページは原文のまま表示します」）。
 - 感嘆符を使わない。宣伝的な形容詞を使わない。速度を約束しない。
 - 英語の二人称に合わせます。日本語は です・ます です。
-- Chrome の内蔵翻訳が実際のエンジンになるのは、PLaMo が訳せない言語の組み合わせだけで、Chrome のときだけです。Firefox ではその言語と文言を出しません（`shortcutHelpFirefox`、`engineFirefoxSingleThread`、`tierCpu1`）。モデルの読み込み中に使えるもの、遅い PC の代わりになるもの、という書き方はしません。
+- Chrome の内蔵翻訳が実際のエンジンになるのは、PLaMo が訳せない言語の組み合わせだけで、Chrome のときだけです。Firefox ではその言語と文言を出しません（`privacyDestinationsFirefox`、`engineFirefoxSingleThread`、`tierCpu1`）。モデルの読み込み中に使えるもの、遅い PC の代わりになるもの、という書き方はしません。
 
 この最後の点は、英語と日本語についてテストが見ています。言語を足すときは `onboardingUseNow` と `onboardingBridgeNote` をよく読んでください。
 

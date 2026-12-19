@@ -1,0 +1,44 @@
+Interleave quantized mat-vec batches that share weights.
+
+A wide quantized matrix product runs as independent batches of four output
+columns. Every batch reads the same weights. The workgroups were ordered by
+batch first, so one batch could stream most of a matrix before the next batch
+started. Order the workgroups by output row first instead. The batches that
+read the same weight range then run close together and can reuse it through
+the GPU cache.
+
+The workgroups still compute the same outputs with the same shader. Only
+their dispatch order changes. On a Tesla T4 the median live extension time
+for a long article fell from 5600 ms to 5300 ms, table-and-links from
+7100 ms to 6604 ms, mixed-ui from 1725 ms to 1650 ms and many-cards from
+2675 ms to 2575 ms. A direct sixteen-stream probe rose from 236 to 248
+output tokens/s. The first visible text time was unchanged.
+
+diff --git a/llama.cpp/ggml/src/ggml-webgpu/wgsl-shaders/mul_mat_vec.wgsl b/llama.cpp/ggml/src/ggml-webgpu/wgsl-shaders/mul_mat_vec.wgsl
+--- a/llama.cpp/ggml/src/ggml-webgpu/wgsl-shaders/mul_mat_vec.wgsl
++++ b/llama.cpp/ggml/src/ggml-webgpu/wgsl-shaders/mul_mat_vec.wgsl
+@@ -88,12 +88,21 @@
+     let total_batches = params.bs02 * params.broadcast2 * params.bs03 * params.broadcast3;
+     let wg_linear = wg_id.y * num_wg.x + wg_id.x;
+     let output_groups = (params.m + OUTPUTS_PER_WG - 1u) / OUTPUTS_PER_WG;
+-    let batch_idx = wg_linear / output_groups;
+-    if (batch_idx >= total_batches) {
++    let total_output_groups = output_groups * total_batches;
++    if (wg_linear >= total_output_groups) {
+         return;
+     }
+ 
+-    let row_base = (wg_linear % output_groups) * OUTPUTS_PER_WG;
++#ifdef MMVQ
++    // Put the batches that share one weight range next to each other in the dispatch order.
++    let batch_idx = wg_linear % total_batches;
++    let output_group = wg_linear / total_batches;
++#else
++    let batch_idx = wg_linear / output_groups;
++    let output_group = wg_linear % output_groups;
++#endif
++
++    let row_base = output_group * OUTPUTS_PER_WG;
+ 
+     let dst2_stride = params.m * params.n;
+     let dst2_idx = batch_idx % (params.bs02 * params.broadcast2);
