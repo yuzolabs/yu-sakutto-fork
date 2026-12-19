@@ -675,10 +675,12 @@
       ) {
         return;
       }
-      if (message.status.id === DEFAULT_MODEL_ID) {
-        lastProgressAt = Date.now();
-        pollFailures = 0;
-      }
+      if (message.status.id !== DEFAULT_MODEL_ID) return;
+      // A folder change can broadcast the old file state after Start. Let the existing
+      // silence poll confirm a stopped transfer instead of pausing on that snapshot.
+      if (message.status.state === 'absent' || message.status.state === 'partial') return;
+      lastProgressAt = Date.now();
+      pollFailures = 0;
       applyStatus(message.status);
     };
     const onVisibility = () => {

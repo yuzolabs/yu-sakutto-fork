@@ -442,6 +442,34 @@ test.describe('shared model folder', () => {
       await page.getByRole('button', { name: 'Agree to the license and start' }).click();
       await expect(page.getByText(PICKER_HINT)).toBeVisible();
       await expect(page.locator('[data-folder-picker-hint]')).toHaveCount(0);
+      // Switching stores broadcasts the pre-download snapshot. Deliver a late copy just
+      // after Start, before either download can report its first byte.
+      await page.exposeFunction('deliverFolderSnapshot', () =>
+        extension.worker.evaluate(async (id) => {
+          const { chrome } = globalThis as unknown as {
+            chrome: { runtime: { sendMessage: (message: unknown) => Promise<unknown> } };
+          };
+          await chrome.runtime.sendMessage({
+            type: 'model:progress',
+            status: { id, state: 'absent', received: 0, total: 0, progress: 0 },
+          });
+        }, DEFAULT_MODEL_ID),
+      );
+      await page.evaluate(() => {
+        const { chrome, deliverFolderSnapshot } = globalThis as unknown as {
+          chrome: { runtime: { sendMessage: (message: { type: string }) => Promise<unknown> } };
+          deliverFolderSnapshot: () => Promise<void>;
+        };
+        const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+        let snapshot: Promise<void> | undefined;
+        chrome.runtime.sendMessage = async (message) => {
+          if (message.type === 'model:download' || message.type === 'ocr:download') {
+            snapshot ??= deliverFolderSnapshot();
+            await snapshot;
+          }
+          return send(message);
+        };
+      });
       await page.getByRole('radio', { name: BROWSER_RADIO }).check();
       await page.getByRole('button', { name: 'Agree to the license and start' }).click();
       await expect(page.getByText(ONBOARDING_DOWNLOADING)).toBeVisible({
