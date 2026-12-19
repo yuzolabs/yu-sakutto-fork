@@ -2,6 +2,14 @@
 
 Release sections are added by `pnpm release`. Each section lists commit subjects since the previous `vX.Y.Z` tag.
 
+## [2.3.0] - 2026-12-19
+
+- Merge jammaru/sakutto v1.15.2 into the fork (#27)
+- chore(deps-dev): bump vite from 7.3.7 to 7.3.8 in the npm-security group across 1 directory (#26)
+- chore(deps-dev): bump vite from 7.3.7 to 7.3.8 in /examples/web-vite (#28)
+- chore(deps): bump the npm-minor group across 1 directory with 11 updates (#29)
+- ci: Dependabot の minor・patch 更新を必須チェック成功後に自動マージする (#30)
+
 ## [2.2.0] - 2026-12-05
 
 - fix(wllama): sync verified wllama artifacts in linked git worktrees (#17)
