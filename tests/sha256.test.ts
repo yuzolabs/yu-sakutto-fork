@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { Sha256, createSha256, sha256Hex, sha256OfBlob } from '@/engine/model/sha256';
+import { Sha256, createSha256, sha256Hex, sha256OfBlob } from '@sakutto/core/engine/model/sha256';
 
 const encoder = new TextEncoder();
 
@@ -121,8 +121,8 @@ describe('SHA-256', () => {
 
 describe('ordered SHA-256 hasher', () => {
   it('hashes through the worker protocol and resets in order', async () => {
-    const { createHasherWorker } = await import('@/engine/model/sha256-worker-core');
-    const { createOrderedSha256 } = await import('@/engine/model/sha256-worker-client');
+    const { createHasherWorker } = await import('@sakutto/models/sha256-worker-core');
+    const { createOrderedSha256 } = await import('@sakutto/models/sha256-worker-client');
     type Request = Parameters<ReturnType<typeof createHasherWorker>>[0];
     type Response = Parameters<Parameters<typeof createHasherWorker>[0]['postMessage']>[0];
 

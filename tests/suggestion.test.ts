@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getModel, HIGH_QUALITY_MODEL_ID } from '@/engine/model/catalog';
+import { getModel, HIGH_QUALITY_MODEL_ID } from '@sakutto/models/catalog';
 import {
   QUALITY_PARAGRAPH,
   shouldHintBuiltInFallback,

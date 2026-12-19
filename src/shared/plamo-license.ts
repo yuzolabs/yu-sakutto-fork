@@ -8,7 +8,7 @@ export const PLAMO_OFFICIAL_LINKS = {
   licenseEn: 'https://plamo.preferredai.jp/info/plamo-community-license-en',
 } as const;
 
-/** The extension's own pages: the privacy policy and the source repository. */
+/** The extension's own pages and public contact links. */
 export const PROJECT_LINKS = {
   privacy: 'https://github.com/yuzolabs/yu-sakutto-fork/blob/main/PRIVACY.md',
   source: 'https://github.com/yuzolabs/yu-sakutto-fork',

@@ -1,5 +1,5 @@
 import { type ModelStatus } from '@/shared/engine-status';
-import { DEFAULT_MODEL_ID, isModelId, type ModelId } from './catalog';
+import { DEFAULT_MODEL_ID, isModelId, type ModelId } from '@sakutto/models/catalog';
 
 export function normalizeSelectedModelId(value: unknown): ModelId {
   return isModelId(value) ? value : DEFAULT_MODEL_ID;

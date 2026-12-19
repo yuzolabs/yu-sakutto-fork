@@ -1,15 +1,18 @@
-import { abortError, isEngineError } from '../errors';
-import { DEGENERATE_SESSION_BLOCKS } from '../text/degenerate';
+import { abortError, isEngineError } from '@sakutto/core/engine/errors';
+import { DEGENERATE_SESSION_BLOCKS } from '@sakutto/core/engine/text/degenerate';
 import type {
   IdentifiedEngine,
   TranslateOptions,
   TranslateSegment,
   TranslationChunk,
-} from '../types';
-import type { BackendSelection } from './backend';
-import { InBrowserEngine, type InBrowserEngineOptions } from './engine';
+} from '@sakutto/core/engine/types';
+import type { BackendSelection } from '@sakutto/core/engine/in-browser/backend';
+import {
+  SakuttoTranslationEngine,
+  type SakuttoTranslationEngineOptions,
+} from '@sakutto/core/engine/in-browser/engine';
 import type { LlamaRuntime } from './runtime';
-import { RuntimeCrashLedger } from './runtime-crash-ledger';
+import { RuntimeCrashLedger } from '@sakutto/core/engine/in-browser/engine';
 
 export interface LoadedRuntime {
   runtime: LlamaRuntime;
@@ -35,7 +38,7 @@ export interface LazyInBrowserEngineOptions {
    * keeps the selection: a runtime crash does not count as a lost GPU.
    */
   onRuntimeCrash?: (error: unknown) => Promise<void>;
-  config?: InBrowserEngineOptions['config'];
+  config?: SakuttoTranslationEngineOptions['config'];
 }
 
 /** Enough to walk reload, four slots, CPU, even if every step loses the GPU again. */
@@ -50,8 +53,8 @@ const MAX_RUNTIME_RESTARTS = 3;
 export class LazyInBrowserEngine implements IdentifiedEngine {
   readonly kind = 'plamo' as const;
 
-  private engine: InBrowserEngine | null = null;
-  private engineTask: Promise<InBrowserEngine> | null = null;
+  private engine: SakuttoTranslationEngine | null = null;
+  private engineTask: Promise<SakuttoTranslationEngine> | null = null;
   private loadController: AbortController | null = null;
   private generation = 0;
   private waiting = 0;
@@ -133,7 +136,7 @@ export class LazyInBrowserEngine implements IdentifiedEngine {
    * Every request on a crashed runtime lands here; only the first one drops its engine and asks
    * the host to release it. The next load then starts a new runtime on the same selection.
    */
-  private restartRuntime(crashed: InBrowserEngine, error: unknown): Promise<void> {
+  private restartRuntime(crashed: SakuttoTranslationEngine, error: unknown): Promise<void> {
     const onRuntimeCrash = this.options.onRuntimeCrash;
     if (this.engine === crashed) {
       this.dropEngine();
@@ -148,7 +151,7 @@ export class LazyInBrowserEngine implements IdentifiedEngine {
 
   /** Every request running on the lost GPU lands here; only the first one does the work. */
   private recover(
-    lost: InBrowserEngine,
+    lost: SakuttoTranslationEngine,
     reason: 'lost' | 'degenerate',
     error?: unknown,
   ): Promise<void> {
@@ -163,10 +166,12 @@ export class LazyInBrowserEngine implements IdentifiedEngine {
     return this.recovery ?? Promise.resolve();
   }
 
-  private getEngine(options: TranslateOptions): Promise<InBrowserEngine> {
+  private getEngine(options: TranslateOptions): Promise<SakuttoTranslationEngine> {
     if (this.engine) return Promise.resolve(this.engine);
+    if (options.signal.aborted) return Promise.reject(abortError());
 
     if (!this.engineTask) {
+      this.waiting = 0;
       const generation = this.generation;
       const controller = new AbortController();
       this.loadController = controller;
@@ -192,14 +197,14 @@ export class LazyInBrowserEngine implements IdentifiedEngine {
    * down a load that later callers still need.
    */
   private async waitFor(
-    task: Promise<InBrowserEngine>,
+    task: Promise<SakuttoTranslationEngine>,
     signal: AbortSignal,
-  ): Promise<InBrowserEngine> {
+  ): Promise<SakuttoTranslationEngine> {
     if (signal.aborted) throw abortError();
 
     this.waiting += 1;
     try {
-      return await new Promise<InBrowserEngine>((resolve, reject) => {
+      return await new Promise<SakuttoTranslationEngine>((resolve, reject) => {
         const onAbort = (): void => reject(abortError());
         signal.addEventListener('abort', onAbort, { once: true });
 
@@ -215,16 +220,19 @@ export class LazyInBrowserEngine implements IdentifiedEngine {
         );
       });
     } finally {
-      this.waiting -= 1;
-      if (this.waiting === 0 && this.engineTask) this.loadController?.abort();
+      if (this.engineTask === task) {
+        this.waiting -= 1;
+        // A retry must not join a cancelled native load while it is still winding down.
+        if (this.waiting === 0) this.reset();
+      }
     }
   }
 
-  private async createEngine(signal: AbortSignal): Promise<InBrowserEngine> {
+  private async createEngine(signal: AbortSignal): Promise<SakuttoTranslationEngine> {
     await this.recovery;
     const loaded = await this.options.loadRuntime(signal);
 
-    return new InBrowserEngine(loaded.runtime, {
+    return new SakuttoTranslationEngine(loaded.runtime, {
       contextTokens: Math.floor(loaded.selection.nCtx / Math.max(1, loaded.selection.nParallel)),
       ...(this.options.config ? { config: this.options.config } : {}),
       ...(this.options.loadRetryRuntime ? { loadRetryRuntime: this.options.loadRetryRuntime } : {}),

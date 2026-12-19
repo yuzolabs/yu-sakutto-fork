@@ -25,6 +25,20 @@ describe('rollingCaptionDelta', () => {
       continued: false,
     });
   });
+
+  it('rejects a mid-word overlap instead of merging the next caption', () => {
+    expect(rollingCaptionDelta('have a seat', 'eat your lunch')).toEqual({
+      delta: 'eat your lunch',
+      continued: false,
+    });
+  });
+
+  it('keeps character overlaps in scripts without spaces', () => {
+    expect(rollingCaptionDelta('駅は夜明けに', '夜明けに開きます')).toEqual({
+      delta: '開きます',
+      continued: true,
+    });
+  });
 });
 
 describe('AsrChunkStream', () => {
@@ -33,14 +47,17 @@ describe('AsrChunkStream', () => {
   function harness() {
     const lines: string[] = [];
     const cancelled: string[] = [];
+    const translated: string[] = [];
     let playhead = 0;
     const resolvers = new Map<number, (value: string) => void>();
     const stream = new AsrChunkStream({
       spaceDelimited: () => true,
       now: () => 0,
       playheadMs: () => playhead,
-      translate: (_delta, _context, sequence) =>
-        new Promise<string>((resolve) => resolvers.set(sequence, resolve)),
+      translate: (delta, _context, sequence) => {
+        translated.push(delta);
+        return new Promise<string>((resolve) => resolvers.set(sequence, resolve));
+      },
       cancel: (delta) => cancelled.push(delta),
       onLine: (_source, translation) => lines.push(translation),
     });
@@ -48,6 +65,7 @@ describe('AsrChunkStream', () => {
       stream,
       lines,
       cancelled,
+      translated,
       finish(sequence: number, text: string): void {
         resolvers.get(sequence)?.(text);
       },
@@ -89,7 +107,7 @@ describe('AsrChunkStream', () => {
     expect(h.cancelled).toEqual(['Alpha beta']);
   });
 
-  it('retires an in-flight delta when a new sentence starts instead of reusing its sequence', async () => {
+  it('defers an unrelated window without punctuation instead of retiring in-flight work', async () => {
     const h = harness();
     h.stream.observe('Alpha beta');
     h.finish(0, 'Alpha beta');
@@ -97,39 +115,143 @@ describe('AsrChunkStream', () => {
     expect(h.lines).toEqual(['Alpha beta']);
 
     h.stream.observe('Alpha beta gamma'); // seq 1, in flight
-    h.stream.observe('Delta epsilon'); // new sentence: seq 1 must be retired
-    expect(h.cancelled).toEqual([' gamma']);
+    h.stream.observe('Delta epsilon'); // unrelated window, no terminal punctuation
+    expect(h.cancelled).toEqual([]);
 
-    h.finish(1, ' gamma'); // the stale result cannot paint the new sentence
+    h.finish(1, 'gamma');
     await flush();
-    expect(h.lines).toEqual(['Alpha beta']);
+    expect(h.lines).toEqual(['Alpha beta', 'Alpha beta gamma']);
 
-    h.finish(2, 'Delta epsilon'); // fresh, monotonic sequence
+    h.finish(2, 'Delta epsilon'); // fresh, monotonic sequence after the deferred window
     await flush();
-    expect(h.lines).toEqual(['Alpha beta', 'Delta epsilon']);
+    expect(h.lines).toEqual(['Alpha beta', 'Alpha beta gamma', 'Delta epsilon']);
 
     h.stream.observe('Delta epsilon zeta'); // seq 3
     h.finish(3, 'zeta');
     await flush();
-    expect(h.lines).toEqual(['Alpha beta', 'Delta epsilon', 'Delta epsilon zeta']);
+    expect(h.lines).toEqual([
+      'Alpha beta',
+      'Alpha beta gamma',
+      'Delta epsilon',
+      'Delta epsilon zeta',
+    ]);
   });
 
-  it('drops queued deltas from the old sentence without reusing their sequences', async () => {
+  it('accumulates every roll of a deferred window instead of keeping only its tail', async () => {
+    const h = harness();
+    h.stream.observe('Alpha beta'); // seq 0, in flight
+    h.stream.observe('Gamma delta'); // unrelated window, deferred
+    h.stream.observe('delta epsilon'); // rolled: Gamma has scrolled out
+    h.stream.observe('epsilon zeta'); // rolled again before the first translation resolves
+    expect(h.cancelled).toEqual([]);
+
+    h.finish(0, 'Alpha beta');
+    await flush();
+    expect(h.lines).toEqual(['Alpha beta']);
+    expect(h.translated).toEqual(['Alpha beta', 'Gamma delta epsilon zeta']);
+
+    h.finish(1, 'Gamma delta epsilon zeta');
+    await flush();
+    expect(h.lines).toEqual(['Alpha beta', 'Gamma delta epsilon zeta']);
+  });
+
+  it('does not merge a deferred mid-word roll into the previous caption', async () => {
+    const h = harness();
+    h.stream.observe('Hello everyone'); // seq 0, in flight
+    h.stream.observe('have a seat'); // deferred while the first line translates
+    h.stream.observe('eat your lunch'); // mid-word overlap: a new utterance, not a roll
+
+    h.finish(0, 'Hello everyone');
+    await flush();
+    expect(h.translated).toEqual(['Hello everyone', 'eat your lunch']);
+
+    h.finish(1, 'eat your lunch');
+    await flush();
+    expect(h.lines).toEqual(['Hello everyone', 'eat your lunch']);
+  });
+
+  it('compares the next utterance with the last visible deferred window', async () => {
+    const h = harness();
+    h.stream.observe('Hello everyone'); // seq 0, in flight
+    h.stream.observe('I think this will work'); // deferred head
+    h.stream.observe('this will work for us'); // rolled; the head is off screen
+
+    h.finish(0, 'Hello everyone');
+    await flush();
+    expect(h.translated).toEqual(['Hello everyone', 'I think this will work for us']);
+
+    h.finish(1, 'I think this will work for us');
+    await flush();
+    expect(h.lines).toEqual(['Hello everyone', 'I think this will work for us']);
+
+    h.stream.observe('I think'); // a new utterance, not the merged-but-hidden head
+    expect(h.translated).toEqual(['Hello everyone', 'I think this will work for us', 'I think']);
+    h.stream.observe('I think we should try it');
+
+    h.finish(2, 'I think');
+    await flush();
+    expect(h.translated).toEqual([
+      'Hello everyone',
+      'I think this will work for us',
+      'I think',
+      ' we should try it',
+    ]);
+    h.finish(3, 'we should try it');
+    await flush();
+    expect(h.lines).toEqual([
+      'Hello everyone',
+      'I think this will work for us',
+      'I think',
+      'I think we should try it',
+    ]);
+  });
+
+  it('finishes an ended sentence before starting the next one', async () => {
+    const h = harness();
+    h.stream.observe('Alpha beta.');
+    h.stream.observe('Gamma delta.'); // arrived while the ended sentence is in flight
+    expect(h.cancelled).toEqual([]);
+
+    h.finish(0, 'Alpha beta.');
+    await flush();
+    expect(h.lines).toEqual(['Alpha beta.']);
+
+    h.finish(1, 'Gamma delta.');
+    await flush();
+    expect(h.lines).toEqual(['Alpha beta.', 'Gamma delta.']);
+  });
+
+  it('finishes queued old-window deltas before replaying an unrelated window', async () => {
     const h = harness();
     h.stream.observe('I had'); // seq 0, in flight
     h.stream.observe('I had some'); // seq 1, queued behind seq 0
-    h.stream.observe('A new sentence'); // stale work retired
-    expect(h.cancelled).toEqual(['I had']);
+    h.stream.observe('A new sentence'); // no punctuation, but still deferred
+    expect(h.cancelled).toEqual([]);
 
     h.finish(0, 'I had');
     await flush();
-    expect(h.lines).toEqual([]);
+    expect(h.lines).toEqual(['I had']);
     h.finish(1, 'some');
     await flush();
-    expect(h.lines).toEqual([]);
+    expect(h.lines).toEqual(['I had', 'I had some']);
     h.finish(2, 'A new sentence');
     await flush();
-    expect(h.lines).toEqual(['A new sentence']);
+    expect(h.lines).toEqual(['I had', 'I had some', 'A new sentence']);
+  });
+
+  it('keeps a translated window visible while an unrelated pending window resolves', async () => {
+    const h = harness();
+    h.stream.observe('First window without punctuation');
+    h.stream.observe('Second window without punctuation');
+    expect(h.cancelled).toEqual([]);
+
+    h.finish(0, 'First translated');
+    await flush();
+    expect(h.lines).toEqual(['First translated']);
+
+    h.finish(1, 'Second translated');
+    await flush();
+    expect(h.lines).toEqual(['First translated', 'Second translated']);
   });
 
   function targetHarness(target: string, outputs: readonly string[]) {

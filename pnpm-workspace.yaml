@@ -1,9 +1,16 @@
+packages:
+  - packages/*
+
 # Install scripts are allowlisted per package. esbuild needs its postinstall to fetch the
 # platform binary that Vite and WXT use.
 allowBuilds:
   esbuild: true
   # protobufjs ships its generated JavaScript; no install-time script is needed.
   protobufjs: false
+
+# WarpOCR is pinned by the OCR runtime and may be newer than the default release-age window.
+minimumReleaseAgeExclude:
+  - warpocr
 
 # GHSA-g3hv-75wg-m249 is patched only in minimatch >=11.0.1. eslint 10 and
 # typescript-eslint still declare ^10.x. Limit the override to that range so

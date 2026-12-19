@@ -92,11 +92,24 @@
         link.title = entry.title ?? '';
         link.target = '_blank';
         link.rel = 'noopener';
-        first.replaceChildren(
-          document.createTextNode(entry.id),
-          document.createElement('br'),
-          link,
-        );
+        const nodes = [document.createTextNode(entry.id), document.createElement('br'), link];
+        if (entry.exportedPdf?.before || entry.exportedPdf?.after) {
+          nodes.push(document.createElement('br'));
+          const pdfLinks = [
+            entry.exportedPdf.before ? ['修正前PDF', entry.exportedPdf.before] : null,
+            entry.exportedPdf.after ? ['修正後PDF', entry.exportedPdf.after] : null,
+          ].filter(Boolean);
+          pdfLinks.forEach(([text, href], idx) => {
+            if (idx > 0) nodes.push(document.createTextNode(' · '));
+            const pdfLink = document.createElement('a');
+            pdfLink.href = href;
+            pdfLink.textContent = text;
+            pdfLink.target = '_blank';
+            pdfLink.rel = 'noopener';
+            nodes.push(pdfLink);
+          });
+        }
+        first.replaceChildren(...nodes);
       }
       cell(row, entry.subject);
       showDetail(row, entry);

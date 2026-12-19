@@ -6,9 +6,9 @@ import {
   OCR_DELETE_TIMEOUT_MS,
   OCR_HIGH_RECOGNITION_TIMEOUT_MS,
 } from '@/engine/offscreen/protocol';
-import { DEFAULT_LOCAL_SERVER_PARALLEL } from '@/engine/local-server/url';
-import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID } from '@/engine/model/catalog';
-import type { TranslateOptions, TranslationChunk } from '@/engine/types';
+import { DEFAULT_LOCAL_SERVER_PARALLEL } from '@sakutto/core/engine/local-server/url';
+import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID } from '@sakutto/models/catalog';
+import type { TranslateOptions, TranslationChunk } from '@sakutto/core/engine/types';
 import { normalizeSettings, SETTINGS_SCHEMA_VERSION } from '@/shared/settings';
 import { loadSettings, saveSettings } from '@/shared/storage';
 import { FakePort, flushTasks } from './support/ports';
@@ -555,6 +555,145 @@ describe('EngineClient', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('does not reload settings for each translate after the initial connection sync', async () => {
+    loadSettingsMock.mockResolvedValue(upgradedLocalServerSettings());
+    try {
+      const port = new FakePort();
+      connect.mockReturnValue(port.port);
+      const client = new EngineClient(controller());
+      const readAll = async (): Promise<TranslationChunk[]> => {
+        const chunks: TranslationChunk[] = [];
+        for await (const chunk of client.translate([{ id: 'a', text: 'Hello.' }], options())) {
+          chunks.push(chunk);
+        }
+        return chunks;
+      };
+
+      const first = readAll();
+      await acceptStoredPush(port);
+      const initialLoads = loadSettingsMock.mock.calls.length;
+      expect(initialLoads).toBe(1);
+      const firstRequest = await waitForMessage<{ requestId: string }>(port, 'translate');
+      port.emit({
+        type: 'chunk',
+        requestId: firstRequest.requestId,
+        chunk: { id: 'a', final: 'こんにちは', engine: 'plamo' },
+      });
+      port.emit({ type: 'done', requestId: firstRequest.requestId });
+      await expect(first).resolves.toEqual([{ id: 'a', final: 'こんにちは', engine: 'plamo' }]);
+
+      const second = readAll();
+      await vi.waitFor(() => {
+        expect(port.messagesOfType('translate')).toHaveLength(2);
+      });
+      const secondRequest = port.messagesOfType('translate').at(-1) as { requestId: string };
+      expect(loadSettingsMock).toHaveBeenCalledTimes(initialLoads);
+      expect(port.messagesOfType('source-set')).toHaveLength(1);
+      port.emit({ type: 'done', requestId: secondRequest.requestId });
+      await expect(second).resolves.toEqual([]);
+      expect(loadSettingsMock).toHaveBeenCalledTimes(initialLoads);
+    } finally {
+      loadSettingsMock.mockReset();
+      loadSettingsMock.mockRejectedValue(new Error('no settings'));
+    }
+  });
+
+  it('re-syncs a changed source without reading storage again', async () => {
+    loadSettingsMock.mockResolvedValue(upgradedLocalServerSettings());
+    try {
+      const port = new FakePort();
+      connect.mockReturnValue(port.port);
+      const client = new EngineClient(controller());
+      const pending = client.status();
+      await acceptStoredPush(port);
+      const initialLoads = loadSettingsMock.mock.calls.length;
+      const status = await waitForMessage<{ requestId: string }>(port, 'status');
+      port.emit({
+        type: 'response',
+        requestId: status.requestId,
+        ok: true,
+        value: {
+          model: { id: DEFAULT_MODEL_ID, state: 'ready', received: 1, total: 1, progress: 1 },
+          backend: 'local-server',
+          tier: null,
+          threads: 1,
+          parallel: DEFAULT_LOCAL_SERVER_PARALLEL,
+          plamoReady: true,
+          chromeSupported: false,
+          active: null,
+          engineSource: 'local-server',
+        },
+      });
+      await pending;
+
+      const changed = {
+        ...upgradedLocalServerSettings(),
+        localServerUrl: 'http://127.0.0.1:9999/v1',
+      };
+      client.syncStoredSettings(changed);
+      await vi.waitFor(() => {
+        expect(port.messagesOfType('source-set')).toHaveLength(2);
+      });
+      const source = port.messagesOfType('source-set').at(-1) as {
+        requestId: string;
+        localServer?: { url?: string };
+      };
+      expect(source.localServer?.url).toBe('http://127.0.0.1:9999/v1');
+      expect(loadSettingsMock).toHaveBeenCalledTimes(initialLoads);
+
+      const first = client
+        .translate([{ id: 'a', text: 'Hello.' }], options())
+        [Symbol.asyncIterator]()
+        .next();
+      await flushTasks();
+      expect(port.messagesOfType('translate')).toHaveLength(0);
+
+      port.emit({ type: 'response', requestId: source.requestId, ok: true, value: null });
+      const translate = await waitForMessage<{ requestId: string }>(port, 'translate');
+      expect(port.sent.indexOf(source)).toBeLessThan(port.sent.indexOf(translate));
+      port.emit({ type: 'done', requestId: translate.requestId });
+      await expect(first).resolves.toMatchObject({ done: true });
+    } finally {
+      loadSettingsMock.mockReset();
+      loadSettingsMock.mockRejectedValue(new Error('no settings'));
+    }
+  });
+
+  it('dispatches translation chunks while a model-persist settings save is still pending', async () => {
+    let releaseSave: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    saveSettingsMock.mockImplementationOnce(() => gate.then(() => normalizeSettings(null, 'en')));
+
+    const port = new FakePort();
+    connect.mockReturnValue(port.port);
+    const client = new EngineClient(controller());
+    const iterator = client
+      .translate([{ id: 'a', text: 'Hello.' }], options())
+      [Symbol.asyncIterator]();
+    const first = iterator.next();
+    await flushTasks();
+    const request = await waitForMessage<{ requestId: string }>(port, 'translate');
+
+    port.emit({ type: 'model-persist', modelId: HIGH_QUALITY_MODEL_ID });
+    port.emit({
+      type: 'chunk',
+      requestId: request.requestId,
+      chunk: { id: 'a', textDelta: 'こん', engine: 'plamo' },
+    });
+
+    await expect(first).resolves.toEqual({
+      done: false,
+      value: { id: 'a', textDelta: 'こん', engine: 'plamo' },
+    });
+
+    port.emit({ type: 'done', requestId: request.requestId });
+    await expect(iterator.next()).resolves.toMatchObject({ done: true });
+    releaseSave();
+    await flushTasks();
   });
 
   it('extends ocr-status past the 15s bound while a recognition is active', async () => {

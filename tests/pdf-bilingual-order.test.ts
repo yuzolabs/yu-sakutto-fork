@@ -61,6 +61,60 @@ function rowSources(element: BilingualElement): string[] {
 }
 
 describe('bilingual reading order', () => {
+  it('preserves unchanged bilingual text nodes when another translation streams or retries', () => {
+    const element: BilingualElement = {
+      bilingual: document.createElement('div'),
+      bilingualRows: new Map(),
+    };
+    const stable = state({ ...block('Read this paragraph.', 45, 90, 0), role: 'prose' });
+    const next = state({ ...block('Next paragraph.', 45, 170, 0), role: 'prose' });
+    next.translation = '';
+    next.state = 'running';
+    const paint = painter();
+    const repaint = () => paint(element, [stable, next]);
+    repaint();
+
+    const settled = element.bilingualRows.get(stable)!;
+    const changing = element.bilingualRows.get(next)!;
+    const source = settled.firstElementChild!.firstChild;
+    const translation = settled.lastElementChild!.firstChild;
+    const nextSource = changing.firstElementChild!.firstChild;
+    expect(source?.textContent).toBe(stable.block.text);
+    expect(translation?.textContent).toBe(stable.translation);
+    expect(nextSource?.textContent).toBe(next.block.text);
+    const observer = new MutationObserver(() => undefined);
+    observer.observe(settled, { childList: true, attributes: true, subtree: true });
+    try {
+      next.translation = '次の';
+      repaint();
+      expect(changing.lastElementChild!.textContent).toBe('次の');
+      expect(changing.dataset.state).toBe('translated');
+
+      next.translation = '';
+      next.state = 'failed';
+      repaint();
+      expect(changing.lastElementChild!.textContent).toBe('');
+      expect(changing.dataset.state).toBe('failed');
+
+      next.translation = '次の段落。';
+      next.state = 'done';
+      repaint();
+      expect(changing.lastElementChild!.textContent).toBe('次の段落。');
+      expect(changing.dataset.state).toBe('translated');
+      expect(changing.firstElementChild!.firstChild).toBe(nextSource);
+      expect(settled.firstElementChild!.firstChild).toBe(source);
+      expect(settled.lastElementChild!.firstChild).toBe(translation);
+      expect(observer.takeRecords()).toHaveLength(0);
+
+      next.block = { ...next.block, role: 'heading', text: 'New heading' };
+      repaint();
+      expect(changing.dataset.role).toBe('heading');
+      expect(changing.firstElementChild!.textContent).toBe('New heading');
+    } finally {
+      observer.disconnect();
+    }
+  });
+
   it('reads a two-column page down the left column before the right', () => {
     const left1 = block('left one', 45, 90, 0);
     const left2 = block('left two', 45, 170, 0);

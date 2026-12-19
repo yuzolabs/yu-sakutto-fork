@@ -29,9 +29,13 @@ interface PendingDelta {
 
 /** Speech older than this is no longer worth translating (matches the overlay hold cap). */
 export const ASR_DELTA_MAX_LAG_MS = 2_000;
+/** Keeps a deferred utterance bounded while earlier work is still translating. */
+const DEFERRED_MAX_CHARS = 1_000;
 /** Scripts that join incremental clauses without an ASCII space. */
 const CJK_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
-
+/** Scripts that delimit words per character rather than with spaces. */
+const SPACELESS_SCRIPT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
 export class AsrChunkStream {
   private readonly callbacks: AsrStreamCallbacks;
   private readonly maxLagMs: number;
@@ -46,6 +50,10 @@ export class AsrChunkStream {
   private nextSequence = 0;
   private nextCommit = 0;
   private generation = 0;
+  /** New window seen while the previous finished window is still translating. */
+  private deferredWindow: string | null = null;
+  /** Last forward-most window merged into {@link deferredWindow}. */
+  private deferredVisible = '';
 
   constructor(callbacks: AsrStreamCallbacks, maxLagMs = ASR_DELTA_MAX_LAG_MS) {
     this.callbacks = callbacks;
@@ -59,12 +67,53 @@ export class AsrChunkStream {
       this.reset();
       return false;
     }
+    if (this.deferredWindow !== null) {
+      // The previous finished window is still translating; accumulate every roll so
+      // the head of the next utterance survives once it scrolls out of view.
+      this.defer(text);
+      return true;
+    }
     const { delta, continued } = rollingCaptionDelta(this.rawWindow, text);
+    if (!continued && (this.inFlight.size > 0 || this.pending.length > 0)) {
+      // Recorded ASR often has no terminal punctuation. An unrelated next window must
+      // not retire work whose translation is still pending; let it finish first.
+      this.defer(text);
+      return true;
+    }
     this.rawWindow = text;
     if (delta.length === 0) return false;
     if (!continued) this.resetCoverage();
     if (delta === this.lastQueued) return false;
     this.lastQueued = delta;
+    this.queueDelta(delta);
+    return true;
+  }
+
+  /** Merge a rolling window into the deferred utterance, keeping its captured head. */
+  private defer(text: string): void {
+    if (this.deferredWindow === null) {
+      this.deferredWindow = text;
+      this.deferredVisible = text;
+      return;
+    }
+    const { delta, continued } = rollingCaptionDelta(this.deferredVisible, text);
+    if (!continued) {
+      // A fresh utterance no longer overlaps the captured head. Replace it so the
+      // deferred work still matches what is on screen.
+      this.deferredWindow = text;
+      this.deferredVisible = text;
+      return;
+    }
+    if (delta.length === 0) return;
+    const merged = this.deferredWindow + delta;
+    this.deferredWindow =
+      merged.length > DEFERRED_MAX_CHARS
+        ? merged.slice(merged.length - DEFERRED_MAX_CHARS)
+        : merged;
+    this.deferredVisible = text;
+  }
+
+  private queueDelta(delta: string): void {
     const sequence = this.nextSequence++;
     this.pending.push({
       sequence,
@@ -73,7 +122,20 @@ export class AsrChunkStream {
       staleAfterMediaMs: this.callbacks.playheadMs() + this.maxLagMs,
     });
     this.pump();
-    return true;
+  }
+
+  /** Replay the window that arrived while the previous one was still finishing. */
+  private flushDeferred(): void {
+    const deferred = this.deferredWindow;
+    if (deferred === null || this.inFlight.size > 0 || this.pending.length > 0) return;
+    this.deferredWindow = null;
+    this.resetCoverage();
+    // Translate the merged head, but compare the next observation with what was actually
+    // visible: the merged head was never on screen and must not be treated as already read.
+    this.rawWindow = this.deferredVisible;
+    this.deferredVisible = '';
+    this.lastQueued = deferred;
+    this.queueDelta(deferred);
   }
 
   /** Drop work whose speech is already past the playhead; keep committed coverage intact. */
@@ -92,10 +154,13 @@ export class AsrChunkStream {
     }
     this.commitReady();
     this.pump();
+    this.flushDeferred();
   }
 
   /** Abort everything and forget the window: seek, caption gap or source change. */
   reset(): void {
+    this.deferredWindow = null;
+    this.deferredVisible = '';
     this.resetCoverage();
     this.rawWindow = '';
   }
@@ -179,6 +244,7 @@ export class AsrChunkStream {
       this.translationParts.push(translation);
       this.callbacks.onLine(this.coverage(), this.joinedTranslation(), sequence);
     }
+    this.flushDeferred();
   }
 }
 
@@ -208,8 +274,10 @@ export function rollingCaptionDelta(previous: string, next: string): RollingDelt
 }
 
 function wholeWordEdge(before: string, after: string): boolean {
+  // Scripts without spaces delimit words per character, so their boundaries stay valid.
+  if (SPACELESS_SCRIPT.test(before) || SPACELESS_SCRIPT.test(after)) return true;
   const edge = /[\s,.;:!?()[\]'"\u3000\u3001\u3002\uff0c\uff0e\uff01\uff1f]/u;
-  return before.length === 0 || after.length === 0 || edge.test(before) || edge.test(after);
+  return (before.length === 0 || edge.test(before)) && (after.length === 0 || edge.test(after));
 }
 
 /** Translation options for one incremental delta, keeping the prefix as light context. */

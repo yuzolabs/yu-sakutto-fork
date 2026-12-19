@@ -4,9 +4,9 @@ import { dirname, join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import * as ort from 'onnxruntime-web/wasm';
-import { DEFAULT_RECOGNITION_MAX_WIDTH } from '../../src/engine/ocr/image.ts';
-import { OcrPipeline, type OcrPipelineConfig } from '../../src/engine/ocr/pipeline.ts';
-import type { ImageDataLike, OcrResult, OcrRunner, OcrTensor } from '../../src/engine/ocr/types.ts';
+import { DEFAULT_RECOGNITION_MAX_WIDTH } from '@sakutto/ocr/image';
+import { OcrPipeline, type OcrPipelineConfig } from '@sakutto/ocr/pipeline';
+import type { ImageDataLike, OcrResult, OcrRunner, OcrTensor } from '@sakutto/ocr/types';
 
 export const PAIRINGS = [
   'tiny_det+small_rec',
@@ -34,7 +34,7 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DEFAULT_MODEL_DIRECTORY = '/tmp/sakutto-ppocrv6-verify';
 
 export async function catalogPins(): Promise<Record<string, ModelPin>> {
-  const catalog = await readFile(join(ROOT, 'src/engine/ocr/catalog.ts'), 'utf8');
+  const catalog = await readFile(join(ROOT, 'packages/models/src/ocr-catalog.ts'), 'utf8');
   const pins: Record<string, ModelPin> = {};
   for (const id of ['tiny_det', 'small_det', 'medium_det', 'small_rec', 'medium_rec']) {
     const block = new RegExp('  ' + id + ': model\\(([\\s\\S]*?)\\n  \\),').exec(catalog)?.[1];
@@ -141,7 +141,11 @@ function makeRunner(det: ort.InferenceSession, rec: ort.InferenceSession): OcrRu
     },
     recognize: async (input) => {
       const output = await run(rec, input);
-      if (output.dims.length !== 3 || output.dims[0] !== 1 || output.dims[2] !== 18710) {
+      if (
+        output.dims.length !== 3 ||
+        output.dims[0] !== input.dims[0] ||
+        output.dims[2] !== 18710
+      ) {
         throw new Error('Unexpected recognizer output: [' + output.dims.join(',') + ']');
       }
       return output;

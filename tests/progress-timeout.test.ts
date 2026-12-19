@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createProgressTimeout } from '@/shared/progress-timeout';
+import { createProgressTimeout } from '@sakutto/runtime-wllama/progress-timeout';
 
 afterEach(() => {
   vi.useRealTimers();

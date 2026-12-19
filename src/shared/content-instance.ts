@@ -1,4 +1,5 @@
 import { browser, type Browser } from 'wxt/browser';
+import { collectDocuments, collectShadowRoots } from '@/dom/blocks';
 import { registerContentPortReconnect, trackContentPort } from './content-port-lifecycle';
 import { readRuntimeLastError } from './runtime-last-error';
 
@@ -19,6 +20,36 @@ export const CONTENT_LOAD_GENERATION_GLOBAL_KEY = '__sakuttoContentLoadGeneratio
 export const LIVE_CONTENT_INSTANCE_REGISTRY_KEY = '__sakuttoLiveContentInstanceTokens';
 
 export const MAIL_BANNER_HOST_TAGS = ['sakutto-gmail', 'sakutto-outlook'] as const;
+
+export const PAGE_UI_HOST_SELECTORS = [
+  'sakutto-bar',
+  'sakutto-tip',
+  'sakutto-pop',
+  'sakutto-select',
+  'sakutto-status',
+  'sakutto-folder-enable',
+  'sakutto-perf',
+  'sakutto-write',
+  'sakutto-compose',
+  'sakutto-captions',
+  'style#sakutto-style',
+  '[data-sakutto-image-translation]',
+  '[data-sakutto="caption-original-toggle"]',
+] as const;
+
+const STALE_DOC_ATTRS = [
+  'data-sakutto-state',
+  'data-sakutto-progress',
+  'data-sakutto-rate',
+  'data-sakutto-captions',
+] as const;
+
+const STALE_BLOCK_ATTRS = [
+  'data-sakutto-pending',
+  'data-sakutto-id',
+  'data-sakutto-engine',
+  'data-sakutto-native-caption',
+] as const;
 
 type ContentInstanceGlobals = typeof globalThis & {
   [CONTENT_LOAD_GENERATION_GLOBAL_KEY]?: string;
@@ -118,6 +149,69 @@ export function claimContentExtensionInstance(
   doc.documentElement.setAttribute(CONTENT_INSTANCE_DOC_ATTR, instanceToken);
 }
 
+/** Releases the page ownership attribute only when this instance still owns it. */
+export function releaseContentExtensionInstance(
+  doc: Document,
+  instanceToken = contentScriptInstanceToken(),
+): void {
+  if (instanceToken.length === 0) return;
+  if (doc.documentElement.getAttribute(CONTENT_INSTANCE_DOC_ATTR) === instanceToken) {
+    doc.documentElement.removeAttribute(CONTENT_INSTANCE_DOC_ATTR);
+  }
+}
+
+/**
+ * Removes page UI hosts and stale translation markers left behind by a previous content-script
+ * generation (e.g. an older build that did not tear down on reload, or a race before teardown).
+ * Runs before a fresh `contentMain()` mounts its own controllers.
+ */
+export function purgeForeignPageArtifacts(doc: Document, keepInstanceToken: string): void {
+  if (keepInstanceToken.length === 0) return;
+  registerLiveContentInstanceToken(keepInstanceToken);
+  const live = liveContentInstanceRegistry();
+
+  const currentOwner = doc.documentElement.getAttribute(CONTENT_INSTANCE_DOC_ATTR) ?? '';
+  if (currentOwner.length > 0 && currentOwner !== keepInstanceToken && live.has(currentOwner)) {
+    return;
+  }
+
+  let removedVisibleBar = false;
+  for (const selector of PAGE_UI_HOST_SELECTORS) {
+    for (const node of [...doc.querySelectorAll(selector)]) {
+      if (!(node instanceof HTMLElement || node instanceof HTMLStyleElement)) continue;
+      const owner = node.dataset[MAIL_BANNER_INSTANCE_DATASET] ?? '';
+      if (owner.length > 0 && live.has(owner)) continue;
+      if (node.tagName === 'SAKUTTO-BAR' && !node.hidden && node.style.display !== 'none') {
+        removedVisibleBar = true;
+      }
+      node.remove();
+    }
+  }
+  if (removedVisibleBar && doc.documentElement.style.paddingTop === '40px') {
+    doc.documentElement.style.paddingTop = '';
+  }
+
+  const sourceLang = doc.documentElement.getAttribute('data-sakutto-source-lang');
+  if (sourceLang !== null) {
+    doc.documentElement.lang = sourceLang;
+    doc.documentElement.removeAttribute('data-sakutto-source-lang');
+  }
+  for (const attr of STALE_DOC_ATTRS) doc.documentElement.removeAttribute(attr);
+
+  const roots: ParentNode[] = [];
+  for (const current of collectDocuments(doc)) {
+    roots.push(current);
+    for (const shadow of collectShadowRoots(current)) roots.push(shadow);
+  }
+  const attrSelector = STALE_BLOCK_ATTRS.map((attr) => `[${attr}]`).join(', ');
+  for (const root of roots) {
+    for (const node of [...root.querySelectorAll('sakutto-line, sakutto-note')]) node.remove();
+    for (const element of [...root.querySelectorAll(attrSelector)]) {
+      for (const attr of STALE_BLOCK_ATTRS) element.removeAttribute(attr);
+    }
+  }
+}
+
 /**
  * Removes banner hosts whose owning instance is not registered as live in this world (orphan
  * scripts after reload, or unstamped shells). Bundles in the same load keep each other's hosts.
@@ -154,6 +248,8 @@ export function removeOwnedMailBannerHosts(
 export interface ContentInvalidationCleanupOptions {
   /** First reconnect delay in ms; doubles on repeated idle disconnects up to 30s. */
   initialReconnectMs?: number;
+  /** Document to watch for a newer instance claiming the page while reconnect is backed off. */
+  doc?: Document | null;
 }
 
 /**
@@ -168,11 +264,24 @@ export function installContentInvalidationCleanup(
   let reconnectAttempt = 0;
   let port: Browser.runtime.Port | null = null;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let claimObserver: MutationObserver | null = null;
   const baseDelay = options.initialReconnectMs ?? 500;
+  const doc =
+    options.doc === undefined ? (typeof document !== 'undefined' ? document : null) : options.doc;
+
+  const stopObserver = (): void => {
+    claimObserver?.disconnect();
+    claimObserver = null;
+  };
 
   const teardown = (): void => {
     if (tornDown) return;
     tornDown = true;
+    stopObserver();
+    if (reconnectTimer !== null) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
     onInvalidate();
   };
 
@@ -201,9 +310,9 @@ export function installContentInvalidationCleanup(
         }
       });
       next.onDisconnect.addListener(() => {
+        const invalidated = isExtensionContextInvalidated();
         readRuntimeLastError();
         queueMicrotask(() => readRuntimeLastError());
-        const invalidated = isExtensionContextInvalidated();
         untrack();
         if (port === next) port = null;
         else return;
@@ -235,6 +344,17 @@ export function installContentInvalidationCleanup(
     connect();
   };
 
+  if (doc?.documentElement && typeof MutationObserver === 'function') {
+    claimObserver = new MutationObserver(() => {
+      if (tornDown) return;
+      if (isExtensionContextInvalidated()) teardown();
+    });
+    claimObserver.observe(doc.documentElement, {
+      attributes: true,
+      attributeFilter: [CONTENT_INSTANCE_DOC_ATTR],
+    });
+  }
+
   // The port lifecycle module closes live ports on pagehide and runs this on a persisted
   // pageshow, so the liveness channel reopens before the page becomes interactive again.
   const unregisterReconnect = registerContentPortReconnect(reconnectNow);
@@ -242,6 +362,7 @@ export function installContentInvalidationCleanup(
 
   return () => {
     tornDown = true;
+    stopObserver();
     unregisterReconnect();
     if (reconnectTimer !== null) {
       clearTimeout(reconnectTimer);

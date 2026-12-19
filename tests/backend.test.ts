@@ -11,8 +11,8 @@ import {
   selectBackend,
   selectionForTier,
   WEBGPU_ALL_LAYERS,
-} from '@/engine/in-browser/backend';
-import { DEFAULT_MODEL_ID, getModel, isModelId, MODEL_CATALOG } from '@/engine/model/catalog';
+} from '@sakutto/core/engine/in-browser/backend';
+import { DEFAULT_MODEL_ID, getModel, isModelId, MODEL_CATALOG } from '@sakutto/models/catalog';
 
 describe('backend selection', () => {
   it('runs four slots on a GPU without the fast integer shaders', () => {
@@ -57,12 +57,14 @@ describe('backend selection', () => {
     expect(selectionForTier('g', { webgpu: false, hardwareConcurrency: 16 }).nThreads).toBe(1);
   });
 
-  it('refills free slots only at the WebGPU width it was measured at', () => {
+  it('refills free slots on fast WebGPU and parallel CPU tiers', () => {
     expect(refillsFreeSlots('webgpu', 16)).toBe(true);
     expect(refillsFreeSlots('webgpu', 32)).toBe(false);
     expect(refillsFreeSlots('webgpu', 4)).toBe(false);
     expect(refillsFreeSlots('webgpu', 1)).toBe(false);
-    expect(refillsFreeSlots('cpu-wasm', 16)).toBe(false);
+    expect(refillsFreeSlots('cpu-wasm', 16)).toBe(true);
+    expect(refillsFreeSlots('cpu-wasm', 4)).toBe(true);
+    expect(refillsFreeSlots('cpu-wasm', 1)).toBe(false);
     expect(refillsFreeSlots('local-server', 16)).toBe(false);
   });
 
@@ -71,14 +73,14 @@ describe('backend selection', () => {
     expect(gpu.nCtx).toBe(gpu.nParallel * 1024);
   });
 
-  it('runs eight threads sequentially on a CPU tier with enough cores', () => {
+  it('runs eight threads with four parallel slots on a CPU tier with enough cores', () => {
     expect(selectBackend({ webgpu: false, hardwareConcurrency: 12 })).toEqual({
       tier: 'c8',
       backend: 'cpu-wasm',
       nGpuLayers: 0,
       nThreads: 8,
-      nParallel: 1,
-      nCtx: CONTEXT_TOKENS,
+      nParallel: 4,
+      nCtx: 1024 * 4,
     });
   });
 
@@ -114,7 +116,7 @@ describe('backend selection', () => {
       tier: 'c4',
       backend: 'cpu-wasm',
       nThreads: 4,
-      nParallel: 1,
+      nParallel: 4,
     });
     expect(selectBackend({ webgpu: false, hardwareConcurrency: 1 }).nThreads).toBe(1);
     expect(selectBackend({ webgpu: false, hardwareConcurrency: 0 }).nThreads).toBe(1);
@@ -126,8 +128,8 @@ describe('backend selection', () => {
       backend: 'cpu-wasm',
       nGpuLayers: 0,
       nThreads: 8,
-      nParallel: 1,
-      nCtx: CONTEXT_TOKENS,
+      nParallel: 4,
+      nCtx: 1024 * 4,
     });
     expect(cpuFallback(selectBackend({ webgpu: true, hardwareConcurrency: 4 }))).toMatchObject({
       tier: 'c4',
@@ -150,7 +152,7 @@ describe('backend selection', () => {
       tier: 'c4',
       backend: 'cpu-wasm',
       nThreads: 4,
-      nParallel: 1,
+      nParallel: 4,
     });
     expect(selectionForTier('c8', { webgpu: false, hardwareConcurrency: 4 })).toMatchObject({
       tier: 'c8',
@@ -199,7 +201,7 @@ describe('stepping down after a GPU failure', () => {
     expect(lighterSelection(wide)).toEqual(plain);
     const conservative = lighterSelection(plain);
     expect(conservative).toMatchObject({ backend: 'webgpu', nParallel: 1, nCtx: 1024 });
-    expect(lighterSelection(conservative!)).toMatchObject({ backend: 'cpu-wasm', nParallel: 1 });
+    expect(lighterSelection(conservative!)).toMatchObject({ backend: 'cpu-wasm', nParallel: 4 });
     expect(lighterSelection(cpu)).toBeNull();
   });
 

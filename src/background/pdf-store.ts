@@ -1,12 +1,12 @@
-import { MAX_PDF_BYTES, PDF_STORE_DIRECTORY, looksLikePdfBytes } from '@/shared/pdf';
+import { MAX_PDF_BYTES, PDF_STORE_DIRECTORY, isPdfStoreId, looksLikePdfBytes } from '@/shared/pdf';
 /**
  * Reads the PDF the tab is showing and keeps it for the reader page.
  *
  * Chrome's PDF viewer is a browser-internal page, so a content script cannot read the
- * document. What the extension can do is request the same URL itself: `activeTab` grants the
- * page's origin for the click that opened the popup, and the bytes that come back are the file
- * the viewer is displaying. Nothing is written to the user's Downloads folder, and no server
- * is involved beyond the one that already served the page.
+ * document. What the extension can do is request the document URL itself: `activeTab` grants
+ * the page's origin for the click that opened the popup, while a preview URL can resolve to
+ * the host's canonical download URL first. Nothing is written to the user's Downloads folder,
+ * and no server is involved beyond the one that already served the page and its download host.
  *
  * The copy is keyed by a random id, because a PDF's URL is not unique enough: the same paper
  * can be open from two places, and two tabs must not read each other's document.
@@ -33,8 +33,30 @@ export function classifyFetchedPdf(
   return 'ok';
 }
 
+/**
+ * The URL whose bytes represent the document the page is previewing.
+ *
+ * GitHub's `/blob/…` pages end in `.pdf` but answer HTML: the PDF is only the preview inside
+ * that page. The matching `/raw/…` route is the document itself, and GitHub resolves the ref
+ * server-side even when a branch name contains slashes.
+ */
+export function pdfFetchUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname.toLowerCase() !== 'github.com') return url;
+    const blob = /^\/([^/]+\/[^/]+)\/blob\/(.+)$/u.exec(parsed.pathname);
+    if (!blob) return url;
+    parsed.pathname = `/${blob[1] ?? ''}/raw/${blob[2] ?? ''}`;
+    parsed.search = '';
+    parsed.hash = '';
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+}
+
 export async function openPdfFromUrl(url: string): Promise<PdfStoreResult> {
-  const response = await fetchPdfBytes(url);
+  const response = await fetchPdfBytes(pdfFetchUrl(url));
   if (!response) return { ok: false, reason: 'fetch-failed' };
 
   const headerLength = Number(response.headers.get('content-length') ?? '');
@@ -50,12 +72,27 @@ export async function openPdfFromUrl(url: string): Promise<PdfStoreResult> {
   const kind = classifyFetchedPdf(bytes, announced);
   if (kind !== 'ok') return { ok: false, reason: kind };
 
+  return storePdfBytes(bytes, fileNameFrom(url, response));
+}
+
+/**
+ * Writes PDF bytes already held by the caller and returns the reader's id.
+ *
+ * Both sources use this: the background after fetching a tab's URL, and the typed page
+ * after the user picks or drops a local file. Keeping the write here means the OPFS layout,
+ * the sidecar (name only, never a URL), and the sweep index stay in one place.
+ */
+export async function storePdfBytes(bytes: Uint8Array, name: string): Promise<PdfStoreResult> {
+  if (bytes.byteLength > MAX_PDF_BYTES) return { ok: false, reason: 'too-large' };
+  if (!looksLikePdfBytes(bytes)) return { ok: false, reason: 'not-pdf' };
+
   const id = crypto.randomUUID();
-  const name = fileNameFrom(url, response);
+  const storedName = safeFileName(name) || 'document.pdf';
+  let directory: FileSystemDirectoryHandle | null = null;
 
   try {
     const root = await navigator.storage.getDirectory();
-    const directory = await root.getDirectoryHandle(PDF_STORE_DIRECTORY, { create: true });
+    directory = await root.getDirectoryHandle(PDF_STORE_DIRECTORY, { create: true });
     const handle = await directory.getFileHandle(`${id}.pdf`, { create: true });
     const writable = await handle.createWritable();
     await writable.write(bytes as unknown as FileSystemWriteChunkType);
@@ -66,16 +103,22 @@ export async function openPdfFromUrl(url: string): Promise<PdfStoreResult> {
     // it can carry a signed token that would otherwise sit in OPFS until the copy is swept.
     const meta = await directory.getFileHandle(`${id}.json`, { create: true });
     const metaWriter = await meta.createWritable();
-    await metaWriter.write(storedPdfRecord(name));
+    await metaWriter.write(storedPdfRecord(storedName));
     await metaWriter.close();
 
     const index = await readIndex(directory);
     await writeIndex(directory, [...index, { id, at: Date.now() }]);
   } catch {
+    // A write can fail after the bytes or sidecar already exist but before the index knows
+    // about them. Remove what this call created so a failed upload leaves no orphan.
+    if (directory) {
+      await directory.removeEntry(`${id}.pdf`).catch(() => undefined);
+      await directory.removeEntry(`${id}.json`).catch(() => undefined);
+    }
     return { ok: false, reason: 'store-failed' };
   }
 
-  return { ok: true, id, name };
+  return { ok: true, id, name: storedName };
 }
 
 interface IndexEntry {
@@ -117,7 +160,7 @@ async function writeIndex(
 
 /** Reads stored PDF bytes for the reader page. */
 export async function readStoredPdf(id: string): Promise<Uint8Array | null> {
-  if (!/^[0-9a-f-]{36}$/iu.test(id)) return null;
+  if (!isPdfStoreId(id)) return null;
   try {
     const root = await navigator.storage.getDirectory();
     const directory = await root.getDirectoryHandle(PDF_STORE_DIRECTORY, { create: false });
@@ -131,7 +174,7 @@ export async function readStoredPdf(id: string): Promise<Uint8Array | null> {
 
 /** The stored file name, or null when the document is not in the store. */
 export async function storedPdfName(id: string): Promise<string | null> {
-  if (!/^[0-9a-f-]{36}$/iu.test(id)) return null;
+  if (!isPdfStoreId(id)) return null;
   try {
     const root = await navigator.storage.getDirectory();
     const directory = await root.getDirectoryHandle(PDF_STORE_DIRECTORY, { create: false });
@@ -146,7 +189,7 @@ export async function storedPdfName(id: string): Promise<string | null> {
 
 /** Removes one stored document. The reader calls this when its tab closes. */
 export async function deleteStoredPdf(id: string): Promise<void> {
-  if (!/^[0-9a-f-]{36}$/iu.test(id)) return;
+  if (!isPdfStoreId(id)) return;
   try {
     const root = await navigator.storage.getDirectory();
     const directory = await root.getDirectoryHandle(PDF_STORE_DIRECTORY, { create: false });

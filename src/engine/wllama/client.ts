@@ -1,11 +1,6 @@
 import { browser } from 'wxt/browser';
-import { resolveWllamaAssetUrls } from './assets';
-import {
-  loadWllamaModule,
-  type Wllama,
-  type WllamaConfig,
-  type WllamaModuleLoader,
-} from './module';
+import { createWllama as createClient } from '@sakutto/runtime-wllama/client';
+import type { Wllama, WllamaConfig, WllamaModuleLoader } from '@sakutto/runtime-wllama/module';
 
 export interface CreateWllamaOptions extends WllamaConfig {
   getUrl?: (path: string) => string;
@@ -18,22 +13,7 @@ function runtimeUrl(path: string): string {
   return (browser.runtime.getURL as (path: string) => string)(path);
 }
 
-export async function createWllama(options: CreateWllamaOptions = {}): Promise<Wllama> {
-  const { getUrl = runtimeUrl, loadModule = loadWllamaModule, ...config } = options;
-
-  const urls = resolveWllamaAssetUrls(getUrl);
-  const { Wllama: WllamaConstructor } = await loadModule(urls.library);
-
-  return new WllamaConstructor(
-    {
-      default: urls.wasm,
-      'wllama.worker.js': urls.worker,
-      'wllama.module.js': urls.module,
-      'wllama.pthread.js': urls.pthread,
-      'wllama.compat.js': urls.compatModule,
-      'wllama.compat.pthread.js': urls.compatPthread,
-      'wllama.compat.wasm': urls.compatWasm,
-    },
-    config,
-  );
+export function createWllama(options: CreateWllamaOptions = {}): Promise<Wllama> {
+  const { getUrl = runtimeUrl, ...config } = options;
+  return createClient({ ...config, getUrl, trustedBase: browser.runtime.getURL('') });
 }

@@ -1,6 +1,6 @@
 import type { EngineClient } from '@/background/engine-client';
 import { shouldWarmDownloadedModel } from '@/background/progress-broadcast';
-import { getModel, type ModelId } from '@/engine/model/catalog';
+import { getModel, type ModelId } from '@sakutto/models/catalog';
 import type { ModelStatus } from '@/shared/engine-status';
 import type { ModelProgressMessage } from '@/shared/messages';
 

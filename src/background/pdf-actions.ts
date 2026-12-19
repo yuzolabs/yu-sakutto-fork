@@ -1,7 +1,7 @@
 import { browser } from 'wxt/browser';
-import { readerUrl } from '@/shared/pdf';
+import { isPdfStoreId, readerUrl, type PdfOpenResult } from '@/shared/pdf';
 import { fileSchemeAccessAllowed, tabServesPdf } from './pdf-detect';
-import { openPdfFromUrl, sweepStoredPdfs } from './pdf-store';
+import { deleteStoredPdf, openPdfFromUrl, storedPdfName, sweepStoredPdfs } from './pdf-store';
 
 /**
  * Opens the PDF the active tab is showing in the extension's own reader.
@@ -71,6 +71,26 @@ export async function openPdfForTabReason(
     return 'open-failed';
   }
   return null;
+}
+
+/**
+ * Opens the reader on a copy the typed page just stored.
+ *
+ * The bytes are already in OPFS, so this path never carries a document through a runtime
+ * message. A missing or unreadable id is reported as `store-failed`; a tab that cannot be
+ * created removes the copy instead of leaving it for the next sweep.
+ */
+export async function openStoredPdf(id: string): Promise<PdfOpenResult> {
+  if (!isPdfStoreId(id) || (await storedPdfName(id)) === null) {
+    return { opened: false, reason: 'store-failed' };
+  }
+  try {
+    await browser.tabs.create({ url: browser.runtime.getURL(readerUrl(id) as never) });
+  } catch {
+    await deleteStoredPdf(id);
+    return { opened: false, reason: 'open-failed' };
+  }
+  return { opened: true };
 }
 
 /** Opens the reader with no stored document so the user can pick a local file. */

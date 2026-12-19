@@ -14,6 +14,21 @@ export interface YoutubeCaptionTrack {
 export const YOUTUBE_CAPTION_SEGMENT_SELECTOR = '.ytp-caption-segment';
 export const YOUTUBE_CAPTION_WINDOW_SELECTOR = '.ytp-caption-window-container';
 
+const YOUTUBE_PLAYER_SELECTOR = '#movie_player, #shorts-player, .html5-video-player';
+const YOUTUBE_AD_CLASSES = ['ad-showing', 'ad-interrupting'] as const;
+
+/**
+ * YouTube plays ads inside the same player (and often the same <video>) as the
+ * main video, marking the player with `ad-showing` / `ad-interrupting` while the
+ * ad owns the playhead. Main-video cues must not be read or painted then.
+ */
+export function isYouTubeAdPlaying(doc: Document): boolean {
+  for (const player of doc.querySelectorAll(YOUTUBE_PLAYER_SELECTOR)) {
+    if (YOUTUBE_AD_CLASSES.some((name) => player.classList.contains(name))) return true;
+  }
+  return false;
+}
+
 const YOUTUBE_HOSTS = new Set([
   'youtube.com',
   'm.youtube.com',
@@ -579,13 +594,17 @@ function targetScript(targetLanguage: string): ((character: string) => boolean) 
  */
 export function pageReadPlayerResponse(): unknown {
   try {
-    const player = document.getElementById('movie_player') as {
-      getPlayerResponse?: () => unknown;
-    } | null;
-    const read = player?.getPlayerResponse;
-    if (typeof read === 'function') {
-      const value = read.call(player);
-      if (value && typeof value === 'object') return value;
+    const isShorts = window.location.pathname.startsWith('/shorts/');
+    const ids = isShorts ? ['shorts-player', 'movie_player'] : ['movie_player', 'shorts-player'];
+    for (const id of ids) {
+      const player = document.getElementById(id) as {
+        getPlayerResponse?: () => unknown;
+      } | null;
+      const read = player?.getPlayerResponse;
+      if (typeof read === 'function') {
+        const value = read.call(player);
+        if (value && typeof value === 'object') return value;
+      }
     }
   } catch {
     // Player API is not always present.

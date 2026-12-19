@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ocrReadyForRecognition, ocrReadyToRetry } from '@/background/ocr-readiness';
-import type { AssetStatus } from '@/engine/model/asset';
-import type { OcrTier } from '@/engine/ocr/catalog';
+import type { AssetStatus } from '@sakutto/models/asset';
+import type { OcrTier } from '@sakutto/models/ocr-catalog';
 
 function status(state: AssetStatus<OcrTier>['state']): AssetStatus<OcrTier> {
   return { id: 'standard', state, received: 22939968, total: 22939968, progress: 1 };

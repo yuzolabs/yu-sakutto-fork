@@ -1,0 +1,97 @@
+{
+  "name": "@sakutto/pdf",
+  "version": "1.15.1",
+  "type": "module",
+  "description": "Pure PDF layout and text fitting helpers extracted from Sakutto's PDF reader.",
+  "keywords": [
+    "sakutto",
+    "pdf",
+    "layout",
+    "text-fitting",
+    "translation",
+    "typescript"
+  ],
+  "homepage": "https://github.com/yuzolabs/yu-sakutto-fork/tree/main/packages/pdf",
+  "bugs": {
+    "url": "https://github.com/yuzolabs/yu-sakutto-fork/issues"
+  },
+  "license": "MIT",
+  "author": "jammaru",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./figures": "./src/figures.ts",
+    "./fit": "./src/fit.ts",
+    "./fonts": "./src/fonts.ts",
+    "./gaps": "./src/gaps.ts",
+    "./geometry": "./src/geometry.ts",
+    "./identity": "./src/identity.ts",
+    "./layout": "./src/layout.ts",
+    "./lines": "./src/lines.ts",
+    "./prose-detect": "./src/prose-detect.ts",
+    "./reference-authors": "./src/reference-authors.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./figures": {
+        "types": "./dist/figures.d.ts",
+        "import": "./dist/figures.js"
+      },
+      "./fit": {
+        "types": "./dist/fit.d.ts",
+        "import": "./dist/fit.js"
+      },
+      "./fonts": {
+        "types": "./dist/fonts.d.ts",
+        "import": "./dist/fonts.js"
+      },
+      "./gaps": {
+        "types": "./dist/gaps.d.ts",
+        "import": "./dist/gaps.js"
+      },
+      "./geometry": {
+        "types": "./dist/geometry.d.ts",
+        "import": "./dist/geometry.js"
+      },
+      "./identity": {
+        "types": "./dist/identity.d.ts",
+        "import": "./dist/identity.js"
+      },
+      "./layout": {
+        "types": "./dist/layout.d.ts",
+        "import": "./dist/layout.js"
+      },
+      "./lines": {
+        "types": "./dist/lines.d.ts",
+        "import": "./dist/lines.js"
+      },
+      "./prose-detect": {
+        "types": "./dist/prose-detect.d.ts",
+        "import": "./dist/prose-detect.js"
+      },
+      "./reference-authors": {
+        "types": "./dist/reference-authors.d.ts",
+        "import": "./dist/reference-authors.js"
+      }
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yuzolabs/yu-sakutto-fork.git",
+    "directory": "packages/pdf"
+  }
+}

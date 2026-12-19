@@ -7,6 +7,7 @@ import {
   copyTranslation,
   isTranslateShortcut,
   normalizeTypedInput,
+  pdfTargetBlocked,
   planTypedTranslation,
   typedReadiness,
   typedTargetNeedsChrome,
@@ -113,6 +114,20 @@ describe('typed readiness gate', () => {
     expect(typedTargetNeedsChrome('pt')).toBe(true);
     expect(typedTargetNeedsChrome('ja')).toBe(false);
     expect(typedTargetNeedsChrome('de')).toBe(false);
+  });
+});
+
+describe('PDF handoff target gate', () => {
+  it('allows a Chrome-only target when the built-in translator path exists', () => {
+    expect(pdfTargetBlocked('cs', true)).toBe(false);
+    expect(pdfTargetBlocked('pt', true)).toBe(false);
+    expect(pdfTargetBlocked('ja', true)).toBe(false);
+  });
+
+  it('blocks a Chrome-only target only on a browser without the built-in translator', () => {
+    expect(pdfTargetBlocked('cs', false)).toBe(true);
+    expect(pdfTargetBlocked('de', false)).toBe(false);
+    expect(pdfTargetBlocked('ja', false)).toBe(false);
   });
 });
 

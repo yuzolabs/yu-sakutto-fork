@@ -8,7 +8,7 @@ import {
   type TranslatorConstructor,
   type TranslatorInstance,
 } from '@/engine/chrome/translator';
-import type { TranslateOptions } from '@/engine/types';
+import type { TranslateOptions } from '@sakutto/core/engine/types';
 import { collectChunks } from './support/fakes';
 
 function options(overrides: Partial<TranslateOptions> = {}): TranslateOptions {

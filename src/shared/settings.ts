@@ -1,7 +1,7 @@
-import { DEFAULT_MODEL_ID, type ModelId } from '@/engine/model/catalog';
+import { DEFAULT_MODEL_ID, type ModelId } from '@sakutto/models/catalog';
 import { normalizeSelectedModelId } from '@/engine/model/selection';
-import { DEFAULT_OCR_TIER, isOcrTier, type OcrTier } from '@/engine/ocr/catalog';
-import type { GlossaryEntry } from '@/engine/types';
+import { DEFAULT_OCR_TIER, isOcrTier, type OcrTier } from '@sakutto/models/ocr-catalog';
+import type { GlossaryEntry } from '@sakutto/core/engine/types';
 import {
   DEFAULT_LOCAL_SERVER_PARALLEL,
   DEFAULT_LOCAL_SERVER_TIMEOUT_MS,
@@ -11,10 +11,10 @@ import {
   normalizeParallel,
   normalizeServerUrl,
   normalizeTimeoutMs,
-} from '@/engine/local-server/url';
+} from '@sakutto/core/engine/local-server/url';
 import type { EngineSource } from './engine-status';
 import { normalizeCaptionCustomHosts } from '@/captions/custom-hosts';
-import { normalizeGlossary } from './glossary';
+import { normalizeGlossary } from '@sakutto/core/shared/glossary';
 import {
   DEFAULT_TARGET_LANGUAGE,
   canonicalChromeLanguage,
@@ -281,12 +281,25 @@ export interface Settings {
   targetLanguage: TargetLanguage;
   form: Formality;
   display: DisplayMode;
+  githubCodeCommentsOnly: boolean;
   /** Percent text size for hover, selection, status, and compose translation popups. */
   translationPopupSize: number;
   /** Chosen selection-popup width in em at 100% scale; `0` means automatic width. */
   translationPopupWidth: number;
+  /** Show a selection translation over the highlighted text instead of in the popup. */
+  selectionReplace: boolean;
   /** Width of the anchored image-translation popup, in em at 100% scale. */
   imagePopupWidth: number;
+  /**
+   * When false, the fixed page-translation bar stays hidden for normal progress and
+   * completion. Action and error states still use the bar so they are not swallowed.
+   */
+  showPageBar: boolean;
+  /**
+   * When true, replace view shows the original-text tooltip on hover. Off by default so
+   * reading a translated page is not interrupted; bilingual view is unaffected.
+   */
+  showOriginalOnHover: boolean;
   /**
    * How line breaks in typed, selected, or pasted plain text appear in the translation.
    * `none` keeps the historical joined-paragraph output; `wider` formats the translation
@@ -391,9 +404,13 @@ export type SettingsPatch = Partial<
     | 'targetLanguage'
     | 'form'
     | 'display'
+    | 'githubCodeCommentsOnly'
     | 'translationPopupSize'
     | 'translationPopupWidth'
+    | 'selectionReplace'
     | 'imagePopupWidth'
+    | 'showPageBar'
+    | 'showOriginalOnHover'
     | 'plainTextLineBreaks'
     | 'translationReveal'
     | 'consent'
@@ -437,9 +454,13 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   targetLanguage: DEFAULT_TARGET_LANGUAGE,
   form: 'polite',
   display: 'replace',
+  githubCodeCommentsOnly: true,
   translationPopupSize: TRANSLATION_POPUP_SIZE_DEFAULT,
   translationPopupWidth: TRANSLATION_POPUP_WIDTH_AUTO,
+  selectionReplace: false,
   imagePopupWidth: TRANSLATION_POPUP_WIDTH_AUTO,
+  showPageBar: true,
+  showOriginalOnHover: false,
   plainTextLineBreaks: 'none',
   translationReveal: 'sentence',
   consent: null,
@@ -509,9 +530,13 @@ export function normalizeSettings(value: unknown, uiLanguage: string): Settings 
       : defaults.targetLanguage,
     form: value.form === 'plain' ? 'plain' : 'polite',
     display: value.display === 'bilingual' ? 'bilingual' : 'replace',
+    githubCodeCommentsOnly: value.githubCodeCommentsOnly !== false,
     translationPopupSize: normalizeTranslationPopupSize(value.translationPopupSize),
     translationPopupWidth: normalizeTranslationPopupWidth(value.translationPopupWidth),
+    selectionReplace: value.selectionReplace === true,
     imagePopupWidth: normalizeTranslationPopupWidth(value.imagePopupWidth),
+    showPageBar: value.showPageBar !== false,
+    showOriginalOnHover: value.showOriginalOnHover === true,
     plainTextLineBreaks: normalizePlainTextLineBreaks(value.plainTextLineBreaks),
     translationReveal: normalizeTranslationReveal(value.translationReveal),
     consent: normalizeConsent(value.consent),

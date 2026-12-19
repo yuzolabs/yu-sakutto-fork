@@ -24,6 +24,7 @@ PLaMo が対応する 53 言語では、訳文はすべて PLaMo が生成しま
 - [プライバシー](#プライバシー)
 - [権限](#権限)
 - [開発](#開発)
+- [ライブラリ](#ライブラリ)
 - [貢献](#貢献)
 - [コントリビューター](#コントリビューター)
 - [ライセンス](#ライセンス)
@@ -68,7 +69,7 @@ PLaMo が対応する 53 言語では、訳文はすべて PLaMo が生成しま
     <td width="54%" valign="top">
       <h3>PDF リーダーの翻訳</h3>
       <p>ブラウザは PDF を専用のビューアで描くため、拡張機能から本文を読めません。Sakutto はファイルを自分で読み、専用のリーダーで開いてページごとに翻訳します。英語の論文を日本語へ、日本語の文書を英語へ、その他の対応言語へも翻訳できます。</p>
-      <p>組版はそのままです。2 段組は 2 段組のまま、表の数字は見出しの下のまま、図のキャプションは図のそばに残ります。訳先と同じ言語のブロックは描いたままにします。利用できるテキスト層がないページは端末内の PP-OCRv6 で認識し、通常のテキストページでは OCR を実行しません。</p>
+      <p>組版はそのままです。2 段組は 2 段組のまま、表の数字は見出しの下のまま、図のキャプションは図のそばに残ります。訳先と同じ言語のブロックは描いたままにします。利用できるテキスト層がないページは、端末内の PP-OCRv6 を <a href="https://github.com/jammaru/WarpOCR">WarpOCR</a> で動かして認識し、通常のテキストページでは OCR を実行しません。</p>
     </td>
     <td width="46%" valign="top">
       <img src="docs/images/readme/ja/pdf-layout.jpg" width="100%" alt="同じ 2 段組 PDF ページの英語原文と日本語訳">
@@ -77,7 +78,7 @@ PLaMo が対応する 53 言語では、訳文はすべて PLaMo が生成しま
   <tr>
     <td colspan="2" valign="top">
       <h3>スキャンPDFと画像の OCR</h3>
-      <p>PP-OCRv6 が英語と日本語の横書き・縦書きを端末内で認識します。画像を右クリックして <strong>Sakuttoで画像を翻訳</strong> を選ぶと、認識した原文と訳文をパネルに表示します。クロスオリジン画像は canvas / CORS を優先し、失敗した場合はそのクリックで許可された表示タブのキャプチャを使います。画像配信元の権限は追加しません。設定では高速な標準 OCR（22.9 MB）と大きな高精度 OCR（138.6 MB）を選べ、再開可能なダウンロードと画質ごとの削除に対応します。</p>
+      <p>PP-OCRv6 が英語と日本語の横書き・縦書きを端末内で認識します。OCR エンジンは <a href="https://github.com/jammaru/WarpOCR">WarpOCR</a> です。画像を右クリックして <strong>Sakuttoで画像を翻訳</strong> を選ぶと、認識した原文と訳文をパネルに表示します。クロスオリジン画像は canvas / CORS を優先し、失敗した場合はそのクリックで許可された表示タブのキャプチャを使います。画像配信元の権限は追加しません。設定では高速な標準 OCR（22.9 MB）と大きな高精度 OCR（138.6 MB）を選べ、再開可能なダウンロードと画質ごとの削除に対応します。</p>
     </td>
   </tr>
   <tr>
@@ -120,11 +121,11 @@ PLaMo が対応する 53 言語では、訳文はすべて PLaMo が生成しま
   <tr>
     <td width="54%" valign="top">
       <h3>ローカル OpenAI 互換サーバー（実験的）</h3>
-      <p>設定から、PLaMo のリクエストをこの端末上の OpenAI 互換サーバーへ向けられます。<code>mlx_lm.server</code>、LM Studio、<code>llama-server</code> 系のツールなどが使えます。対応するのは PLaMo のモデルだけです。</p>
-      <p>Sakutto の PFML3 プロンプトを raw の <code>/v1/completions</code> に送ります。chat completions は使いません。精度は保証されず、内蔵エンジンと訳が異なることや、誤訳が出ることがあります。既定は組み込みエンジンのままです。</p>
+      <p>設定から、PLaMo のリクエストをこの端末上の OpenAI 互換サーバーへ向けられます。<code>mlx_lm.server</code>、LM Studio、Ollama、<code>llama-server</code> 系のツールなどが使えます。対応するのは PLaMo のモデルだけです。</p>
+      <p>Sakutto の PFML3 プロンプトを raw の <code>/v1/completions</code> に送り、Ollama では raw の <code>/api/generate</code> を使います。chat completions は使いません。Ollama では <code>OLLAMA_ORIGINS</code> でブラウザ拡張の Origin 許可も必要です。精度は保証されず、内蔵エンジンと訳が異なることや、誤訳が出ることがあります。既定は組み込みエンジンのままです。</p>
     </td>
     <td width="46%" valign="top">
-      <img src="docs/images/readme/ja/local-server.jpg" width="100%" alt="mlx_lm.server と LM Studio のプリセットがある、実験的なローカルサーバー設定">
+      <img src="docs/images/readme/ja/local-server.jpg" width="100%" alt="mlx_lm.server、LM Studio、Ollama のプリセットがある、実験的なローカルサーバー設定">
     </td>
   </tr>
 </table>
@@ -169,7 +170,7 @@ Chrome が割り当てたコマンドは、入力欄にフォーカスがあっ�
 
 **モデルのダウンロードはどのくらいの大きさですか？**
 
-既定の 0.8B Q4_K_M モデルは約 **546 MB**、標準 OCR の検出・認識モデルは **22.9 MB**、高精度 OCR は **138.6 MB** です。Hugging Face から取得し、固定した SHA-256 で検証して、拡張機能の端末内ストレージに保存します。中断しても再開でき、設定画面からモデルと翻訳キャッシュを削除できます。ONNX Runtime Web と OCR の文字辞書はパッケージに同梱しています。
+既定の 0.8B Q4_K_M モデルは約 **546 MB**、標準 OCR の検出・認識モデルは **22.9 MB**、高精度 OCR は **138.6 MB** です。Hugging Face から取得し、固定した SHA-256 で検証して、拡張機能の端末内ストレージに保存します。中断しても再開でき、設定画面からモデルと翻訳キャッシュを削除できます。[WarpOCR](https://github.com/jammaru/WarpOCR) エンジンと OCR の文字辞書はパッケージに同梱しています。
 
 **テキストは端末の外へ出ますか？**
 
@@ -187,11 +188,21 @@ PLaMo が対応する言語では PLaMo だけを使うため、モデルの準�
 
 **ローカルの OpenAI 互換サーバーは使えますか？**
 
-実験的なオプションとして使えます。`mlx_lm.server`、LM Studio、`llama-server` 系のプロセスで、PLaMo のモデルを動かす構成が対象です。Sakutto は PFML3 プロンプトを raw の `/v1/completions` に送ります。精度は保証されず、内蔵エンジンと訳が異なることがあります。設計とモデルの固定は [docs/design/mlx-backend.md](docs/design/mlx-backend.md)、Mac での計測は [bench/README.md](bench/README.md) にあります。
+実験的なオプションとして使えます。`mlx_lm.server`、LM Studio、Ollama、`llama-server` 系のプロセスで、PLaMo のモデルを動かす構成が対象です。Sakutto は PFML3 プロンプトを raw の `/v1/completions` に送り、Ollama を検出した場合は raw の `/api/generate` を使います。Ollama 側では `OLLAMA_ORIGINS` でブラウザ拡張の Origin を許可する必要があります。未設定では `/api/generate` が 403 になります。Linux では `sudo systemctl edit ollama` を開き、`[Service]` と `Environment="OLLAMA_ORIGINS=chrome-extension://mhlbjjijfkoghmcjndgdimhdlfkhadfl"`（Chrome Web Store 版。Firefox や開発版では Sakutto のエラーに出る正確な Origin を使用）を書いてから、`sudo systemctl daemon-reload && sudo systemctl restart ollama` を実行します。macOS と Windows でも同じ変数を使いますが、サービス/アプリの再起動方法は [Ollama FAQ](https://docs.ollama.com/faq) を見てください。
+
+固定した GGUF を Ollama に読み込むには、GGUF と同じフォルダに `Modelfile` を作り、次のように書きます。
+
+```dockerfile
+FROM ./plamo-3-translate-0.8b-Q4_K_M.gguf
+```
+
+`ollama create plamo-translate -f Modelfile` を実行し、設定のモデル名に `plamo-translate` を入力します。コンテキスト長を変えるには、Modelfile に `PARAMETER num_ctx <サイズ>` を追加するか、Ollama を起動する前に `OLLAMA_CONTEXT_LENGTH` を設定します。Sakutto は `num_ctx` を送りません。Sakutto が使う 2048 トークンの範囲には、既定の 4096 で足ります。
+
+精度は保証されず、内蔵エンジンと訳が異なることがあります。設計とモデルの固定は [docs/design/mlx-backend.md](docs/design/mlx-backend.md)、Mac での計測は [bench/README.md](bench/README.md) にあります。
 
 **PDF はどうなりますか？**
 
-PDF を開いて、ポップアップか右クリックメニューから **この PDF を翻訳** を選びます。Sakutto はタブが表示しているファイルを取得し、専用のリーダーで開いて翻訳します。一時コピーは拡張機能の中だけに置き、リーダーのタブを閉じると削除します。落ちたときの残りは 1 日以内に消します。テキスト層がないスキャンページは端末内 OCR で認識して翻訳します。
+PDF を開いて、ポップアップか右クリックメニューから **この PDF を翻訳** を選びます。Sakutto はタブが表示しているファイルを取得し、専用のリーダーで開いて翻訳します。一時コピーは拡張機能の中だけに置き、リーダーのタブを閉じると削除します。落ちたときの残りは 1 日以内に消します。テキスト層がないスキャンページは端末内の [WarpOCR](https://github.com/jammaru/WarpOCR) で認識して翻訳します。
 
 **Firefox でも使えますか？**
 
@@ -220,7 +231,7 @@ PDF を開いて、ポップアップか右クリックメニューから **こ�
 | `scripting`        | 翻訳を依頼したタブに content script を注入します。                         |
 | `contextMenus`     | 右クリックメニューにページ・選択範囲・画像・PDF の翻訳を追加します。       |
 
-リリース版ではインストール時のホスト権限を要求しません。`https://*/*` と `http://*/*` の任意ホスト権限は、あるサイトの自動翻訳をオンにしたとき、動画の字幕翻訳を有効にしたとき、独自の字幕サイトを追加したとき、Gmail / Outlook のメールバナーを有効にしたとき、または X本文翻訳を有効にしたとき（この場合は `https://x.com/*` のみ）だけ要求します。すべてのサイトへの権限は要求しません。PDF リーダーは権限を追加しません。`activeTab` で認められた取得元からファイルを読むだけです。ローカルサーバーへのアクセスも任意です。
+リリース版ではインストール時のホスト権限を要求しません。`https://*/*` と `http://*/*` の任意ホスト権限は、あるサイトの自動翻訳をオンにしたとき、動画の字幕翻訳を有効にしたとき、独自の字幕サイトを追加したとき、Gmail / Outlook のメールバナーを有効にしたとき、または X本文翻訳を有効にしたとき（この場合は `https://x.com/*` のみ）だけ要求します。すべてのサイトへの権限は要求しません。PDF リーダーは権限を追加しません。`activeTab` で認められた取得元からファイルを読むだけです。GitHub のプレビューページの PDF は、GitHub がファイルをダウンロードホストへリダイレクトするため、すべてのサイトへの任意の許可が必要になることがあります。ローカルサーバーへのアクセスも任意です。
 
 ## 開発
 
@@ -263,7 +274,7 @@ pnpm zip:firefox    # Firefox 用 zip
 
 `pnpm bench` は、ビルドした拡張機能をヘッドレスの Chromium（`--load-extension` を拒否する通常の Chrome の代わりに、Playwright の Chrome for Testing を使います）で読み込み、4 つの固定ローカルページを実際の 0.8B モデルで翻訳します。長い記事、ニュース記事、ドキュメント、クライアント側で描画するページです。最初のトークンまでの時間と出力速度を測る短いエンジン確認も行います。`--pages-only`、`--engine-only`、`--sweep`（スレッド、コンテキスト、バッチサイズ）を渡せます。モデルは SHA-256 の確認後に `bench/.cache/` へキャッシュします。先に `SAKUTTO_E2E_REAL=1 pnpm build` でビルドしてください。これにより拡張機能が（`.output/chrome-mv3` とは別の）`.output/fixture/chrome-mv3` に書き出され、`pnpm bench` はそこから読み込みます。結果は `bench/results/` に書き出します。
 
-`pnpm bench:mock` と `pnpm bench:live` は、読者が実際に待つ時間をページ単位で測ります。[bench/pages](bench/pages) の 8 つのページは、それぞれ別のコストを切り出しています（長い記事、先頭の 1 段落と長い残り、短いカードの多数、非常に長い 1 段落、サイドバー、混在する UI、記事ヘッダー内の見出し、後から差し込まれる内容）。実行するたびに `bench/history/pages.jsonl` に追記されるので、後のコミットを同じページで前のコミットと比べられます。`pnpm bench:serve` を使うと、そのページを自分のブラウザで開けます。指標、モックと実モデルの違い、ページの追加方法は [bench/README.md](bench/README.md) にあります。
+`pnpm bench:mock` と `pnpm bench:live` は、読者が実際に待つ時間をページ単位で測ります。[bench/pages](bench/pages) の 10 個のページは、それぞれ別のコストを切り出しています（長い記事、先頭の 1 段落と長い残り、短いカードの多数、非常に長い 1 段落、サイドバー、混在する UI、記事ヘッダー内の見出し、後から差し込まれる内容、表と短いリンクが並ぶ一覧、1,200 ブロック超の長文）。実行するたびに `bench/history/pages.jsonl` に追記されるので、後のコミットを同じページで前のコミットと比べられます。`pnpm bench:serve` を使うと、そのページを自分のブラウザで開けます。指標、モックと実モデルの違い、ページの追加方法は [bench/README.md](bench/README.md) にあります。
 
 </details>
 
@@ -293,6 +304,29 @@ pnpm bench:pdf --keep-cache  # プロファイルに残った訳を再利用
 
 </details>
 
+## ライブラリ
+
+Sakutto の再利用できる部分は `@sakutto/*` パッケージとして npm で公開しており、ほかのアプリケーションでも必要な部分だけを使えます。主役はブラウザ拡張機能のままです。
+
+| パッケージ                                                                         | 用途                                                                                                                              |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| [`@sakutto/core`](https://www.npmjs.com/package/@sakutto/core)                     | ランタイムに依存しない PLaMo 翻訳パイプライン。プロンプト、バッチ処理、スケジューリング、キャッシュ、ローカルサーバーランタイム。 |
+| [`@sakutto/models`](https://www.npmjs.com/package/@sakutto/models)                 | PLaMo と PP-OCRv6 のモデルを検証してダウンロード。再開可能なストレージアダプター。                                                |
+| [`@sakutto/runtime-wllama`](https://www.npmjs.com/package/@sakutto/runtime-wllama) | Sakutto の patched wllama ビルドで PLaMo GGUF モデルを動かすブラウザランタイム。                                                  |
+| [`@sakutto/ocr`](https://www.npmjs.com/package/@sakutto/ocr)                       | 純粋な PP-OCRv6 パイプラインと [WarpOCR](https://github.com/jammaru/WarpOCR) ベースのブラウザエンジン。                           |
+| [`@sakutto/pdf`](https://www.npmjs.com/package/@sakutto/pdf)                       | Sakutto の PDF リーダーから切り出した、純粋な PDF レイアウトとテキストフィットのヘルパー。                                        |
+
+| 用途                                      | インストール                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------- |
+| ブラウザで PLaMo 翻訳                     | `npm install @sakutto/core @sakutto/models @sakutto/runtime-wllama` |
+| ブラウザで PP-OCRv6 OCR                   | `npm install @sakutto/core @sakutto/models @sakutto/ocr`            |
+| OpenAI 互換ローカルサーバーのクライアント | `npm install @sakutto/core`                                         |
+| PDF レイアウトとテキストフィット          | `npm install @sakutto/pdf`                                          |
+
+ブラウザと Node.js 向けの動く例 [examples](examples/) を参照してください。パッケージのコードは MIT ライセンスですが、モデルの重みは含まれていません。PLaMo は PLaMo Community License で配布され、モデルをダウンロードする前に利用者がライセンスを確認して同意する必要があります。
+
+各パッケージの README は [`packages/`](packages/) 配下（`packages/<name>/README.md`）にあり、設計の背景は [`docs/design/core-library.md`](docs/design/core-library.md) にあります。5 つのパッケージは同じ semver で、拡張機能とは別に Changesets で管理し、`libs-v*` タグからリリースします。手順は [`docs/RELEASING.md`](docs/RELEASING.md) にあります。
+
 ## 貢献
 
 Issue は歓迎です。pull request はとても歓迎します。まず [Issue](https://github.com/yuzolabs/yu-sakutto-fork/issues) を開き、できるならその Issue への pull request を出してください。その順を歓迎しますが、Issue だけでも十分です。フォームを使い、非公開ページの本文は貼らないでください。使い方の質問は [質問の Issue フォーム](https://github.com/yuzolabs/yu-sakutto-fork/issues/new/choose) に送ってください。
@@ -313,12 +347,15 @@ Sakutto にご貢献いただいた皆さん、ありがとうございます。
 <a href="https://github.com/kiyoka"><img src="https://github.com/kiyoka.png?size=120" width="60" height="60" alt="kiyoka" title="kiyoka"></a>
 <a href="https://github.com/KuljeetSinghXDA"><img src="https://github.com/KuljeetSinghXDA.png?size=120" width="60" height="60" alt="KuljeetSinghXDA" title="KuljeetSinghXDA"></a>
 <a href="https://github.com/RateteDev"><img src="https://github.com/RateteDev.png?size=120" width="60" height="60" alt="RateteDev" title="RateteDev"></a>
+<a href="https://github.com/jyhro"><img src="https://github.com/jyhro.png?size=120" width="60" height="60" alt="jyhro" title="jyhro"></a>
+<a href="https://github.com/fuu-6666"><img src="https://github.com/fuu-6666.png?size=120" width="60" height="60" alt="fuu-6666" title="fuu-6666"></a>
 
 ## ライセンス
 
 - **このリポジトリのコード:** MIT です。[LICENSE](LICENSE) を参照してください。Copyright 2026 jammaru。
 - **PLaMo 3 Translate:** PLaMo Community License です。全文は `licenses/PLaMo-Community-License-ja.txt` と `licenses/PLaMo-Community-License-en.txt` にあり、拡張パッケージにも同じ写しを同梱します。個人利用と学術利用は登録が不要です。第 3 条により、商業利用が認められるのは、PFN のフォーム（<https://forms.gle/mTL8tBLrMYXKNZD56>）への事前登録と、利用者または関係会社の直近事業年度の収入・売上が 10 億円以下であることの両方を満たす場合だけです。満たさない場合、商業利用には PFN の商業用ライセンスが必要です。このリポジトリの MIT は Sakutto 自身のコードに対するもので、モデルの重みは対象ではありません。
-- **pdf.js（`pdfjs-dist`）:** Apache-2.0 です。同梱するコピーは `package.json` で固定し、ファイルと SHA-256 は `public/vendor/pdfjs/pdfjs-build.json` に記録しています。ライセンスは CMaps、標準フォント、WebAssembly の画像デコーダーとカラーマネジメント（BSD-3-Clause、BSD-2-Clause、MIT）のライセンスとともに同梱します。
+- **pdf.js（`pdfjs-dist`）:** Apache-2.0 です。同梱するコピーは `package.json` で固定し、ファイルと SHA-256 は `public/vendor/pdfjs/pdfjs-build.json` に記録しています。ライセンスは CMaps と標準フォントのライセンスとともに同梱します。
+- **WarpOCR（`warpocr`）:** MIT です。端末内 OCR エンジンは [WarpOCR](https://github.com/jammaru/WarpOCR) で、[NOTICE](NOTICE) と [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) も参照してください。
 - **llama.cpp、wllama、Emscripten、Dawn の WebGPU ライブラリ、Svelte:** [NOTICE](NOTICE) と [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照してください。
 - `scripts/bench/fixtures/kyoto.html` は CC BY-SA 4.0 の Wikipedia 二次的著作物です。MIT の対象ではなく、拡張パッケージにも含めません。
 

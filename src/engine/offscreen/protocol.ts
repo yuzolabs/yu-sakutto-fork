@@ -1,21 +1,21 @@
-import { EngineError, isEngineErrorCode, type EngineErrorCode } from '../errors';
-import { isModelId, type ModelId } from '../model/catalog';
-import { isOcrTier, type OcrTier } from '../ocr/catalog';
-import type { AssetStatus } from '../model/asset';
-import { isTranslationChunk } from '../types';
+import { EngineError, isEngineErrorCode, type EngineErrorCode } from '@sakutto/core/engine/errors';
+import { isModelId, type ModelId } from '@sakutto/models/catalog';
+import { isOcrTier, type OcrTier } from '@sakutto/models/ocr-catalog';
+import type { AssetStatus } from '@sakutto/models/asset';
+import { isTranslationChunk } from '@sakutto/core/engine/types';
 import type {
   Formality,
   GlossaryEntry,
   TranslateOptions,
   TranslateSegment,
   TranslationChunk,
-} from '../types';
+} from '@sakutto/core/engine/types';
 import { isModelStatus, type EngineSource, type ModelStatus } from '../../shared/engine-status';
 import {
   MAX_GLOSSARY_ENTRIES,
   MAX_GLOSSARY_MESSAGE_ENTRIES,
   MAX_GLOSSARY_TEXT,
-} from '../../shared/glossary';
+} from '@sakutto/core/shared/glossary';
 import { isTargetLanguage, type TargetLanguage } from '../../shared/languages';
 import {
   isEngineSource,
@@ -419,6 +419,11 @@ export interface TranslationCancelRequest {
   requestId: string;
 }
 
+export interface TranslationPingRequest {
+  type: 'ping';
+  requestId: string;
+}
+
 export interface TranslationChunkEvent {
   type: 'chunk';
   requestId: string;
@@ -436,10 +441,16 @@ export interface TranslationErrorEvent {
   error: EngineErrorPayload;
 }
 
-export type TranslationClientMessage = TranslationStartRequest | TranslationCancelRequest;
+export interface TranslationPongEvent {
+  type: 'pong';
+  requestId: string;
+}
+
+export type TranslationClientMessage =
+  TranslationStartRequest | TranslationCancelRequest | TranslationPingRequest;
 
 export type TranslationServerMessage =
-  TranslationChunkEvent | TranslationDoneEvent | TranslationErrorEvent;
+  TranslationChunkEvent | TranslationDoneEvent | TranslationErrorEvent | TranslationPongEvent;
 
 export const MAX_OCR_PIXELS = 16_777_216;
 export const MAX_OCR_DIMENSION = 16_384;
@@ -648,6 +659,10 @@ export function isTranslationCancelRequest(value: unknown): value is Translation
   return isRecord(value) && value.type === 'cancel' && isRequestId(value);
 }
 
+export function isTranslationPingRequest(value: unknown): value is TranslationPingRequest {
+  return isRecord(value) && value.type === 'ping' && isRequestId(value);
+}
+
 function isErrorPayload(value: unknown): value is EngineErrorPayload {
   return isRecord(value) && isEngineErrorCode(value.code) && typeof value.message === 'string';
 }
@@ -684,6 +699,7 @@ export function isTranslationServerMessage(value: unknown): value is Translation
     case 'chunk':
       return isTranslationChunk(value.chunk);
     case 'done':
+    case 'pong':
       return true;
     case 'error':
       return isErrorPayload(value.error);

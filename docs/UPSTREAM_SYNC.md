@@ -79,8 +79,14 @@ upstream（`jammaru/sakutto`）の変更をこのフォーク（`yuzolabs/yu-sak
    - **保護しているテスト**: `tests/browser.test.ts`、`tests/locales.test.ts`（`"links the privacy policy and the source from both pages"`）、`tests/package-audit.test.ts`、`e2e/extension.spec.ts`、およびリリース・CI ワークフローに `chrome-web-store` が含まれないことを検証する `tests/release.test.ts`。
 7. **リポジトリ URL の使い分け**
    - **内容・upstream での場所**: issue、セキュリティアドバイザリ、リリース、リポジトリ内ファイルへのリンク。
-   - **フォーク側の方針**: このプロジェクト自身の issue・セキュリティアドバイザリ・リリース・ファイルへのリンクには `https://github.com/yuzolabs/yu-sakutto-fork/...` を使用します。一方、特定の upstream issue、PR、Actions 実行、コミットへのリンクはフォーク側には存在しないため、`https://github.com/jammaru/sakutto/...` のまま残します（例: `docs/design/mlx-backend.md` の upstream issue #59 / #56、`docs/CI.md` の CI 実行表）。`jammaru/sakutto` の URL を一括置換しないでください。
+   - **フォーク側の方針**: このプロジェクト自身の issue・セキュリティアドバイザリ・リリース・ファイルへのリンクには `https://github.com/yuzolabs/yu-sakutto-fork/...` を使用します。一方、特定の upstream issue、PR、Actions 実行、コミットへのリンクはフォーク側には存在しないため、`https://github.com/jammaru/sakutto/...` のまま残します（例: `docs/design/mlx-backend.md` の upstream issue #59 / #56 / #284、`docs/CI.md` の CI 実行表）。`jammaru/sakutto` の URL を一括置換しないでください。
    - **補足**: arXiv PDF ベンチマーク（`scripts/bench/arxiv/cache.ts`）が送る User-Agent は、このプロジェクトを名乗るものなので `https://github.com/yuzolabs/yu-sakutto-fork` を使用します（upstream は `https://github.com/jammaru/sakutto` を使用しており、`v1.12.0` の取り込み後に変更しました）。一方、`scripts/bench/arxiv/version.ts` はローカルにないリリースタグを `upstream` リモートから取得し、その URL が `https://github.com/jammaru/sakutto` であることを確認します。これは上記「リモート構成」と一致するため、変更しません。
+8. **upstream の npm ライブラリ公開関連**
+   - **内容・upstream での場所**: `.github/workflows/publish-libraries.yml`、および `docs/RELEASING.md` / `docs/RELEASING.en.md` / `docs/CI.md` / `docs/CI.ja.md` 内の npm 公開手順（`@sakutto/*` の `libs-v*` タグ公開、OIDC trusted publishing など）。
+   - **フォーク側の方針**: このフォークでは npm パッケージを公開しないため、公開ワークフローと公開手順を除外します。
+9. **upstream 開発者宛の連絡リンク**
+   - **内容・upstream での場所**: 設定画面やドキュメント内の upstream 開発者個人への連絡リンク（例: `e2e/options-developer-contact.spec.ts` で検証される連絡先リンクなど）。
+   - **フォーク側の方針**: 問い合わせ先はフォーク側の Issue フォームに統一するため、upstream 開発者宛の連絡リンクは除外します。
 
 ## 削除してはいけないもの
 

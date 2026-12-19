@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import { fakeMarker, fakeTranslate, fakeTranslateText } from '@/dom/fake-engine';
-import type { TranslateOptions } from '@/engine/types';
+import type { TranslateOptions } from '@sakutto/core/engine/types';
 
 function options(): TranslateOptions {
   return {

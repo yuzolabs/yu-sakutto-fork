@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RuntimeCrashLedger } from '@/engine/in-browser/runtime-crash-ledger';
+import { RuntimeCrashLedger } from '@sakutto/core/engine/in-browser/engine';
 
 describe('runtime crash ledger', () => {
   it('suspects every piece that was running in a crash', () => {

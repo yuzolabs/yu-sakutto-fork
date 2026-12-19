@@ -41,7 +41,7 @@ export interface NotesCommand {
 export type Command = ReleaseCommand | CheckCommand | NotesCommand;
 
 const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;
-const RELEASE_COMMIT = /^chore: release v\d+\.\d+\.\d+$/;
+const RELEASE_COMMIT = /^chore: release (?:libraries )?v\d+\.\d+\.\d+$/;
 
 export function formatVersion(version: Version): string {
   return `${version.major}.${version.minor}.${version.patch}`;
@@ -114,7 +114,7 @@ export function pushCommand(tag: string): string {
   if (version === null || tagName(version) !== tag) {
     throw new ReleaseError(`tag ${tag} is not a release tag`);
   }
-  return `git push origin main ${tag}`;
+  return `git push --atomic origin main ${tag}`;
 }
 
 export function compareVersions(left: Version, right: Version): number {

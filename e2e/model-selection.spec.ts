@@ -8,7 +8,7 @@ import {
   HIGH_QUALITY_MODEL_ID,
   getModel,
   type ModelId,
-} from '../src/engine/model/catalog';
+} from '@sakutto/models/catalog';
 
 /**
  * Model bytes are not the real GGUF weights. The engine treats a file as installed when
@@ -123,8 +123,8 @@ function modelRow(page: Page, name: string) {
 
 async function openOptions(extension: LoadedExtension): Promise<Page> {
   const page = await extension.context.newPage();
-  await page.goto(`chrome-extension://${extension.extensionId}/options.html`);
-  await expect(page.getByRole('heading', { name: 'モデル', exact: true })).toBeVisible();
+  await page.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
+  await expect(page.getByRole('heading', { name: '翻訳', exact: true })).toBeVisible();
   return page;
 }
 

@@ -2,11 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FIREFOX_EXTENSION_ID, FIREFOX_STRICT_MIN_VERSION } from '../src/shared/browser.ts';
-import {
-  CHROME_PERMISSIONS,
-  FIREFOX_PERMISSIONS,
-  MAIL_HOST_PATTERNS,
-} from '../src/shared/manifest.ts';
+import { CHROME_PERMISSIONS, FIREFOX_PERMISSIONS } from '../src/shared/manifest.ts';
 import { UI_LOCALES } from '../src/shared/locales.ts';
 import { readZip } from './zip-archive.ts';
 
@@ -37,6 +33,8 @@ export const FIREFOX_REQUIRED_PERMISSIONS = [...FIREFOX_PERMISSIONS];
 export const REQUIRED_HOST_PATTERNS = ['http://*/*', 'https://*/*'] as const;
 /** Release builds ask for no install-time host access; mail hosts stay runtime optional. */
 export const REQUIRED_INSTALL_HOSTS = [] as const;
+export const INSTALL_HOST_PERMISSIONS_FORBIDDEN =
+  'install-time host permissions are forbidden for this project and must be requested at runtime via optional_host_permissions instead';
 
 export const REQUIRED_ENTRIES = [
   'manifest.json',
@@ -67,16 +65,12 @@ export const REQUIRED_ENTRIES = [
   'licenses/emscripten-LICENSE.txt',
   'licenses/dawn-LICENSE.txt',
   'licenses/svelte-LICENSE.txt',
-  'licenses/onnxruntime-LICENSE.txt',
-  'licenses/onnxruntime-ThirdPartyNotices.txt',
+  'licenses/warpocr-LICENSE.txt',
   'licenses/PaddleOCR-Apache-2.0.txt',
   'licenses/pdf-lib-ThirdPartyNotices.txt',
   'licenses/MPLUS1p-OFL.txt',
+  'licenses/lucide-LICENSE.txt',
   'ocr/pp-ocrv6-chars.txt',
-  'ocr/ort/ThirdPartyNotices.txt',
-  'ocr/ort/ort.wasm.min.mjs',
-  'ocr/ort/ort-wasm-simd-threaded.mjs',
-  'ocr/ort/ort-wasm-simd-threaded.wasm',
   'vendor/wllama/wllama.js',
   'vendor/wllama/wllama.wasm',
   'vendor/wllama/wllama-worker.js',
@@ -178,18 +172,21 @@ export function auditPackage(
   const expectedPermissions =
     browser === 'firefox' ? FIREFOX_REQUIRED_PERMISSIONS : REQUIRED_PERMISSIONS;
   if (!sameMembers(permissions, expectedPermissions)) {
-    problems.push(`permissions ${permissions.join(',')}`);
+    problems.push(
+      `permissions ${permissions.join(',')}: expected only ${expectedPermissions.join(',')}; ${INSTALL_HOST_PERMISSIONS_FORBIDDEN}`,
+    );
   }
   const installHosts = manifest.host_permissions ?? [];
   if (!sameMembers(installHosts, REQUIRED_INSTALL_HOSTS)) {
-    problems.push(`host_permissions ${installHosts.join(',')}`);
+    problems.push(
+      `host_permissions ${installHosts.join(',')}: ${INSTALL_HOST_PERMISSIONS_FORBIDDEN}`,
+    );
   }
-  const mailMatches = new Set<string>(MAIL_HOST_PATTERNS);
-  const staticMailScripts = (manifest.content_scripts ?? []).flatMap((script) =>
-    (script.matches ?? []).filter((match) => mailMatches.has(match)),
-  );
-  if (staticMailScripts.length > 0) {
-    problems.push(`static mail content_scripts ${staticMailScripts.join(',')}`);
+  const staticMatches = (manifest.content_scripts ?? []).flatMap((script) => script.matches ?? []);
+  if (staticMatches.length > 0) {
+    problems.push(
+      `content_scripts matches ${staticMatches.join(',')}: ${INSTALL_HOST_PERMISSIONS_FORBIDDEN}`,
+    );
   }
   const optionalHosts = manifest.optional_host_permissions ?? [];
   if (!sameMembers(optionalHosts, REQUIRED_HOST_PATTERNS)) {

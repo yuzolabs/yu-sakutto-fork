@@ -1,7 +1,7 @@
-import type { AssetStatus } from '@/engine/model/asset';
+import type { AssetStatus } from '@sakutto/models/asset';
 import type { ModelState, ModelStatus } from '@/shared/engine-status';
-import { isOcrTier, type OcrTier } from '@/engine/ocr/catalog';
-import type { OcrResult } from '@/engine/ocr/types';
+import { isOcrTier, type OcrTier } from '@sakutto/models/ocr-catalog';
+import type { OcrResult } from '@sakutto/ocr/types';
 import { isRecord } from './object';
 
 const OCR_STATES: ReadonlySet<string> = new Set<ModelState>([

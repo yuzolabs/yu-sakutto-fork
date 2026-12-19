@@ -1,10 +1,10 @@
-import { EngineError, isAbortError } from '../errors';
+import { EngineError, isAbortError } from '@sakutto/core/engine/errors';
 import type {
   IdentifiedEngine,
   TranslateOptions,
   TranslateSegment,
   TranslationChunk,
-} from '../types';
+} from '@sakutto/core/engine/types';
 import {
   canonicalChromeLanguage,
   fromChromeLanguage,
@@ -16,7 +16,7 @@ import {
   type TranslatorConstructor,
   type TranslatorPackInstance,
 } from '../../shared/translator-pack';
-import { hasTranslatableText, sanitizeTranslationInput } from '../text/sanitize';
+import { hasTranslatableText, sanitizeTranslationInput } from '@sakutto/core/engine/text/sanitize';
 
 export type { TranslatorAvailability, TranslatorConstructor } from '../../shared/translator-pack';
 

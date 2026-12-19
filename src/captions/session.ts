@@ -1,8 +1,8 @@
 import { pageHost } from '@/dom/sites';
 import { AsrChunkStream, asrDeltaOptions } from './asr-stream';
 import type { PageEngine } from '@/dom/session';
-import type { GlossaryEntry } from '@/engine/types';
-import { glossaryEquals } from '@/shared/glossary';
+import type { GlossaryEntry } from '@sakutto/core/engine/types';
+import { glossaryEquals } from '@sakutto/core/shared/glossary';
 import { canonicalLanguage, isCjkTarget, isPlamoOnlyTarget } from '@/shared/languages';
 import {
   VIDEO_CAPTION_SIZE_DEFAULT,
@@ -43,7 +43,13 @@ import {
   revealTrackCues,
 } from './html5';
 import { hostMatchesCaptionCustom } from './custom-hosts';
-import { readGenericCaptionDom } from './generic';
+import {
+  CAPTION_CHROME_RESTORE_SELECTOR,
+  CAPTION_MENU_PANEL_CLOSED_SELECTOR,
+  CAPTION_MENU_PANEL_RESTORE_SELECTOR,
+  maskGenericCaptionDom,
+  readGenericCaptionDom,
+} from './generic';
 import {
   CAPTION_ORIGINAL_TOGGLE,
   CAPTION_OVERLAY_HOST,
@@ -56,7 +62,12 @@ import {
   type CaptionLayoutRect,
   type CaptionOverlayLabels,
 } from './overlay';
-import { readTimedtext, TimedtextFetchGuard } from './timedtext';
+import {
+  readTimedtext,
+  TimedtextFetchGuard,
+  timedtextNeedsProofOfOrigin,
+  type TimedtextFetchResult,
+} from './timedtext';
 import { cleanCaptionSource, isBareSoundWord, isSoundTagOnly } from './text-cleanup';
 import { captionDebug } from './debug';
 import {
@@ -89,6 +100,7 @@ import {
   withTimedtextFormat,
   youtubeVideoId,
   YOUTUBE_CAPTION_WINDOW_SELECTOR,
+  isYouTubeAdPlaying,
 } from './youtube';
 
 export interface CaptionSessionPreferences {
@@ -133,7 +145,7 @@ export interface CaptionSessionOptions {
   engine: PageEngine;
   labels: CaptionOverlayLabels;
   preferences: CaptionSessionPreferences;
-  readTrack?: (url: string) => Promise<string>;
+  readTrack?: (url: string) => Promise<string | TimedtextFetchResult>;
   readPlayerResponse?: () => Promise<unknown>;
   now?: () => number;
   onDisplayToggle?: () => void;
@@ -190,13 +202,26 @@ video::-webkit-media-text-track-background,
 [data-sakutto-native-caption] {
   visibility: hidden !important;
 }
+[data-sakutto-native-caption] :is(${CAPTION_CHROME_RESTORE_SELECTOR}) {
+  visibility: visible !important;
+}
+/* A lazy menu panel is part of a masked line, but it must still open. Hide only the
+   explicitly closed state; an opened panel can set its own visibility. */
+[data-sakutto-native-caption] :is(${CAPTION_MENU_PANEL_RESTORE_SELECTOR}):is(${CAPTION_MENU_PANEL_CLOSED_SELECTOR}),
+[data-sakutto-native-caption] :is(${CAPTION_MENU_PANEL_RESTORE_SELECTOR}):is(${CAPTION_MENU_PANEL_CLOSED_SELECTOR}) *,
+[data-sakutto-native-caption] :is(${CAPTION_MENU_PANEL_RESTORE_SELECTOR}):is(${CAPTION_MENU_PANEL_CLOSED_SELECTOR}) :is(${CAPTION_CHROME_RESTORE_SELECTOR}) {
+  visibility: hidden !important;
+}
+[data-sakutto-native-caption] :is(${CAPTION_MENU_PANEL_RESTORE_SELECTOR}):not(:is(${CAPTION_MENU_PANEL_CLOSED_SELECTOR})) {
+  visibility: visible !important;
+}
 `;
 
 export class VideoCaptionSession {
   private readonly doc: Document;
   private readonly overlay: CaptionOverlay;
   private readonly translator: CaptionTranslator;
-  private readonly readTrack: (url: string) => Promise<string>;
+  private readonly readTrack: (url: string) => Promise<string | TimedtextFetchResult>;
   private readonly readPlayerResponse: () => Promise<unknown>;
   private readonly now: () => number;
   private readonly timedtextGuard = new TimedtextFetchGuard();
@@ -205,6 +230,7 @@ export class VideoCaptionSession {
   private prefs: CaptionSessionPreferences;
   private running = false;
   private video: HTMLVideoElement | null = null;
+  private youtubePlayerAbsent = false;
   private loaded: LoadedTrack | null = null;
   private loadInFlight = false;
   private nativeStyle: HTMLStyleElement | null = null;
@@ -252,11 +278,15 @@ export class VideoCaptionSession {
   private boundTrackList: TextTrackList | null = null;
   private emptyTrackAttempts = 0;
   private youtubeEmptyTrackAttempts = 0;
+  /** A selected YouTube timedtext URL still needs its player proof-of-origin token. */
+  private youtubeTimedtextNeedsProof = false;
   private placeSettleTimer: number | null = null;
   private seekPaintTimer: number | null = null;
   /** A seek's translation generation stays open from `seeking` until `seeked`. */
   private seekGenerationOpen = false;
   private lastSeekTimeMs = Number.NaN;
+  /** YouTube ad break owns the player playhead; main-video captions are suspended. */
+  private adPlaying = false;
 
   constructor(doc: Document, options: CaptionSessionOptions) {
     this.doc = doc;
@@ -341,7 +371,10 @@ export class VideoCaptionSession {
     this.doc.addEventListener('yt-page-data-updated', this.onNavigate);
     view?.addEventListener('popstate', this.onNavigate);
     this.bindHistory();
-    this.observer = new MutationObserver(() => {
+    this.observer = new MutationObserver((records) => {
+      // Replacing text cannot add a player. Once a video is present the same
+      // mutations can be live captions, so keep the normal sync path.
+      if (this.youtubePlayerAbsent && records.every(onlyTextChanged)) return;
       void this.sync(false);
     });
     this.observer.observe(this.doc.documentElement, { childList: true, subtree: true });
@@ -356,6 +389,7 @@ export class VideoCaptionSession {
     this.liveTrackTimer =
       view?.setInterval(() => {
         if (!this.video) return;
+        if (this.syncAdState()) return;
         if (this.liveMode) {
           void this.refreshLiveTrack(this.video);
           return;
@@ -368,7 +402,8 @@ export class VideoCaptionSession {
           !this.liveMode &&
           (this.loaded?.cues.length ?? 0) === 0 &&
           (isYouTubeHost(pageHost(this.doc.defaultView?.location.href ?? '') ?? '') ||
-            this.doc.getElementById('movie_player') !== null)
+            this.doc.getElementById('movie_player') !== null ||
+            this.doc.getElementById('shorts-player') !== null)
         ) {
           if (this.youtubeEmptyTrackAttempts >= YOUTUBE_EMPTY_TRACK_MAX_ATTEMPTS) return;
           this.youtubeEmptyTrackAttempts += 1;
@@ -427,6 +462,7 @@ export class VideoCaptionSession {
     this.lastPaintPlayheadMs = -1;
     this.seekGenerationOpen = false;
     this.lastSeekTimeMs = Number.NaN;
+    this.adPlaying = false;
     this.liveMode = false;
     this.useDomCaptions = false;
     this.loadInFlight = false;
@@ -442,6 +478,7 @@ export class VideoCaptionSession {
     this.unbindVideo(this.video);
     this.loaded = null;
     this.video = null;
+    this.youtubePlayerAbsent = false;
     this.lastPlayed = null;
     this.sourceKey = '';
     this.sourceToken += 1;
@@ -460,6 +497,7 @@ export class VideoCaptionSession {
   private readonly onPlayheadTick = (): void => {
     const video = this.video;
     if (!video || video.paused || video.ended) return;
+    if (this.syncAdState()) return;
     const timeMs = this.playheadMs();
     if (timeMs === this.lastPaintPlayheadMs) return;
     this.lastPaintPlayheadMs = timeMs;
@@ -486,6 +524,7 @@ export class VideoCaptionSession {
   }
 
   private readonly onSeek = (event: Event): void => {
+    if (this.syncAdState()) return;
     const timeMs = this.playheadMs();
     const settled = event.type === 'seeked';
     // Browsers fire `seeking` and `seeked` for one user seek, often more than the
@@ -522,6 +561,7 @@ export class VideoCaptionSession {
   };
 
   private readonly onRate = (): void => {
+    if (this.syncAdState()) return;
     if (this.vodPrefetch) {
       this.vodPrefetch.setPlaybackRate(this.video?.playbackRate ?? 1, this.playheadMs());
       return;
@@ -572,7 +612,10 @@ export class VideoCaptionSession {
 
   private async sync(forceLoad: boolean): Promise<void> {
     if (!this.running || !this.prefs.enabled) return;
+    if (this.syncAdState()) return;
     const video = this.pickSessionVideo();
+    this.youtubePlayerAbsent =
+      !video && isYouTubeHost(pageHost(this.doc.defaultView?.location.href ?? '') ?? '');
     const nextKey = captionSourceKey(this.doc, video);
     if (video !== this.video || nextKey !== this.sourceKey) {
       this.resetCaptionSource();
@@ -588,10 +631,71 @@ export class VideoCaptionSession {
     }
     this.overlay.attach(captionOverlayRoot(this.doc, video));
     this.place();
+    // A site can swap its caption element without changing the translated line. Re-mark
+    // the player DOM on every sync so the replacement cannot reappear beside the overlay.
+    if (this.allowsGenericDom() && this.overlayShowingCaption()) {
+      maskGenericCaptionDom(this.doc, video);
+    }
     if (forceLoad || !this.loaded) {
       await this.loadTrack(video);
     }
     await this.paint(false);
+  }
+
+  private isYouTubePage(): boolean {
+    const host = pageHost(this.doc.defaultView?.location.href ?? '') ?? '';
+    return (
+      isYouTubeHost(host) ||
+      this.doc.getElementById('movie_player') !== null ||
+      this.doc.getElementById('shorts-player') !== null
+    );
+  }
+
+  /**
+   * YouTube ad breaks reuse the player and its playhead. Detect the transition on
+   * every sync/paint/timer so main-video cues cannot advance or translate during
+   * the ad, and so playback resumes from the main video time afterwards.
+   */
+  private syncAdState(): boolean {
+    const adPlaying = this.isYouTubePage() && isYouTubeAdPlaying(this.doc);
+    if (adPlaying === this.adPlaying) return adPlaying;
+    this.adPlaying = adPlaying;
+    if (adPlaying) this.suspendForAd();
+    else this.resumeAfterAd();
+    return adPlaying;
+  }
+
+  private suspendForAd(): void {
+    // An ad can hide a newly mounted video from discovery until the ad ends.
+    this.youtubePlayerAbsent = false;
+    // Abort work that belongs to the main-video playhead. Cache entries stay, so
+    // resuming after the ad does not have to translate the same lines again.
+    this.translator.seek();
+    this.vodPrefetch?.dispose();
+    this.vodPrefetch = null;
+    this.vodDisplay.reset([], 0);
+    this.resetLiveCaptions();
+    this.clearHold();
+    this.activeCueId = '';
+    this.lastPaintPlayheadMs = -1;
+    this.overlay.hide();
+    this.doc.documentElement.setAttribute('data-sakutto-captions', 'waiting');
+    captionDebug('ad-start', { timeMs: this.playheadMs() });
+  }
+
+  private resumeAfterAd(): void {
+    this.lastPaintPlayheadMs = -1;
+    this.seekGenerationOpen = false;
+    this.lastSeekTimeMs = Number.NaN;
+    this.resetLiveCaptions();
+    this.clearHold();
+    this.activeCueId = '';
+    // Ad suspension disposes VOD warming. Rebuild it from the already loaded
+    // timeline at the main-video playhead; do not refetch the track.
+    if (this.loaded?.source === 'vod-json3') {
+      this.finishLoadedTrack({ ...this.loaded }, { rebuildVodPrefetch: true });
+    }
+    captionDebug('ad-end', { timeMs: this.playheadMs() });
   }
 
   /**
@@ -617,6 +721,7 @@ export class VideoCaptionSession {
     this.lastLayout = null;
     this.emptyTrackAttempts = 0;
     this.youtubeEmptyTrackAttempts = 0;
+    this.youtubeTimedtextNeedsProof = false;
     this.seekGenerationOpen = false;
     this.lastSeekTimeMs = Number.NaN;
     this.overlay.hide();
@@ -713,12 +818,17 @@ export class VideoCaptionSession {
       captionSourceIsTargetLanguage(selected.languageCode, undefined, this.prefs.targetLanguage)
     ) {
       this.useDomCaptions = false;
+      this.youtubeTimedtextNeedsProof = false;
       return { cues: [], language: selected.languageCode, asr: selected.asr, live };
     }
 
     const fetchKey = `${youtubeVideoId(this.doc.defaultView?.location.href ?? '') ?? 'yt'}:${selected.baseUrl}`;
+    const needsProof = timedtextNeedsProofOfOrigin(selected.baseUrl);
+    this.youtubeTimedtextNeedsProof = needsProof;
     if (!stillCurrent()) return null;
-    if (!live) {
+    // A tokenless exp=xpe URL needs the page-world wait, not three empty GET attempts.
+    // The bounded empty-track poll keeps looking until the player publishes the token.
+    if (!live && !needsProof) {
       const now = this.now();
       if (!this.timedtextGuard.allow(fetchKey, now) || !this.timedtextGuard.begin(fetchKey)) {
         return {
@@ -745,6 +855,7 @@ export class VideoCaptionSession {
       if (cues.length > 0) {
         if (!live) this.timedtextGuard.succeed(fetchKey);
         this.useDomCaptions = live;
+        this.youtubeTimedtextNeedsProof = false;
         return {
           cues,
           language: selected.languageCode,
@@ -754,7 +865,7 @@ export class VideoCaptionSession {
           timeline: loaded.timeline,
         };
       }
-      if (!live) this.timedtextGuard.fail(fetchKey, this.now());
+      if (!live && !needsProof) this.timedtextGuard.fail(fetchKey, this.now());
       this.useDomCaptions = true;
       return { cues: [], language: selected.languageCode, asr: selected.asr, live };
     } catch {
@@ -762,7 +873,7 @@ export class VideoCaptionSession {
         this.timedtextGuard.reset(fetchKey);
         return null;
       }
-      if (!live) this.timedtextGuard.fail(fetchKey, this.now());
+      if (!live && !needsProof) this.timedtextGuard.fail(fetchKey, this.now());
       this.useDomCaptions = true;
       return { cues: [], language: selected.languageCode, asr: selected.asr, live };
     }
@@ -828,7 +939,7 @@ export class VideoCaptionSession {
     visited.add(url);
     let body: string;
     try {
-      body = await this.readTrack(url);
+      body = captionTrackBody(await this.readTrack(url));
     } catch (error) {
       captionDebug('x-fetch', { url, error: String(error) });
       return null;
@@ -869,7 +980,7 @@ export class VideoCaptionSession {
   ): Promise<Omit<LoadedTrack, 'key'> | null> {
     for (const url of listVideoTrackUrls(video)) {
       try {
-        const body = await this.readTrack(url);
+        const body = captionTrackBody(await this.readTrack(url));
         const cues = finalizeCaptionCues(parseWebVtt(body), durationMs);
         if (cues.length > 0) {
           return { cues, restoreModes: html5?.restoreModes ?? [] };
@@ -881,11 +992,24 @@ export class VideoCaptionSession {
     return null;
   }
 
-  private finishLoadedTrack(loaded: LoadedTrack): void {
+  private finishLoadedTrack(loaded: LoadedTrack, options?: { rebuildVodPrefetch?: boolean }): void {
     const resetVodDisplay =
       loaded.source === 'vod-json3' &&
-      (this.loaded?.key !== loaded.key || this.loaded.source !== 'vod-json3');
+      (options?.rebuildVodPrefetch === true ||
+        this.loaded?.key !== loaded.key ||
+        this.loaded.source !== 'vod-json3');
     this.loaded = loaded;
+    if (this.adPlaying) {
+      // The track finished loading mid-ad. Keep the timeline but start no VOD
+      // warming and do not let native main-video captions surface over the ad.
+      this.vodPrefetch?.dispose();
+      this.vodPrefetch = null;
+      this.vodDisplay.reset([], 0);
+      this.passthroughNative = this.sourceMatchesTarget();
+      if (this.passthroughNative) this.useDomCaptions = false;
+      this.overlay.hide();
+      return;
+    }
     if (loaded.source === 'vod-json3' && resetVodDisplay) {
       const timeMs = this.playheadMs();
       this.vodDisplay.reset(loaded.cues, timeMs);
@@ -904,8 +1028,10 @@ export class VideoCaptionSession {
           translateCue: (cue, options, priority) => {
             const generation = this.translator.translateGeneration();
             this.emitVodRequest('start', cue.id, cue.text, 'translate', priority);
-            return this.translator.translateCue(cue, options, priority).then((translated) => {
-              const aborted = translated === null && this.translator.abortedSince(generation);
+            return this.translator.translateCueResult(cue, options, priority).then((translated) => {
+              const preempted = typeof translated === 'object' && translated !== null;
+              const aborted =
+                preempted || (translated === null && this.translator.abortedSince(generation));
               this.emitVodRequest(
                 'finish',
                 cue.id,
@@ -1043,6 +1169,21 @@ export class VideoCaptionSession {
 
   /** Native YouTube/X captions only when the overlay has nothing for this playhead. */
   private showNative(reason: string): void {
+    const holdActive = this.holdActiveAt(this.playheadMs());
+    const captionStillVisible = this.readSourceCaptionDom().length > 0;
+    // Once a real gap or silence ends the hold, retire the ASR window so the same
+    // chunk can be requested and painted again when it returns.
+    if (this.loaded?.asr === true && !holdActive && !captionStillVisible) {
+      this.asrStream?.reset();
+      this.liveCaptionVisible = false;
+      this.liveSource = '';
+      this.liveUtterance = '';
+      this.liveCommittedSource = '';
+      this.liveLastChangeAt = 0;
+      this.liveTailRevision += 1;
+      this.cancelLiveTailJob();
+      this.cancelProvisionalTranslation();
+    }
     this.clearHold();
     this.ignorePlayerMutations = true;
     this.overlay.hide();
@@ -1058,6 +1199,10 @@ export class VideoCaptionSession {
 
   private async paint(force: boolean, skipPlace = false): Promise<void> {
     if (!this.running) return;
+    if (this.syncAdState()) {
+      this.overlay.hide();
+      return;
+    }
     const token = this.sourceToken;
     const video = this.video;
     if (!video) return;
@@ -1168,12 +1313,24 @@ export class VideoCaptionSession {
     return context ? { ...options, context } : options;
   }
 
-  private readVodDisplay(cue: CaptionCue): { original: string; translation: string } | null {
+  private readVodDisplay(cue: CaptionCue): {
+    original: string;
+    translation: string;
+    fallback?: boolean | undefined;
+  } | null {
     const original = this.originalForCue(cue);
     if (!original || this.vodPrefetch?.hasFailed(cue.id)) return null;
-    const cached = this.translator.getCached(original, this.optionsForVodCue(cue));
-    if (cached !== undefined) this.emitVodRequest('cache-hit', cue.id, original, 'paint');
-    return { original, translation: cached ?? '' };
+    const options = this.optionsForVodCue(cue);
+    const cached = this.translator.getCached(original, options);
+    if (cached !== undefined) {
+      this.emitVodRequest('cache-hit', cue.id, original, 'paint');
+      return { original, translation: cached };
+    }
+    const fallback = this.translator.getFallback(original, options);
+    if (fallback !== undefined) {
+      return { original, translation: fallback, fallback: true };
+    }
+    return { original, translation: '' };
   }
 
   private async paintVodJson3(): Promise<void> {
@@ -1206,12 +1363,22 @@ export class VideoCaptionSession {
     if (!this.hold && timeMs < (cues[0]?.startMs ?? 0)) this.showNative('no-cue');
   }
 
+  /** One options/context identity for cue-list warming, retention, cache lookup, and paint. */
+  private optionsForCue(cue: CaptionCue): CaptionTranslateOptions {
+    const options = this.translateOptions(cue.language ?? this.loaded?.language);
+    const cues = this.loaded?.cues ?? [];
+    const index = cues.findIndex((candidate) => candidate.id === cue.id);
+    const previous = index > 0 ? cues[index - 1] : undefined;
+    const context = previous ? this.originalForCue(previous) : '';
+    return context ? { ...options, context } : options;
+  }
+
   private async paintCue(cue: CaptionCue, force: boolean): Promise<void> {
     if (this.passthroughNative) return;
     const token = this.sourceToken;
     const liveRevision = this.liveTailRevision;
     const language = cue.language ?? this.loaded?.language;
-    const options = this.translateOptions(language);
+    const options = this.optionsForCue(cue);
     const stripped = stripTargetLanguageFromCaption(cue.text, this.prefs.targetLanguage);
     const original = cleanCaptionSource(
       stripped.length > 0 ? stripped : cue.text.trim(),
@@ -1276,6 +1443,7 @@ export class VideoCaptionSession {
 
   private pollLive(forceDom = false): void {
     if (!this.running) return;
+    if (this.syncAdState()) return;
     if (this.passthroughNative) {
       this.overlay.hide();
       return;
@@ -1310,11 +1478,26 @@ export class VideoCaptionSession {
     }
     const now = this.now();
     const previousSource = this.liveSource;
+    const wasVisible = this.liveCaptionVisible;
     this.liveCaptionVisible = true;
     this.extendHold(this.playheadMs());
-    if (this.liveMode && this.loaded?.asr === true) {
-      // Rolling live ASR is streamed one stable delta at a time. Keeping the earlier
-      // coverage avoids tail-only fragments and re-decoding the same growing prefix.
+    // Turning YouTube captions on makes the player request timedtext and reveal its
+    // proof-of-origin token. Restart the empty-track budget so the session can move
+    // from this DOM fallback to the json3 path without waiting for a navigation.
+    if (
+      !wasVisible &&
+      !this.liveMode &&
+      this.useDomCaptions &&
+      this.youtubeTimedtextNeedsProof &&
+      (this.loaded?.cues.length ?? 0) === 0
+    ) {
+      this.youtubeEmptyTrackAttempts = 0;
+    }
+    if (this.loaded?.asr === true) {
+      // Rolling ASR (live and recorded) is streamed one stable delta at a time.
+      // Keeping the earlier coverage avoids tail-only fragments and re-decoding the
+      // same growing prefix, and each translated delta stays visible while the next
+      // one is still being decoded.
       this.liveSource = text;
       this.liveLastChangeAt = now;
       this.liveTailRevision += 1;
@@ -1470,6 +1653,7 @@ export class VideoCaptionSession {
 
   /** Warm timedtext cues that are already available inside the ASR window. */
   private warmAsrTrack(): void {
+    if (this.syncAdState()) return;
     const loaded = this.loaded;
     // ASR prefetch is for a growing live track; ordinary timedtext keeps its existing path.
     if (!this.liveMode || !loaded?.asr || loaded.cues.length === 0) return;
@@ -1480,7 +1664,7 @@ export class VideoCaptionSession {
     this.translator.prefetch(
       loaded.cues,
       this.playheadMs(),
-      this.translateOptions(loaded.language),
+      (cue) => this.optionsForCue(cue),
       this.prefs.tier,
       rate,
       new Set(),
@@ -1531,7 +1715,7 @@ export class VideoCaptionSession {
       ...(committedSource && text !== committedSource ? { context: committedSource } : {}),
     };
     const cached =
-      this.translator.getCached(text, options) ?? this.translator.getCached(text, requestOptions);
+      this.translator.getCached(text, requestOptions) ?? this.translator.getCached(text, options);
     if (cached) {
       this.commitDisplay(
         `live:${String(revision)}`,
@@ -1609,16 +1793,23 @@ export class VideoCaptionSession {
    * startProvisionalLiveTranslation and is never looked up or painted again.
    */
   private clearLiveSource(): void {
-    this.asrStream?.reset();
-    this.liveCaptionVisible = false;
+    // A blank between rolling ASR chunks is usually just the next word not painted yet.
+    // Keep the translated line and its in-flight delta until the hold expires or the
+    // caption actually stays gone, so a finished sentence is not dropped.
+    const keepAsrPending =
+      this.loaded?.asr === true && this.liveCaptionVisible && this.hold !== null;
+    if (!keepAsrPending) {
+      this.asrStream?.reset();
+      this.liveCaptionVisible = false;
+      this.liveTailRevision += 1;
+      this.cancelLiveTailJob();
+      this.cancelProvisionalTranslation();
+    }
     this.liveSource = '';
     this.liveUtterance = '';
     this.liveLastChangeAt = 0;
     this.liveCommittedSource = '';
-    this.liveTailRevision += 1;
     this.clearHoldTimer();
-    this.cancelLiveTailJob();
-    this.cancelProvisionalTranslation();
   }
 
   private resetLiveCaptions(): void {
@@ -1671,6 +1862,11 @@ export class VideoCaptionSession {
     this.playerObserver = new view.MutationObserver((records) => {
       if (!this.running || this.ignorePlayerMutations) return;
       for (const record of records) {
+        if (record.type === 'attributes') {
+          // The ad class flips on an existing player, without a child-list change.
+          if (isYouTubeAdPlaying(this.doc) !== this.adPlaying) void this.sync(false);
+          continue;
+        }
         const node = record.target instanceof Element ? record.target : record.target.parentElement;
         if (!node) continue;
         if (node.closest(CAPTION_OVERLAY_HOST)) continue;
@@ -1679,7 +1875,12 @@ export class VideoCaptionSession {
         return;
       }
     });
-    this.playerObserver.observe(root, { childList: true, subtree: true });
+    this.playerObserver.observe(root, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class'],
+    });
   }
 
   private observeLayout(video: HTMLVideoElement): void {
@@ -1779,7 +1980,16 @@ export class VideoCaptionSession {
       return '';
     }
     if (!this.allowsGenericDom()) return '';
-    return readGenericCaptionDom(this.doc, { targetLanguage: this.prefs.targetLanguage });
+    const generic = readGenericCaptionDom(this.doc, {
+      targetLanguage: this.prefs.targetLanguage,
+      video: this.video,
+    });
+    // The site can replace its caption node for the same line. Re-mark on every read so a
+    // fresh node cannot reappear next to the overlay while this line is still painted.
+    if (generic.length > 0 && this.overlayShowingCaption()) {
+      maskGenericCaptionDom(this.doc, this.video);
+    }
+    return generic;
   }
 
   private isXPage(): boolean {
@@ -1822,7 +2032,6 @@ export class VideoCaptionSession {
     const language = this.loaded?.language;
     if (sameLanguage(language, this.prefs.targetLanguage)) return;
     const timeMs = Math.round((video.currentTime || 0) * 1000);
-    const options = this.translateOptions(language);
     const nearby = cuesFromPlayhead(cues, timeMs, 3).filter((cue) => cue.id !== current?.id);
     const skip = new Set<string>();
     if (current) skip.add(current.id);
@@ -1830,14 +2039,8 @@ export class VideoCaptionSession {
       const original = this.originalForCue(cue);
       if (original.length === 0) continue;
       skip.add(cue.id);
-      const index = cues.findIndex((candidate) => candidate.id === cue.id);
-      const context = index > 0 ? cues[index - 1]?.text : undefined;
       const cueOptions =
-        this.loaded?.source === 'vod-json3'
-          ? this.optionsForVodCue(cue)
-          : context
-            ? { ...options, context }
-            : options;
+        this.loaded?.source === 'vod-json3' ? this.optionsForVodCue(cue) : this.optionsForCue(cue);
       void this.translator.translateCue(
         { ...cue, text: original },
         cueOptions,
@@ -1853,7 +2056,14 @@ export class VideoCaptionSession {
         const original = stripTargetLanguageFromCaption(cue.text, this.prefs.targetLanguage);
         return original.length > 0 && original !== cue.text ? { ...cue, text: original } : cue;
       });
-    this.translator.prefetch(prefetchCues, timeMs, options, this.prefs.tier, playbackRate, skip);
+    this.translator.prefetch(
+      prefetchCues,
+      timeMs,
+      (cue) => this.optionsForCue(cue),
+      this.prefs.tier,
+      playbackRate,
+      skip,
+    );
   }
 
   private prefetchFromPlayhead(): void {
@@ -1868,13 +2078,14 @@ export class VideoCaptionSession {
 
   /** Abort the previous playhead request, but keep the current line and its neighbours. */
   private retainAroundPlayhead(original: string, options: CaptionTranslateOptions): void {
-    const texts: string[] = [original];
+    const entries: { text: string; options: CaptionTranslateOptions }[] = [
+      { text: original, options },
+    ];
     for (const cue of cuesFromPlayhead(this.loaded?.cues ?? [], this.playheadMs(), 8)) {
-      const stripped = stripTargetLanguageFromCaption(cue.text, this.prefs.targetLanguage);
-      const text = stripped.length > 0 ? stripped : cue.text.trim();
-      if (text.length > 0 && !texts.includes(text)) texts.push(text);
+      const text = this.originalForCue(cue);
+      if (text.length > 0) entries.push({ text, options: this.optionsForCue(cue) });
     }
-    this.translator.retainTexts(texts, options);
+    this.translator.retainEntries(entries);
   }
 
   private repaintHold(): void {
@@ -1990,7 +2201,8 @@ export class VideoCaptionSession {
     asr: boolean,
     live: boolean,
   ): Promise<{ cues: CaptionCue[]; timeline?: VodTimeline | undefined }> {
-    const json3 = await this.readTrack(withTimedtextFormat(baseUrl, 'json3'));
+    const json3Read = await this.readTrack(withTimedtextFormat(baseUrl, 'json3'));
+    const json3 = captionTrackBody(json3Read);
     const parsedCues = parseTimedtextPayload(json3, 'json3', language);
     let rawJson3: unknown;
     try {
@@ -2002,8 +2214,17 @@ export class VideoCaptionSession {
     if (timeline) return { cues: timeline.cues, timeline };
     const fromJson = buildSentenceUnitsFromTrack(parsedCues, live ? undefined : rawJson3);
     if (fromJson.length > 0) return { cues: fromJson };
-    const vtt = await this.readTrack(withTimedtextFormat(baseUrl, 'vtt'));
-    return { cues: buildSentenceUnitsFromTrack(parseTimedtextPayload(vtt, 'vtt', language)) };
+    // The page world adds `pot` to its GET, so the original URL can still be tokenless
+    // here. Only skip VTT when that read says no token was available; otherwise the
+    // same proof can fetch the VTT fallback even when json3 had no usable cues.
+    const proof = captionTrackProof(json3Read);
+    if (proof === false) return { cues: [] };
+    const vttRead = await this.readTrack(withTimedtextFormat(baseUrl, 'vtt'));
+    return {
+      cues: buildSentenceUnitsFromTrack(
+        parseTimedtextPayload(captionTrackBody(vttRead), 'vtt', language),
+      ),
+    };
   }
 
   private translateOptions(language?: string): CaptionTranslateOptions {
@@ -2028,8 +2249,13 @@ export class VideoCaptionSession {
     if (!hide) {
       this.nativeStyle?.remove();
       this.nativeStyle = null;
+      this.clearNativeCaptionMasks();
       return;
     }
+    // Generic players (custom hosts) paint captions into their own DOM instead of the
+    // browser cue display, so mark those visible nodes for the same hide rule. Mark on
+    // every call: a new cue can create a fresh node after the style was installed.
+    if (this.allowsGenericDom()) maskGenericCaptionDom(this.doc, this.video);
     if (this.nativeStyle) return;
     const style = this.doc.createElement('style');
     style.setAttribute('data-sakutto', 'captions');
@@ -2077,6 +2303,16 @@ function loadHtml5Track(
   return { cues, language: selected.language || undefined, restoreModes };
 }
 
+/** Custom readers still return a bare body; the default reader adds proof metadata. */
+function captionTrackBody(read: string | TimedtextFetchResult): string {
+  return typeof read === 'string' ? read : read.body;
+}
+
+/** Unknown (a custom bare-body reader) keeps the VTT fallback available. */
+function captionTrackProof(read: string | TimedtextFetchResult): boolean | undefined {
+  return typeof read === 'string' ? undefined : read.proof;
+}
+
 function sameCaptionPosition(
   left: VideoCaptionPosition | null | undefined,
   right: VideoCaptionPosition | null | undefined,
@@ -2109,6 +2345,16 @@ function captionSourceKey(doc: Document, video: HTMLVideoElement | null): string
   if (isYouTubeHost(host)) return `yt:${href}`;
   if (!video) return '';
   return `html5:${video.currentSrc || video.src || ''}`;
+}
+
+function onlyTextChanged(record: MutationRecord): boolean {
+  for (const node of record.addedNodes) {
+    if (node.nodeType !== Node.TEXT_NODE) return false;
+  }
+  for (const node of record.removedNodes) {
+    if (node.nodeType !== Node.TEXT_NODE) return false;
+  }
+  return true;
 }
 
 function videoTracksOf(doc: Document): TextTrackList | null {

@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { traitsOfName, traitsOfStyle } from '@/pdf/fonts';
 import {
+  classifyLocalPdfFile,
   isPdfContentType,
   isPdfForgetRequest,
   isPdfInspectRequest,
   isPdfInspectResult,
   isPdfOpenResult,
+  isPdfOpenStoredRequest,
+  isPdfStoreId,
   looksLikePdfBytes,
+  MAX_PDF_BYTES,
   looksLikePdfUrl,
   pdfDocumentLooksLikePdf,
   pdfFileName,
@@ -214,6 +218,28 @@ describe('PDF URL and bytes', () => {
     expect(isPdfForgetRequest({ type: 'pdf:forget', id: 'abc' })).toBe(true);
     expect(isPdfForgetRequest({ type: 'pdf:forget' })).toBe(false);
     expect(isPdfForgetRequest({ type: 'pdf:open', tabId: 1 })).toBe(false);
+  });
+
+  it('accepts an open-stored request only with a random store id', () => {
+    const id = '123e4567-e89b-12d3-a456-426614174000';
+    expect(isPdfStoreId(id)).toBe(true);
+    expect(isPdfStoreId('../pdf')).toBe(false);
+    expect(isPdfOpenStoredRequest({ type: 'pdf:open-stored', id })).toBe(true);
+    expect(isPdfOpenStoredRequest({ type: 'pdf:open-stored', id: '../pdf' })).toBe(false);
+    expect(isPdfOpenStoredRequest({ type: 'pdf:open-stored' })).toBe(false);
+  });
+
+  it('classifies a local file by its PDF name or media type and its size', () => {
+    expect(classifyLocalPdfFile({ name: 'paper.pdf', type: '', size: 10 })).toBe('ok');
+    expect(classifyLocalPdfFile({ name: 'download', type: 'application/pdf', size: 10 })).toBe(
+      'ok',
+    );
+    expect(classifyLocalPdfFile({ name: 'notes.txt', type: 'text/plain', size: 10 })).toBe(
+      'not-pdf',
+    );
+    expect(
+      classifyLocalPdfFile({ name: 'paper.pdf', type: 'application/pdf', size: MAX_PDF_BYTES + 1 }),
+    ).toBe('too-large');
   });
 
   it('accepts only the shapes the background sends back', () => {

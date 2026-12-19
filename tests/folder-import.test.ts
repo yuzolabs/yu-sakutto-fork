@@ -4,7 +4,7 @@ import {
   discoverSharedModelFiles,
   importedDefaultModel,
 } from '@/engine/model/folder-import';
-import { sha256Hex } from '@/engine/model/sha256';
+import { sha256Hex } from '@sakutto/core/engine/model/sha256';
 import { bytesOf, makeEntry, MemoryFileStore } from './support/fakes';
 
 const PAYLOAD = bytesOf('official folder model bytes');

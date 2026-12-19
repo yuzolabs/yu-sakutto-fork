@@ -1,20 +1,33 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({
-  values: new Map<string, unknown>(),
-}));
+const state = vi.hoisted(() => {
+  const values = new Map<string, unknown>();
+  const read = (key: string | string[]): Record<string, unknown> => {
+    const keys = Array.isArray(key) ? key : [key];
+    const result: Record<string, unknown> = {};
+    for (const name of keys) {
+      if (values.has(name)) result[name] = values.get(name);
+    }
+    return result;
+  };
+  return {
+    values,
+    pendingRead: null as Promise<Record<string, unknown>> | null,
+    read,
+  };
+});
 
 vi.mock('wxt/browser', () => ({
   browser: {
     storage: {
       local: {
         get: async (key: string | string[]) => {
-          const keys = Array.isArray(key) ? key : [key];
-          const result: Record<string, unknown> = {};
-          for (const name of keys) {
-            if (state.values.has(name)) result[name] = state.values.get(name);
+          if (state.pendingRead) {
+            const pending = state.pendingRead;
+            state.pendingRead = null;
+            return pending;
           }
-          return result;
+          return state.read(key);
         },
         set: async (values: Record<string, unknown>) => {
           for (const [name, value] of Object.entries(values)) state.values.set(name, value);
@@ -32,6 +45,7 @@ const { deleteSiteRule, loadSiteRules, saveSiteRule } = await import('@/dom/site
 
 beforeEach(() => {
   state.values.clear();
+  state.pendingRead = null;
 });
 
 describe('site target migration', () => {
@@ -66,6 +80,34 @@ describe('site rule deletion', () => {
     const rules = await loadSiteRules();
     expect(rules['news.example']).toBeUndefined();
     expect(rules['docs.example']).toMatchObject({ host: 'docs.example', auto: 'never' });
+  });
+
+  it('does not resurrect a rule deleted while the migration read was pending', async () => {
+    const legacy = {
+      'news.example': { host: 'news.example', auto: 'always', targetLanguage: 'en' },
+      'docs.example': { host: 'docs.example', auto: 'never', targetLanguage: 'en' },
+    };
+    state.values.set('siteRules', legacy);
+
+    let releaseRead: (value: Record<string, unknown>) => void = () => undefined;
+    state.pendingRead = new Promise((resolve) => {
+      releaseRead = resolve;
+    });
+
+    const pendingLoad = loadSiteRules();
+    await deleteSiteRule('news.example');
+
+    // The load captured this snapshot before the delete. Its migration must re-read
+    // inside the write queue instead of writing the snapshot back.
+    releaseRead({ siteRules: legacy });
+
+    const loaded = await pendingLoad;
+    expect(loaded['news.example']).toBeUndefined();
+    expect(loaded['docs.example']?.targetLanguage).toBeUndefined();
+    expect(state.values.get('siteRules')).toEqual({
+      'docs.example': { host: 'docs.example', auto: 'never' },
+    });
+    expect(state.values.get('siteTargetMigration')).toBe(1);
   });
 
   it('normalizes the host before matching a stored rule', async () => {

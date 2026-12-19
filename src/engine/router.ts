@@ -1,11 +1,11 @@
-import { EngineError, isAbortError } from './errors';
+import { EngineError, isAbortError } from '@sakutto/core/engine/errors';
 import type {
   EngineKind,
   IdentifiedEngine,
   TranslateOptions,
   TranslateSegment,
   TranslationChunk,
-} from './types';
+} from '@sakutto/core/engine/types';
 
 export type PairSupport = 'available' | 'downloadable' | 'downloading' | 'unavailable';
 

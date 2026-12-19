@@ -11,7 +11,7 @@
 import { createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 
-import { createSha256, Sha256 } from '../../src/engine/model/sha256.ts';
+import { createSha256, Sha256 } from '@sakutto/core/engine/model/sha256';
 
 type HashChoice = 'all' | 'wasm' | 'js' | 'none';
 

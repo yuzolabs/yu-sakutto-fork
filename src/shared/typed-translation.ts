@@ -1,6 +1,6 @@
 import { MAX_SEGMENT_TEXT } from '@/engine/offscreen/protocol';
-import { sanitizeTranslationInput } from '@/engine/text/sanitize';
-import type { TranslationChunk } from '@/engine/types';
+import { sanitizeTranslationInput } from '@sakutto/core/engine/text/sanitize';
+import type { TranslationChunk } from '@sakutto/core/engine/types';
 import type { EngineSource } from './engine-status';
 import { isChromeOnlyLanguage, isTargetLanguage, type TargetLanguage } from './languages';
 
@@ -81,6 +81,18 @@ export function typedReadiness(input: TypedReadinessInput): TypedReadiness {
 /** True when the picked target can only be served by Chrome's built-in translator. */
 export function typedTargetNeedsChrome(targetLanguage: string): boolean {
   return isChromeOnlyLanguage(targetLanguage);
+}
+
+/**
+ * True when a PDF cannot be handed off because its target only has Chrome's built-in
+ * translator and this build has no such path. When the path exists the reader routes the
+ * target like a page; a language pack that still needs installing is reported there.
+ */
+export function pdfTargetBlocked(
+  targetLanguage: string,
+  builtInTranslatorAvailable: boolean,
+): boolean {
+  return isChromeOnlyLanguage(targetLanguage) && !builtInTranslatorAvailable;
 }
 
 /**

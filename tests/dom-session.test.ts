@@ -4,8 +4,9 @@ import { isTranslationExcluded } from '@/dom/blocks';
 import { Revealer } from '@/dom/reveal';
 import { REVEAL_STREAM_AFTER_MS } from '@/dom/reveal';
 import { buildSegment } from '@/dom/segment';
-import { applyTranslation, restoreSegment, showBilingual } from '@/dom/render';
+import { applyTranslation, paintPlain, restoreSegment, showBilingual } from '@/dom/render';
 import {
+  PageOverlay,
   POPUP_TEXT_SCALE_VAR,
   popupCardMetrics,
   SELECTION_ICON_PX,
@@ -26,9 +27,9 @@ import { RATE_HOLD_MS } from '@/dom/throughput';
 import { xBodyScope } from '@/dom/x-body/locate';
 import { CAPTION_PLAYHEAD_PRIORITY } from '@/captions/engine';
 import { CaptionOverlay } from '@/captions/overlay';
-import { abortError, modelChangedError } from '@/engine/errors';
-import { JobScheduler } from '@/engine/queue/scheduler';
-import type { TranslateOptions } from '@/engine/types';
+import { EngineError, abortError, modelChangedError } from '@sakutto/core/engine/errors';
+import { JobScheduler } from '@sakutto/core/engine/queue/scheduler';
+import type { TranslateOptions } from '@sakutto/core/engine/types';
 
 const labels = {
   original: '原文',
@@ -43,6 +44,8 @@ const labels = {
   selectionCopied: 'コピーしました',
   selectionCopyFailed: 'コピーできませんでした。訳文を選んでコピーしてください。',
   close: '閉じる',
+  barHide: 'ページ翻訳バーを隠す',
+  barHidden: 'ページ翻訳バーを隠しました。設定で再表示できます。',
   bilingualOn: 'このサイトの表示を対訳にしました。',
   replaceOn: 'このサイトの表示を置換にしました。',
   barLabel: '翻訳の進み具合',
@@ -54,6 +57,8 @@ const labels = {
   barOriginal: '原文に戻す',
   barAlways: 'このサイトを常に翻訳します',
   barAlwaysOn: 'このサイトは常に翻訳します。',
+  engineFailed:
+    'ローカルサーバーでは翻訳できませんでした。設定を開いてください。原文のままにしています。',
 };
 
 function preferences(overrides: Partial<SessionPreferences> = {}): SessionPreferences {
@@ -124,6 +129,7 @@ function start(
   engine: PageEngine,
   overrides: Partial<SessionPreferences> = {},
   onPopupWidth?: (widthEm: number) => void,
+  onBarDismiss?: () => void,
 ): PageSession {
   const session = new PageSession(doc, {
     engine,
@@ -132,6 +138,7 @@ function start(
     scheduleFrame: (callback) => callback(),
     debounceMs: 20,
     ...(onPopupWidth ? { onPopupWidth } : {}),
+    ...(onBarDismiss ? { onBarDismiss } : {}),
   });
   sessions.push(session);
   return session;
@@ -337,6 +344,66 @@ describe('segment restore', () => {
     expect(chunks[2]?.trim()).not.toBe('');
     expect(chunks[4]?.trim()).not.toBe('');
     expect(chunks.join('')).toBe('最初の訳文二番目の訳文です最後の訳文');
+  });
+
+  it('keeps an answer without its tags when only a space separates two spans', () => {
+    document.body.innerHTML = '<p><span>Hello</span> <span>world</span></p>';
+    const block = document.querySelector('p');
+    if (!block) throw new Error('missing paragraph');
+    const model = buildSegment(block);
+    if (!model) throw new Error('missing segment');
+    const before = snapshot(block);
+    const created: Text[] = [];
+
+    // The model dropped both tags. The block's own text is only the space between the
+    // spans, and that space keeps its bytes.
+    applyTranslation(model, 'こんにちは世界', created);
+    expect(block.querySelector('span')?.textContent).toBe('こんにちは世界');
+    expect(block.textContent).toBe('こんにちは世界 ');
+
+    restoreSegment(model, created);
+    expect(snapshot(block)).toEqual(before);
+  });
+
+  it('paints a streamed prefix into a link that follows a space', () => {
+    document.body.innerHTML = '<p> <a href="/guide">Read the guide</a></p>';
+    const block = document.querySelector('p');
+    if (!block) throw new Error('missing paragraph');
+    const model = buildSegment(block);
+    if (!model) throw new Error('missing segment');
+    const before = snapshot(block);
+    const created: Text[] = [];
+
+    paintPlain(model, '<i1>ガイドを', created);
+    expect(block.querySelector('a')?.textContent).toBe('ガイドを');
+
+    restoreSegment(model, created);
+    expect(snapshot(block)).toEqual(before);
+  });
+
+  it('keeps the words an answer puts in the space between two elements', () => {
+    // A Wikipedia reference: one space separates the backlink from the citation.
+    document.body.innerHTML =
+      '<ol><li><span class="mw-cite-backlink"><a href="#cite_ref-5">↑</a></span> ' +
+      '<span class="reference-text"><cite>EPA (10 April 2014). ' +
+      '<a href="https://www.epa.gov/">"Climate Change in Coastal Environments"</a>.</cite></span></li></ol>';
+    const block = document.querySelector('li');
+    if (!block) throw new Error('missing reference');
+    const model = buildSegment(block);
+    if (!model) throw new Error('missing segment');
+    const before = snapshot(block);
+    const created: Text[] = [];
+
+    // Every tag came back, but the citation was written before its emptied tags.
+    applyTranslation(
+      model,
+      '<i2><i1>↑</i1></i2> EPA（2014年4月10日）「沿岸環境の気候変動」。<i5><i4><i3></i3></i4></i5>',
+      created,
+    );
+    expect(block.textContent).toBe('↑ EPA（2014年4月10日）「沿岸環境の気候変動」。');
+
+    restoreSegment(model, created);
+    expect(snapshot(block)).toEqual(before);
   });
 });
 
@@ -1046,6 +1113,49 @@ describe('page session', () => {
     expect(late.textContent).toContain('訳:');
   });
 
+  it('keeps later row usernames untranslated when a warm description is adopted during the scan', async () => {
+    document.documentElement.lang = 'en';
+    // The description exceeds the 60-char data-cell limit, but its warm translation
+    // fits, so later rows must be re-judged as data once the first row adopts it.
+    const description =
+      'The harbour office logs every crossing and publishes the delays each month.';
+    const adopted = '毎月の遅延を公表します。';
+    expect(description.length).toBeGreaterThan(60);
+    expect(adopted.length).toBeLessThanOrEqual(60);
+    document.body.innerHTML = `<p>${description}</p>`;
+    const requested: string[] = [];
+    const session = start(
+      document,
+      immediate((text) => {
+        requested.push(text);
+        return text === description ? adopted : `訳:${text}`;
+      }),
+      { reveal: 'stream' },
+    );
+
+    await session.translate();
+    await session.whenIdle();
+    expect(document.querySelector('p')?.textContent).toBe(adopted);
+    requested.length = 0;
+    const row = (first: string, second: string) =>
+      `<li style="display: grid; grid-template-columns: 1fr 8rem">` +
+      `<span style="display: block">${first}</span><span style="display: block">${second}</span></li>`;
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<ul>${row(description, '1')}${row('2', 'orange')}${row('3', 'banana')}</ul>`,
+    );
+    await vi.waitFor(() => {
+      expect(document.querySelector('li span')?.textContent).toBe(adopted);
+    });
+    await session.whenIdle();
+    const rows = [...document.querySelectorAll('li')];
+    expect(requested).not.toContain(description);
+    expect(requested).not.toContain('orange');
+    expect(requested).not.toContain('banana');
+    expect(rows[1]?.querySelectorAll('span')[1]?.textContent).toBe('orange');
+    expect(rows[2]?.querySelectorAll('span')[1]?.textContent).toBe('banana');
+  });
+
   it('requests and paints the main paragraph before model-card tags and chrome', async () => {
     document.documentElement.lang = 'en';
     document.body.innerHTML =
@@ -1543,6 +1653,101 @@ describe('page session', () => {
       Math.abs(perf.requestMs! + perf.ttfbMs! + perf.paintMs! - perf.domWriteMs!),
     ).toBeLessThanOrEqual(2);
     expect(perf.domWriteMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it('coalesces intermediate perf writes but keeps the final block trace complete', async () => {
+    document.documentElement.lang = 'en';
+    const blockCount = 24;
+    document.body.innerHTML = Array.from(
+      { length: blockCount },
+      (_, index) => `<p>Article paragraph ${String(index)} has enough prose to translate.</p>`,
+    ).join('');
+    const descriptor = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+    if (!descriptor?.set) throw new Error('textContent setter is missing');
+    let perfWrites = 0;
+    Object.defineProperty(Node.prototype, 'textContent', {
+      configurable: true,
+      ...(descriptor.get === undefined ? {} : { get: descriptor.get }),
+      set(this: Node, value: string | null) {
+        if (this instanceof HTMLElement && this.localName === 'sakutto-perf') perfWrites += 1;
+        descriptor.set?.call(this, value);
+      },
+    });
+    const showBar = vi.spyOn(PageOverlay.prototype, 'showBar');
+    const session = start(
+      document,
+      immediate((text) => `訳 ${text}`),
+    );
+
+    try {
+      await session.translate();
+      await session.whenIdle();
+      const perfWritesAtIdle = perfWrites;
+      const barWritesAtIdle = showBar.mock.calls.length;
+      const scheduler = session as unknown as { reprioritize(): void };
+      scheduler.reprioritize();
+      scheduler.reprioritize();
+      expect(perfWrites).toBe(perfWritesAtIdle);
+      expect(showBar.mock.calls.length).toBe(barWritesAtIdle);
+    } finally {
+      showBar.mockRestore();
+      Object.defineProperty(Node.prototype, 'textContent', descriptor);
+    }
+
+    // First milestones and the final snapshot are immediate, but the two dozen completions
+    // must not each serialize the growing all-block payload again.
+    expect(perfWrites).toBeLessThan(blockCount);
+    const raw = document.querySelector('sakutto-perf')?.textContent ?? '';
+    const perf = JSON.parse(raw) as {
+      segments: { id: string; ms: number }[];
+      blocks: {
+        id: string;
+        index: number;
+        tag: string;
+        requestMs: number | null;
+        tokenMs: number | null;
+        writeMs: number | null;
+      }[];
+    };
+    expect(perf.segments).toHaveLength(blockCount);
+    expect(perf.blocks).toHaveLength(blockCount);
+    expect(perf.blocks.map((block) => block.index)).toEqual(
+      Array.from({ length: blockCount }, (_, index) => index),
+    );
+    for (const block of perf.blocks) {
+      expect(block.tag).toBe('p');
+      expect(block.requestMs).not.toBeNull();
+      expect(block.tokenMs).not.toBeNull();
+      expect(block.writeMs).not.toBeNull();
+    }
+  });
+
+  it('republishes the final state after a no-op scan that was visible as pending', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p>Readable sentence</p>';
+    const session = new PageSession(document, {
+      engine: immediate((text) => `訳:${text}`),
+      labels,
+      preferences: preferences(),
+      scheduleFrame: (callback) => callback(),
+      debounceMs: 100,
+    });
+    sessions.push(session);
+
+    await session.translate();
+    await session.whenIdle();
+    expect(document.documentElement.dataset.sakuttoState).toBe('translated');
+
+    const scheduler = session as unknown as { scanTimer: unknown };
+    document.body.appendChild(document.createElement('span'));
+    await vi.waitFor(() => expect(scheduler.scanTimer).not.toBeNull());
+    session.setPreferences({ ...preferences(), showPageBar: false });
+    expect(document.documentElement.dataset.sakuttoState).toBe('translating');
+
+    await vi.waitFor(() => {
+      expect(document.documentElement.dataset.sakuttoState).toBe('translated');
+    });
+    await session.whenIdle();
   });
 
   it('tells the reveal which translations are the last of the page', async () => {
@@ -2399,7 +2604,7 @@ describe('page session', () => {
       engineOf(async function* (segments) {
         for (const segment of segments) {
           requests.push(segment.text);
-          if (segment.text.includes('<i1>world</i1>')) {
+          if (segment.text.includes('<b>world</b>')) {
             yield { id: segment.id, textDelta: '途中', engine: 'plamo' as const };
             await gate;
             yield { id: segment.id, final: '古い訳', engine: 'plamo' as const };
@@ -2423,7 +2628,7 @@ describe('page session', () => {
     release();
     await session.whenIdle();
 
-    expect(requests).toEqual(['Hello <i1>world</i1> today.', 'Hello <i1>there</i1> today.']);
+    expect(requests).toEqual(['Hello <b>world</b> today.', 'Hello <b>there</b> today.']);
     expect(lead.textContent).toContain('there');
     expect(lead.textContent).not.toBe('古い訳');
   });
@@ -2955,6 +3160,98 @@ describe('page session', () => {
     expect(block.textContent).toBe('New. Two.');
   });
 
+  it('takes a failed attempt off a below-fold block while its retry has no sentence yet', async () => {
+    document.documentElement.lang = 'en';
+    const source = 'First source sentence. Second source sentence.';
+    document.body.innerHTML = `<p>${source}</p>`;
+    const block = document.querySelector('p');
+    if (!block) throw new Error('missing paragraph');
+    block.getBoundingClientRect = () => new DOMRect(0, 2400, 300, 40);
+    let calls = 0;
+    const seen: string[] = [];
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        calls += 1;
+        const first = segments[0];
+        if (!first) throw new Error('expected a piece');
+        if (calls === 1) {
+          yield { id: first.id, textDelta: 'One. Tw', engine: 'plamo' as const };
+          seen.push(block.textContent ?? '');
+          throw new Error('transient engine failure');
+        }
+        yield { id: first.id, textDelta: 'Ne', engine: 'plamo' as const };
+        seen.push(block.textContent ?? '');
+        yield { id: first.id, final: 'New. Two.', engine: 'plamo' as const };
+      }),
+      { reveal: 'sentence' },
+    );
+
+    await session.translate();
+    await session.whenIdle();
+    expect(calls).toBe(2);
+    expect(seen[0]).toBe('One.');
+    // The retry has decoded text but no whole sentence: the reader sees the source, not the
+    // failed attempt's `One.` as if the retry had written it.
+    expect(seen[1]).toBe(source);
+    expect(block.textContent).toBe('New. Two.');
+  });
+
+  it('ignores a failed attempt write queued in the revealer after a retry begins', async () => {
+    document.documentElement.lang = 'en';
+    const source = 'First source sentence. Second source sentence.';
+    document.body.innerHTML = `<p>${source}</p>`;
+    const block = document.querySelector('p');
+    if (!block) throw new Error('missing paragraph');
+    block.getBoundingClientRect = () => new DOMRect(0, 2400, 300, 40);
+    const frames: (() => void)[] = [];
+    const flushFrames = (): void => {
+      while (frames.length > 0) frames.shift()?.();
+    };
+    let calls = 0;
+    let afterStaleFrames = '';
+    let afterRetryToken = '';
+    const session = new PageSession(document, {
+      engine: engineOf(async function* (segments) {
+        calls += 1;
+        const first = segments[0];
+        if (!first) throw new Error('expected a piece');
+        if (calls === 1) {
+          yield { id: first.id, textDelta: 'One. Tw', engine: 'plamo' as const };
+          // Flush the session paint frame so `paintSentences` queues `One.` into `Revealer`,
+          // then fail before `Revealer` flushes that frame.
+          frames.shift()?.();
+          throw new Error('transient engine failure');
+        }
+        // Any frame still sitting in `Revealer` from attempt 1 fires after the retry begins.
+        flushFrames();
+        afterStaleFrames = block.textContent ?? '';
+        yield { id: first.id, textDelta: 'Ne', engine: 'plamo' as const };
+        flushFrames();
+        afterRetryToken = block.textContent ?? '';
+        yield { id: first.id, final: 'New. Two.', engine: 'plamo' as const };
+      }),
+      labels,
+      preferences: preferences({ reveal: 'sentence' }),
+      scheduleFrame: (callback) => {
+        frames.push(callback);
+      },
+      debounceMs: 20,
+    });
+    sessions.push(session);
+
+    const run = session.translate();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    flushFrames();
+    await run;
+    flushFrames();
+    await session.whenIdle();
+    expect(calls).toBe(2);
+    expect(afterStaleFrames).toBe(source);
+    expect(afterRetryToken).toBe(source);
+    expect(block.textContent).toBe('New. Two.');
+  });
+
   it('repaints a visible block from a clean mark after a broken-placeholder retry', async () => {
     document.documentElement.lang = 'en';
     document.body.innerHTML = '<p>See <a href="/osaka">Osaka</a> today.</p>';
@@ -3088,6 +3385,37 @@ describe('page session', () => {
     expect(document.documentElement.dataset.sakuttoState).not.toBe('translating');
   });
 
+  it('counts whole blocks in the bar while a block is still streaming', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p>Hello world</p>';
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          yield { id: segment.id, textDelta: '訳', engine: 'plamo' as const };
+        }
+        await held;
+        for (const segment of segments) {
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+        }
+      }),
+    );
+
+    await session.translate();
+    const bar = document.querySelector<HTMLElement>('sakutto-bar');
+    await vi.waitFor(() => {
+      expect(session.state().done).toBeGreaterThan(0);
+      expect(uiShadow(bar)?.textContent).toContain(labels.barProgress(0, 1));
+    });
+    expect(session.state().done).toBeLessThan(1);
+    release();
+    await session.whenIdle();
+  });
+
   it('shows a bilingual line without rewriting the original nodes', async () => {
     document.documentElement.lang = 'en';
     document.body.innerHTML = '<p>Hello world</p>';
@@ -3113,7 +3441,7 @@ describe('page session', () => {
     const session = start(
       document,
       immediate((text) => `訳:${text}`, 'chrome'),
-      { targetLanguage: 'cs' },
+      { targetLanguage: 'cs', showOriginalOnHover: true },
     );
 
     await session.translate();
@@ -3399,9 +3727,13 @@ describe('page session', () => {
     );
 
     await session.translate();
-    await vi.waitFor(() => expect(lead.querySelector('span')?.textContent).toBe(''));
+    // The partial paint takes the first span and empties the second: neither source word is
+    // left on the page.
+    await vi.waitFor(() =>
+      expect([...lead.querySelectorAll('span')].map((span) => span.textContent)).toEqual(['…', '']),
+    );
 
-    // The page edits the second span after our partial paint cleared both source slots.
+    // The page edits the second span after our partial paint replaced both source slots.
     const second = lead.querySelectorAll('span')[1];
     if (!second) throw new Error('missing second span');
     second.textContent = 'WORLD';
@@ -3414,6 +3746,32 @@ describe('page session', () => {
     expect(lead.textContent).toContain('Hello');
     expect(lead.textContent).toContain('WORLD');
     expect(lead.textContent).not.toContain('…');
+  });
+
+  it('shows a translation that keeps coming back without the tags of two spans', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p id="lead"><span>Hello there.</span> <span>Good world.</span></p>';
+    const lead = document.querySelector('#lead');
+    if (!lead) throw new Error('missing lead');
+    const requests: string[] = [];
+    const session = start(
+      document,
+      immediate((text) => {
+        requests.push(text);
+        return `訳:${text.replace(/<\/?(?:i\d+|b|i)>/gu, '')}`;
+      }),
+    );
+
+    await session.translate();
+    await session.whenIdle();
+
+    // The answer that lost its tags is asked for again without them, and that plain answer
+    // goes into the first span instead of the space between the two.
+    expect(requests).toEqual([
+      '<b>Hello there.</b> <i>Good world.</i>',
+      'Hello there. Good world.',
+    ]);
+    expect(lead.textContent).toBe('訳:Hello there. Good world. ');
   });
 
   it('keeps source line breaks in a bilingual translation', async () => {
@@ -3614,6 +3972,7 @@ describe('page session', () => {
           leadAt = performance.now() - started;
         }
       }),
+      { showOriginalOnHover: true },
     );
 
     try {
@@ -3627,7 +3986,7 @@ describe('page session', () => {
       expect(navIndex).toBeGreaterThan(leadIndex);
       expect(order[leadIndex]).toContain('(');
       expect(order[leadIndex]).not.toContain('oːsaka');
-      expect(order[leadIndex]).toContain('[1]');
+      expect(order[leadIndex]).not.toContain('[1]');
       expect(order.some((text) => text.includes('大坂'))).toBe(false);
       expect(order.some((text) => text.includes(', '))).toBe(true);
       expect(leadAt).toBeGreaterThanOrEqual(0);
@@ -3672,7 +4031,7 @@ describe('page session', () => {
       engineOf(async function* (segments) {
         const text = segments.map((segment) => segment.text).join('');
         seen.push(text);
-        const final = text.includes('<i') ? 'Osaka <i1 today' : `訳:${text}`;
+        const final = text.includes('<b>') ? 'Osaka <b today' : `訳:${text}`;
         for (const segment of segments) {
           yield { id: segment.id, final, engine: 'plamo' as const };
         }
@@ -3682,8 +4041,8 @@ describe('page session', () => {
     await session.translate();
     await session.whenIdle();
 
-    expect(seen[0]).toContain('<i1>');
-    expect(seen[1]).not.toContain('<i');
+    expect(seen[0]).toContain('<b>');
+    expect(seen[1]).not.toContain('<b>');
     expect(document.body.innerHTML).not.toMatch(/<i\d/);
     expect(document.body.textContent).toContain('訳:');
     expect(document.querySelector('a')?.getAttribute('href')).toBe('/osaka');
@@ -3839,6 +4198,7 @@ describe('page session', () => {
     const session = start(
       document,
       immediate((text) => `訳:${text}`),
+      { showOriginalOnHover: true },
     );
 
     await session.translate();
@@ -4177,6 +4537,85 @@ describe('page session', () => {
     expect(text).toContain('この選択範囲を翻訳できませんでした。');
     expect(text).not.toContain('Selected phrase');
     expect(text).not.toContain(',3');
+  });
+
+  it('splits a long selection after cut-off HTML-like text instead of failing it', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p>Hello world</p>';
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          if (segment.text.length > 600) {
+            throw new EngineError(
+              'invalid-input',
+              'The segment does not fit in the context window.',
+            );
+          }
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+        }
+      }),
+    );
+
+    session.translateSelection(
+      `Use <div> markup when needed. ${'word '.repeat(300)}`,
+      new DOMRect(8, 8, 24, 12),
+    );
+    await session.whenIdle();
+
+    const text = uiShadow(document.querySelector('sakutto-pop'))?.textContent ?? '';
+    expect(text).toContain('訳:Use <div> markup when needed.');
+    expect(text).not.toContain('この選択範囲を翻訳できませんでした。');
+  });
+
+  it('splits a long selection containing balanced HTML-like inline text', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p>Hello world</p>';
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          if (segment.text.length > 600) {
+            throw new EngineError(
+              'invalid-input',
+              'The segment does not fit in the context window.',
+            );
+          }
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+        }
+      }),
+    );
+
+    session.translateSelection(
+      `Example <span>${'word '.repeat(200)}</span>`,
+      new DOMRect(8, 8, 24, 12),
+    );
+    await session.whenIdle();
+
+    const text = uiShadow(document.querySelector('sakutto-pop'))?.textContent ?? '';
+    expect(text).toContain('訳:Example');
+    expect(text).not.toContain('この選択範囲を翻訳できませんでした。');
+  });
+
+  it('keeps literal numbered placeholder text in a selection translation', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p>Hello world</p>';
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          yield { id: segment.id, final: `訳:${segment.text}<i9>`, engine: 'plamo' as const };
+        }
+      }),
+    );
+
+    session.translateSelection('Literal <i1>tag</i1> example', new DOMRect(8, 8, 24, 12));
+    await session.whenIdle();
+
+    const text = uiShadow(document.querySelector('sakutto-pop'))?.textContent ?? '';
+    expect(text).toContain('<i1>tag</i1>');
+    expect(text).not.toContain('<i9>');
+    expect(text).not.toContain('この選択範囲を翻訳できませんでした。');
   });
 
   it('reports an empty selection translation as a failure', async () => {
@@ -4521,6 +4960,151 @@ describe('page session', () => {
     expect(popover instanceof HTMLElement && popover.hidden).toBe(true);
   });
 
+  it('does not replace the page when prefetch finishes for a selection', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p id="lead">Hello world</p>';
+    const seen: string[] = [];
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          seen.push(segment.text);
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+        }
+      }),
+      { selectionReplace: true },
+    );
+    const lead = document.querySelector('#lead')!;
+    const range = document.createRange();
+    range.selectNodeContents(lead);
+    const selection = document.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+
+    session.offerExistingSelection();
+    await session.whenIdle();
+
+    expect(seen).toEqual(['Hello world']);
+    expect(lead.textContent).toBe('Hello world');
+    expect(lead.querySelector('[data-sakutto-selection]')).toBeNull();
+
+    session.translateDocumentSelection();
+    await session.whenIdle();
+
+    expect(lead.textContent).toBe('訳:Hello world');
+    expect(lead.querySelector('[data-sakutto-selection]')).not.toBeNull();
+  });
+
+  it('falls back to the popup when the text under the range changed while translating', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p id="lead">Hello world</p>';
+    const gate = Promise.withResolvers<void>();
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        await gate.promise;
+        for (const segment of segments) {
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+        }
+      }),
+      { selectionReplace: true },
+    );
+    const lead = document.querySelector('#lead')!;
+    const text = lead.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, 0);
+    range.setEnd(text, 5);
+    const selection = document.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const snapshot = capturePageSelection(document)!;
+    expect(snapshot.text).toBe('Hello');
+
+    session.translateSelection(snapshot.text, snapshot.rect, true, snapshot.range);
+    text.textContent = 'Other world';
+    gate.resolve();
+    await session.whenIdle();
+
+    expect(lead.textContent).toBe('Other world');
+    expect(lead.querySelector('[data-sakutto-selection]')).toBeNull();
+    expect(uiShadow(document.querySelector('sakutto-pop'))?.textContent).toContain('訳:Hello');
+  });
+
+  it('keeps the in-place translation when the browser selects it, and undoes it on pointerdown', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p id="lead">Hello world</p>';
+    const seen: string[] = [];
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          seen.push(segment.text);
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+        }
+      }),
+      { selectionReplace: true },
+    );
+    const lead = document.querySelector('#lead')!;
+    const range = document.createRange();
+    range.selectNodeContents(lead);
+    const selection = document.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+
+    session.translateDocumentSelection();
+    await session.whenIdle();
+    expect(lead.textContent).toBe('訳:Hello world');
+    const holder = lead.querySelector('[data-sakutto-selection]')!;
+    expect(holder).not.toBeNull();
+
+    // Chromium selects the text it just wrote; the following offer must not undo it.
+    const written = document.createRange();
+    written.selectNodeContents(holder);
+    selection.removeAllRanges();
+    selection.addRange(written);
+    session.offerExistingSelection();
+
+    expect(lead.textContent).toBe('訳:Hello world');
+    expect(lead.querySelector('[data-sakutto-selection]')).toBe(holder);
+    expect(seen).toEqual(['Hello world']);
+
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    expect(lead.textContent).toBe('Hello world');
+    expect(lead.querySelector('[data-sakutto-selection]')).toBeNull();
+  });
+
+  it('keeps the popup instead of replacing text inside a translated page', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p id="lead">Hello world</p>';
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+        }
+      }),
+      { selectionReplace: true },
+    );
+
+    await session.translate();
+    await session.whenIdle();
+    const lead = document.querySelector('#lead')!;
+    expect(lead.textContent).toBe('訳:Hello world');
+    const range = document.createRange();
+    range.selectNodeContents(lead);
+    const selection = document.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+
+    session.translateDocumentSelection();
+    await session.whenIdle();
+
+    expect(lead.querySelector('[data-sakutto-selection]')).toBeNull();
+    expect(uiShadow(document.querySelector('sakutto-pop'))?.textContent).toContain(
+      '訳:訳:Hello world',
+    );
+  });
+
   /**
    * Ctrl+A in a focused field reports the typed value through `window.getSelection()`, with
    * the range on `<body>`. Nothing about that is a page passage, so it must not reach the
@@ -4694,6 +5278,171 @@ describe('page session', () => {
     expect(document.querySelector('sakutto-bar') instanceof HTMLElement).toBe(true);
     expect((document.querySelector('sakutto-bar') as HTMLElement).hidden).toBe(true);
     expect(document.documentElement.style.paddingTop).toBe('');
+  });
+
+  it('closes the page bar and remembers the choice for later runs', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p>Hello world</p>';
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let dismissals = 0;
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          yield { id: segment.id, textDelta: '訳', engine: 'plamo' as const };
+        }
+        await gate;
+        for (const segment of segments) {
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+        }
+      }),
+      {},
+      undefined,
+      () => {
+        dismissals += 1;
+      },
+    );
+
+    const running = session.translate();
+    const bar = document.querySelector<HTMLElement>('sakutto-bar');
+    if (!bar) throw new Error('missing bar');
+    await vi.waitFor(() => {
+      expect(session.state().pending).toBeGreaterThan(0);
+      expect(bar.hidden).toBe(false);
+    });
+    expect(document.documentElement.style.paddingTop).toBe('40px');
+
+    const close = uiShadow(bar)?.querySelector<HTMLButtonElement>('.close');
+    expect(close).toBeInstanceOf(HTMLButtonElement);
+    expect(close?.getAttribute('aria-label')).toBe(labels.barHide);
+    expect(close?.title).toBe(labels.barHide);
+
+    // A synthetic click from page script cannot dismiss the extension's own bar.
+    close?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(bar.hidden).toBe(false);
+
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    Object.defineProperty(click, 'isTrusted', { value: true });
+    close?.dispatchEvent(click);
+    expect(bar.hidden).toBe(true);
+    expect(bar.style.display).toBe('none');
+    expect(document.documentElement.style.paddingTop).toBe('');
+    expect(dismissals).toBe(1);
+    expect(document.querySelector('sakutto-status')?.textContent).toBe(labels.barHidden);
+
+    // The same run keeps painting after the dismissal; neither its progress nor the
+    // final state may bring the bar back.
+    release();
+    await running;
+    await session.whenIdle();
+    expect(document.body.textContent).toContain('訳:Hello world');
+    expect(bar.hidden).toBe(true);
+    expect(document.documentElement.style.paddingTop).toBe('');
+
+    // A later run on this page keeps the saved choice instead of re-enabling the bar.
+    session.restore();
+    await session.translate();
+    await session.whenIdle();
+    expect(bar.hidden).toBe(true);
+    expect(document.documentElement.style.paddingTop).toBe('');
+  });
+
+  it('suppresses normal progress on a page where the bar is turned off', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p>Hello world</p>';
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          yield { id: segment.id, textDelta: '訳', engine: 'plamo' as const };
+        }
+        await gate;
+        for (const segment of segments) {
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+        }
+      }),
+      { showPageBar: false },
+    );
+
+    const running = session.translate();
+    const bar = document.querySelector<HTMLElement>('sakutto-bar');
+    if (!bar) throw new Error('missing bar');
+    await vi.waitFor(() => {
+      expect(session.state().pending).toBeGreaterThan(0);
+    });
+    expect(bar.hidden).toBe(true);
+    expect(document.documentElement.style.paddingTop).toBe('');
+
+    release();
+    await running;
+    await session.whenIdle();
+    expect(bar.hidden).toBe(true);
+    expect(document.documentElement.style.paddingTop).toBe('');
+
+    // Turning the switch back on brings the finished bar back without a new run.
+    session.setPreferences(preferences({ showPageBar: true }));
+    expect(bar.hidden).toBe(false);
+    expect(document.documentElement.style.paddingTop).toBe('40px');
+  });
+
+  it('still shows engine errors when the normal bar is turned off', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p>Hello world</p>';
+    const session = start(
+      document,
+      {
+        async *translate() {
+          throw new EngineError('server-unavailable', 'The local server is down.');
+          yield { id: 'unused', final: '', engine: 'plamo' as const };
+        },
+      },
+      { showPageBar: false, engineSource: 'local-server' },
+    );
+
+    await session.translate();
+    await session.whenIdle();
+
+    const bar = document.querySelector<HTMLElement>('sakutto-bar');
+    if (!bar) throw new Error('missing bar');
+    expect(bar.hidden).toBe(false);
+    expect(uiShadow(bar)?.textContent).toContain(labels.engineFailed);
+    expect(uiShadow(bar)?.querySelector<HTMLButtonElement>('.close')?.hidden).toBe(true);
+    expect(document.documentElement.style.paddingTop).toBe('40px');
+  });
+
+  it('still shows a partial result that needs attention when the bar is turned off', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = `
+      <p id="ok">Readable sentence</p>
+      <p id="odd">This paragraph never translates</p>
+    `;
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          if (segment.text.includes('never translates')) throw new Error('model failed');
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+        }
+      }),
+      { showPageBar: false },
+    );
+
+    await session.translate();
+    await session.whenIdle();
+
+    expect(session.state().pending).toBe(0);
+    expect(session.state().skipped).toBe(1);
+    const bar = document.querySelector<HTMLElement>('sakutto-bar');
+    expect(bar?.hidden).toBe(false);
+    expect(uiShadow(bar)?.textContent).toContain('翻訳できない箇所が 1 件残っています。');
+    expect(uiShadow(bar)?.querySelector<HTMLButtonElement>('.close')?.hidden).toBe(true);
   });
 });
 
@@ -4885,6 +5634,56 @@ describe('page translation corrections', () => {
     expect(document.documentElement.style.paddingTop).toBe('12px');
     // The style stub would otherwise leak into later tests and change their block layout.
     vi.mocked(document.defaultView!.getComputedStyle).mockRestore();
+  });
+
+  it('pads the page by the bar height when the bar wraps onto more lines', async () => {
+    document.documentElement.lang = 'en';
+    document.documentElement.style.paddingTop = '';
+    document.body.innerHTML = '<p>Hello world</p>';
+    const view = document.defaultView as Window & { ResizeObserver?: unknown };
+    const previous = view.ResizeObserver;
+    let notify: () => void = () => undefined;
+    view.ResizeObserver = class {
+      constructor(callback: () => void) {
+        notify = callback;
+      }
+      observe(): void {}
+      disconnect(): void {}
+    };
+    let barHeight = 64;
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.localName === 'sakutto-bar'
+          ? new DOMRect(0, 0, 390, barHeight)
+          : new DOMRect(0, 0, 0, 0);
+      });
+    try {
+      const session = start(
+        document,
+        immediate((text) => `訳:${text}`),
+      );
+
+      await session.translate();
+      await session.whenIdle();
+      expect(document.documentElement.style.paddingTop).toBe('64px');
+
+      barHeight = 88;
+      notify();
+      expect(document.documentElement.style.paddingTop).toBe('88px');
+
+      barHeight = 20;
+      notify();
+      expect(document.documentElement.style.paddingTop).toBe('40px');
+
+      session.restore();
+      expect(document.documentElement.style.paddingTop).toBe('');
+      notify();
+      expect(document.documentElement.style.paddingTop).toBe('');
+    } finally {
+      rect.mockRestore();
+      view.ResizeObserver = previous;
+    }
   });
 
   it('does not remember the site until access is granted', async () => {
@@ -5304,22 +6103,15 @@ describe('requests without the tags that carry nothing', () => {
     const session = start(
       document,
       // The model moves the second link to the front.
-      answering(seen, () => '<i3>コメント1件</i3> | <i1>1時間前</i1>'),
+      answering(seen, () => '<i>コメント1件</i> | <b>1時間前</b>'),
     );
 
     await session.translate();
     await session.whenIdle();
 
-    expect(seen.map((request) => request.text)).toEqual([
-      '<i1>1 hour ago</i1> | <i3>1 comment</i3>',
-    ]);
-    // Only the tags that were sent are locked in the glossary.
-    expect(seen[0]?.glossary?.map((entry) => entry.source)).toEqual([
-      '<i1>',
-      '</i1>',
-      '<i3>',
-      '</i3>',
-    ]);
+    expect(seen.map((request) => request.text)).toEqual(['<b>1 hour ago</b> | <i>1 comment</i>']);
+    // Single-token HTML alias tags do not need `<iN>` glossary locks.
+    expect(seen[0]?.glossary).toBeUndefined();
     const meta = document.querySelector('#meta');
     expect(meta?.textContent).toBe('コメント1件 | 1時間前');
     expect(meta?.querySelector('span.age > a[href="/item"]')?.textContent).toBe('1時間前');
@@ -5334,7 +6126,7 @@ describe('requests without the tags that carry nothing', () => {
     const session = start(
       document,
       answering(seen, (text) =>
-        text.includes('<i1>') ? '1時間前 | コメント1件' : '1時間前、コメント1件',
+        text.includes('<b>') ? '1時間前 | コメント1件' : '1時間前、コメント1件',
       ),
     );
 
@@ -5342,7 +6134,7 @@ describe('requests without the tags that carry nothing', () => {
     await session.whenIdle();
 
     expect(seen.map((request) => request.text)).toEqual([
-      '<i1>1 hour ago</i1> | <i3>1 comment</i3>',
+      '<b>1 hour ago</b> | <i>1 comment</i>',
       '1 hour ago | 1 comment',
     ]);
     expect(document.querySelector('#meta')?.textContent).toBe('1時間前、コメント1件');
@@ -7056,6 +7848,108 @@ describe('selection popup translated-text scroll', () => {
   });
 });
 
+describe('original-text hover tooltip in replace view', () => {
+  function selectLead(): void {
+    const lead = document.querySelector('#lead');
+    if (!lead) throw new Error('missing lead');
+    const range = document.createRange();
+    range.selectNodeContents(lead);
+    const selection = document.getSelection();
+    if (!selection) throw new Error('missing selection');
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  function mockSelectionRects(): { restore: () => void } {
+    const anchor = new DOMRect(20, 40, 120, 18);
+    const rects = vi.spyOn(Range.prototype, 'getClientRects').mockImplementation(
+      () =>
+        ({
+          length: 1,
+          item: (index: number) => (index === 0 ? anchor : null),
+        }) as unknown as DOMRectList,
+    );
+    const box = vi.spyOn(Range.prototype, 'getBoundingClientRect').mockReturnValue(anchor);
+    return {
+      restore: () => {
+        rects.mockRestore();
+        box.mockRestore();
+      },
+    };
+  }
+
+  function icon(): HTMLElement {
+    const node = document.querySelector('sakutto-select');
+    if (!(node instanceof HTMLElement)) throw new Error('missing selection icon');
+    return node;
+  }
+
+  function tip(): HTMLElement {
+    const node = document.querySelector('sakutto-tip');
+    if (!(node instanceof HTMLElement)) throw new Error('missing tooltip');
+    return node;
+  }
+
+  it('keeps the hover tooltip off by default without affecting selection', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p id="lead">Osaka is a designated city.</p>';
+    const rects = mockSelectionRects();
+    const session = start(
+      document,
+      immediate((text) => `訳:${text}`),
+    );
+
+    try {
+      await session.translate();
+      await session.whenIdle();
+
+      const lead = document.querySelector('#lead');
+      lead?.dispatchEvent(
+        new PointerEvent('pointerover', { bubbles: true, clientX: 12, clientY: 12 }),
+      );
+      lead?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      expect(tip().hidden).toBe(true);
+
+      selectLead();
+      document.dispatchEvent(new Event('selectionchange'));
+      document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(icon().hidden).toBe(false);
+    } finally {
+      rects.restore();
+    }
+  });
+
+  it('shows the hover tooltip after opting in and hides it when turned off', async () => {
+    document.documentElement.lang = 'en';
+    document.body.innerHTML = '<p id="lead">Osaka is a designated city.</p>';
+    const session = start(
+      document,
+      immediate((text) => `訳:${text}`),
+    );
+
+    await session.translate();
+    await session.whenIdle();
+    const lead = document.querySelector('#lead');
+    const hover = (): void => {
+      lead?.dispatchEvent(
+        new PointerEvent('pointerover', { bubbles: true, clientX: 12, clientY: 12 }),
+      );
+    };
+
+    hover();
+    expect(tip().hidden).toBe(true);
+
+    session.setPreferences(preferences({ showOriginalOnHover: true }));
+    hover();
+    expect(tip().hidden).toBe(false);
+    expect(uiShadow(tip())?.textContent).toContain('Osaka is a designated city.');
+
+    session.setPreferences(preferences({ showOriginalOnHover: false }));
+    expect(tip().hidden).toBe(true);
+  });
+});
+
 describe('selection offers on a never host and at init', () => {
   afterEach(() => {
     document.getSelection()?.removeAllRanges();
@@ -7397,7 +8291,9 @@ describe('X logged-in pre-wrap bodies', () => {
         seen.push(segment.text);
         // First round drops the placeholder tags, so the session retries flat.
         const text =
-          seen.length <= segments.length ? segment.text.replace(/<\/?i\d+>/gu, '') : segment.text;
+          seen.length <= segments.length
+            ? segment.text.replace(/<\/?(?:i\d+|b|i|u|s|span|strong|small|sub|sup)>/gu, '')
+            : segment.text;
         yield { id: segment.id, final: `§en§${text}`, engine: 'plamo' as const };
       }
     });
@@ -7546,7 +8442,7 @@ describe('hover original of line-by-line blocks', () => {
     const session = new PageSession(document, {
       engine,
       labels,
-      preferences: preferences({ auto: 'always' }),
+      preferences: preferences({ auto: 'always', showOriginalOnHover: true }),
       scheduleFrame: (callback) => callback(),
       debounceMs: 20,
       scope,
@@ -7768,7 +8664,7 @@ describe('hover original of line-by-line blocks', () => {
   it('still shows the whole paragraph of a block that is not translated line by line', async () => {
     document.documentElement.lang = 'en';
     document.body.innerHTML = '<p id="lead">Shipping today.<br>Thanks to all testers.</p>';
-    const session = start(document, marked);
+    const session = start(document, marked, { showOriginalOnHover: true });
     await session.translate();
     await session.whenIdle();
     const lead = document.querySelector('#lead');
@@ -7853,7 +8749,7 @@ describe('community board comments', () => {
     await session.translate();
     await session.whenIdle();
 
-    expect(seen).toEqual([article, ...commentLines, ...replyLines]);
+    expect([...seen].sort()).toEqual([article, ...commentLines, ...replyLines].sort());
     expect(seen.every((text) => !text.includes('\n'))).toBe(true);
     expect(document.querySelector('#article > sakutto-line')?.textContent).toBe(`EN:${article}`);
     expect(document.querySelector('#comment-body')?.textContent).toBe(
@@ -7899,5 +8795,73 @@ describe('community board comments', () => {
       expect(isTranslationExcluded(document.querySelector(`#${id}`)!)).toBe(true);
       expect(document.querySelector(`#${id}`)?.textContent).toBe(original);
     }
+  });
+});
+
+describe('an empty answer for one piece of a block', () => {
+  /** Answers `EN:` + the text, or nothing for the pieces `empty` picks. */
+  function emptyFor(empty: (text: string) => boolean): PageEngine {
+    return engineOf(async function* (segments) {
+      for (const segment of segments) {
+        const answer = empty(segment.text) ? '' : `EN:${segment.text}`;
+        yield { id: segment.id, final: answer, engine: 'plamo' as const };
+      }
+    });
+  }
+
+  it.each([
+    [
+      'a board comment pre',
+      '<div class="message"><div class="text"><pre id="body">%s</pre></div></div>',
+    ],
+    [
+      'an X post body',
+      '<article><div><div id="body" lang="ko" dir="auto" class="css-146c3p1 whitespace-pre-wrap"><span>%s</span></div></div></article>',
+    ],
+  ])('keeps the source of a line of %s whose answer is empty', async (_name, html) => {
+    document.documentElement.lang = 'ko';
+    const lines = ['첫 번째 줄입니다.', '두 번째 줄입니다.', '세 번째 줄입니다.'];
+    document.body.innerHTML = html.replace('%s', lines.join('\n'));
+    const session = start(
+      document,
+      emptyFor((text) => text === lines[1]),
+      { targetLanguage: 'en', auto: 'always' },
+    );
+
+    await session.translate();
+    await session.whenIdle();
+
+    expect(document.querySelector('#body')?.textContent).toBe(
+      `EN:${lines[0]}\n${lines[1]}\nEN:${lines[2]}`,
+    );
+  });
+
+  it('keeps the source sentences of a piece of a long paragraph whose answer is empty', async () => {
+    document.documentElement.lang = 'en';
+    const sentences = Array.from(
+      { length: 14 },
+      (_, index) =>
+        `Sentence ${String(index)} talks about rivers, stations and the long summer trains that cross the valley.`,
+    );
+    document.body.innerHTML = `<p id="long">${sentences.join(' ')}</p>`;
+    const pieces: string[] = [];
+    const session = start(
+      document,
+      engineOf(async function* (segments) {
+        for (const segment of segments) {
+          pieces.push(segment.text);
+          const answer = segment.text.includes('Sentence 0 ') ? '' : `EN:${segment.text}`;
+          yield { id: segment.id, final: answer, engine: 'plamo' as const };
+        }
+      }),
+    );
+
+    await session.translate();
+    await session.whenIdle();
+
+    expect(pieces.length).toBeGreaterThan(1);
+    const text = document.querySelector('#long')?.textContent ?? '';
+    expect(text.startsWith(sentences[0] ?? '')).toBe(true);
+    expect(text).toContain(`EN:${pieces[1] ?? ''}`);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { EngineError } from '@/engine/errors';
+import { EngineError } from '@sakutto/core/engine/errors';
 import { RoutingEngine, type PairSupport } from '@/engine/router';
-import type { TranslateOptions, TranslationChunk } from '@/engine/types';
+import type { TranslateOptions, TranslationChunk } from '@sakutto/core/engine/types';
 import { canonicalLanguage, isPlamoOnlyTarget } from '@/shared/languages';
 import { collectChunks, fakeEngine } from './support/fakes';
 

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BackendSelection } from '@/engine/in-browser/backend';
+import type { BackendSelection } from '@sakutto/core/engine/in-browser/backend';
 import type { LlamaRuntime } from '@/engine/in-browser/runtime';
-import type { ModelId } from '@/engine/model/catalog';
+import type { ModelId } from '@sakutto/models/catalog';
 import { EngineHost, type EngineServices } from '@/engine/offscreen/host';
-import type { TranslateOptions } from '@/engine/types';
-import type { WllamaCompletionParams } from '@/engine/wllama/module';
+import type { TranslateOptions } from '@sakutto/core/engine/types';
+import type { WllamaCompletionParams } from '@sakutto/runtime-wllama/module';
 import { EMPTY_GPU_DIAGNOSTIC } from '@/shared/gpu-diagnostic';
 import { collectChunks } from './support/fakes';
 import { deferred } from './support/ports';
@@ -270,7 +270,7 @@ describe('offscreen host after a lost GPU', () => {
     failNextCompletion(runtimeError('(ABORT) Aborted(device lost)'));
     await expect(translateHello(services)).resolves.toBe('こんにちは');
 
-    expect(loadedSlots()).toEqual([16, 16, 4, 1, 1]);
+    expect(loadedSlots()).toEqual([16, 16, 4, 1, 4]);
     expect(native.instances.at(-1)?.params['n_gpu_layers']).toBe(0);
     const status = await host.status();
     expect(status).toMatchObject({

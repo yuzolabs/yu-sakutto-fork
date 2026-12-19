@@ -14,12 +14,12 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
 import { decodePngImage, loadPairing, type Pairing } from './ocr-engine.ts';
-import type { OcrPoint } from '../../src/engine/ocr/types.ts';
+import type { OcrPoint } from '@sakutto/ocr/types';
 import { PdfSession } from '../../src/pdf/session.ts';
 import type { PageLayout } from '../../src/pdf/layout.ts';
-import { applyOcrPreprocess } from '../../src/engine/ocr/preprocess.ts';
-import { OcrPipeline } from '../../src/engine/ocr/pipeline.ts';
-import type { OcrQuad, OcrRegion, OcrResult } from '../../src/engine/ocr/types.ts';
+import { applyOcrPreprocess } from '@sakutto/ocr/preprocess';
+import { OcrPipeline } from '@sakutto/ocr/pipeline';
+import type { OcrQuad, OcrRegion, OcrResult } from '@sakutto/ocr/types';
 import { startStaticServer } from './static.ts';
 
 // The translation half of this bench uses a deterministic fake engine; some shipped modules

@@ -211,4 +211,46 @@ describe('placeholder tags a request leaves out', () => {
     expect(compactPlaceholders('<i2><i1>link</i2></i1> text', model)).toBeNull();
     expect(compactPlaceholders('<i2><i1>link</i1> text', model)).toBeNull();
   });
+
+  it('peels trailing citation superscripts and reattaches them verbatim', () => {
+    const model = segment(
+      '<p>Salt marshes are coastal ecosystems.<sup class="reference">[1]</sup><sup class="reference">[2]</sup></p>',
+    );
+    expect(model.source).toBe('Salt marshes are coastal ecosystems.<i1>[1]</i1><i2>[2]</i2>');
+    const wire = compactPlaceholders(model.source, model);
+    expect(wire?.text).toBe('Salt marshes are coastal ecosystems.');
+    expect(wire?.expand('塩性湿地は沿岸の生態系です。', WHOLE)).toBe(
+      '塩性湿地は沿岸の生態系です。<i1>[1]</i1><i2>[2]</i2>',
+    );
+    expect(wire?.expand(wire.text, WHOLE)).toBe(model.source);
+  });
+
+  it('peels a trailing citation and then unwraps a single link wrapper', () => {
+    const model = segment('<p><a href="/more">Read more</a><sup class="reference">[1]</sup></p>');
+    expect(model.source).toBe('<i1>Read more</i1><i2>[1]</i2>');
+    const wire = compactPlaceholders(model.source, model);
+    expect(wire?.text).toBe('Read more');
+    expect(wire?.expand('続きを読む', WHOLE)).toBe('<i1>続きを読む</i1><i2>[1]</i2>');
+  });
+
+  it('peels a trailing parenthesized domain sitebit and unwraps the title link', () => {
+    const model = segment(
+      '<div><a href="/a">Disk Utility needs care</a><span> (<a href="/d">eclecticlight.co</a>)</span></div>',
+    );
+    const wire = compactPlaceholders(model.source, model);
+    expect(wire?.text).toBe('Disk Utility needs care');
+    expect(wire?.expand('Disk Utility には注意が必要', WHOLE)).toBe(
+      '<i1>Disk Utility には注意が必要</i1><i3> (<i2>eclecticlight.co</i2>)</i3>',
+    );
+  });
+
+  it('maps inline tags to single-token HTML tags when aliasInlineTags is enabled', () => {
+    const model = segment('<p>Hello <a href="/w">world</a> and <em>friends</em> today.</p>');
+    const wire = compactPlaceholders(model.source, model, { aliasInlineTags: true });
+    expect(wire?.text).toBe('Hello <b>world</b> and <i>friends</i> today.');
+    expect(wire?.expand('こんにちは、<b>世界</b>と<i>友達</i>。', WHOLE)).toBe(
+      'こんにちは、<i1>世界</i1>と<i2>友達</i2>。',
+    );
+    expect(wire?.expand(wire.text, WHOLE)).toBe(model.source);
+  });
 });

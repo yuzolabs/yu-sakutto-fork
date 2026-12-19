@@ -1,6 +1,6 @@
 import { Worker as NodeWorkerThread } from 'node:worker_threads';
 
-import type { HasherWorkerResponse } from '../../src/engine/model/sha256-worker-core.ts';
+import type { HasherWorkerResponse } from '@sakutto/models/sha256-worker-core';
 
 interface WorkerUrl {
   toString(): string;

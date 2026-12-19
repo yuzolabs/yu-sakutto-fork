@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { groupLines } from '@/pdf/lines';
+import { groupLines, lineFrom } from '@/pdf/lines';
 import { layoutPage } from '@/pdf/layout';
-import { protectInlineMath, restoreInlineMath, shouldSkipInlineMath } from '@/pdf/protect';
+import {
+  protectInlineMath,
+  restoreInlineMath,
+  restoreInlineMathWithScripts,
+  shouldSkipInlineMath,
+} from '@/pdf/protect';
+import { groupScriptRuns, inlineScriptAtoms, wrapScriptRuns } from '@/pdf/inline-script';
+import { wrapText } from '@/pdf/fit';
 import { piece } from './support/pdf-pieces';
 
 /** A placeholder must stand for whole notation, never for half of an ordinary word. */
@@ -16,6 +23,184 @@ function expectSourcePreserved(
 }
 
 describe('protectInlineMath', () => {
+  it.each([
+    { sign: '+', signBaseline: 100, expected: '¹²C+¹H' },
+    { sign: '−', signBaseline: 99.2, expected: '¹²C−¹H' },
+    { sign: '−', signBaseline: 96, expected: '¹²C⁻¹H' },
+  ])(
+    'preserves the baseline of $sign next to a raised isotope number',
+    ({ sign, signBaseline, expected }) => {
+      const lines = [
+        lineFrom([
+          piece('The isotope expression is ', 40, 100, 120),
+          piece('12', 160, 96, 7, { em: 7 }),
+          piece('C', 167, 100, 7),
+          piece(sign, 174, signBaseline, 4, { em: signBaseline === 100 ? 10 : 7 }),
+          piece('1', 178, 96, 4, { em: 7 }),
+          piece('H', 182, 100, 7),
+          piece(' in the measured spectrum.', 189, 100, 140),
+        ]),
+      ];
+      const block = layoutPage(lines).blocks[0];
+      if (!block) throw new Error('expected a block');
+      const protectedText = protectInlineMath(block);
+
+      expect(restoreInlineMath(protectedText.text, protectedText.slots)).toBe(
+        `The isotope expression is ${expected} in the measured spectrum.`,
+      );
+    },
+  );
+
+  it.each([
+    { signBaseline: 97.35, digitBaseline: 96, expected: '⁻²' },
+    { signBaseline: 102.65, digitBaseline: 104, expected: '₋₂' },
+    { signBaseline: 102.65, digitBaseline: 96, expected: '−²' },
+  ])(
+    'keeps a separately positioned exponent sign at its source level ($signBaseline, $digitBaseline)',
+    ({ signBaseline, digitBaseline, expected }) => {
+      const lines = [
+        lineFrom([
+          piece('The measured fraction is 10', 40, 100, 120),
+          piece('−', 160, signBaseline, 4, { em: 7 }),
+          piece('2', 164, digitBaseline, 4, { em: 7 }),
+          piece(' in the reference sample.', 168, 100, 140),
+        ]),
+      ];
+      const block = layoutPage(lines).blocks[0];
+      if (!block) throw new Error('expected a block');
+      const protectedText = protectInlineMath(block);
+      expect(restoreInlineMath(protectedText.text, protectedText.slots)).toBe(
+        `The measured fraction is 10${expected} in the reference sample.`,
+      );
+    },
+  );
+
+  it('protects a whole mathematical call when its name and closing parenthesis share prose runs', () => {
+    const lines = groupLines([
+      piece('Proof. The space Λ', 317, 431.1, 83),
+      piece('F', 400.2, 432.6, 6, { math: true, em: 7 }),
+      piece('(', 406.8, 431.1, 4),
+      piece('L', 410.7, 431.1, 7, { math: true }),
+      piece(') is isotropic because', 417.4, 431.1, 88),
+      piece('F', 509.8, 431.1, 7, { math: true }),
+      piece('and its complement are isotropic.', 520.4, 431.1, 135),
+    ]);
+    const block = layoutPage(lines).blocks[0];
+    if (!block) throw new Error('expected a block');
+    const protectedText = protectInlineMath(block);
+    expect(protectedText.text).toBe(
+      'Proof. The space <i0> is isotropic because <i1> and its complement are isotropic.',
+    );
+    expect(protectedText.slots.map((slot) => slot.text)).toEqual(['ΛF(L)', 'F']);
+    expect(
+      restoreInlineMath('証明。空間 <i0> は <i1> と同様に等方的です。', protectedText.slots),
+    ).toBe('証明。空間 ΛF(L) は F と同様に等方的です。');
+    const restored = restoreInlineMathWithScripts('F: <i1>\n  空間 <i0>。', protectedText.slots);
+    expect(restored).not.toBeNull();
+    expect(
+      restored?.scripts.map(({ start, end, position }) => [
+        restored.text.slice(start, end),
+        position,
+      ]),
+    ).toEqual([['F', 'sub']]);
+    expect(
+      wrapScriptRuns(restored!.text, ['F: F', '空間 ΛF(L)。'], restored!.scripts)?.[1]?.map(
+        (run) => [run.text, run.script?.position],
+      ),
+    ).toEqual([
+      ['空間 Λ', undefined],
+      ['F', 'sub'],
+      ['(L)。', undefined],
+    ]);
+  });
+
+  it('shares the same advance for overlapping upper and lower indices', () => {
+    const lines = [
+      lineFrom([
+        piece('The complement ', 30, 100, 70),
+        piece('F', 100, 100, 7, { math: true }),
+        piece('i', 107, 102, 3, { math: true, em: 7 }),
+        piece('∗', 108, 96.5, 5, { math: true, em: 7 }),
+        piece(' is shown below.', 113, 100, 60),
+      ]),
+    ];
+    const block = layoutPage(lines).blocks[0];
+    if (!block) throw new Error('expected a block');
+    const protectedText = protectInlineMath(block);
+    const restored = restoreInlineMathWithScripts('補空間 <i0> を示します。', protectedText.slots);
+    expect(restored).not.toBeNull();
+    const runs = wrapScriptRuns(restored!.text, [restored!.text], restored!.scripts)?.[0] ?? [];
+    expect(
+      groupScriptRuns(runs)
+        .find((group) => group.length === 2)
+        ?.map((run) => [run.text, run.script?.position]),
+    ).toEqual([
+      ['i', 'sub'],
+      ['∗', 'super'],
+    ]);
+  });
+
+  it('keeps a base and its indices together when wrapping Japanese proof text', () => {
+    const atoms = inlineScriptAtoms('相補直線 Ei∗を選ぶ', [
+      { start: 6, end: 7, position: 'sub' },
+      { start: 7, end: 8, position: 'super', stacked: true },
+    ]);
+    if (!atoms) throw new Error('expected an unbreakable formula');
+    expect(
+      wrapText(atoms.text, 6, (value) => atoms.expand(value).length, true).map(atoms.expand),
+    ).toEqual(['相補直線', 'Ei∗を選ぶ']);
+  });
+
+  it('protects both ends of a set-builder expression as one slot', () => {
+    const lines = groupLines([
+      piece('The annihilator is', 30, 100, 74),
+      piece('{f ∈ F : ⟨f, q⟩', 108, 100, 65, { math: true }),
+      piece('= 0 for all', 176, 100, 41),
+      piece('q ∈ P}', 220, 100, 32, { math: true }),
+      piece(', and it includes', 252, 100, 70),
+      piece('g', 325, 100, 6, { math: true }),
+      piece(' in particular.', 331, 100, 55),
+    ]);
+    const block = layoutPage(lines).blocks[0];
+    if (!block) throw new Error('expected a block');
+    const protectedText = protectInlineMath(block);
+    expect(protectedText.text).toBe('The annihilator is <i0>, and it includes <i1> in particular.');
+    expect(protectedText.slots.map((slot) => slot.text)).toEqual([
+      '{f ∈ F : ⟨f, q⟩ = 0 for all q ∈ P}',
+      'g',
+    ]);
+    expectSourcePreserved(protectedText, block.text);
+  });
+
+  it.each([
+    ['F', '∗', 96.4, 7],
+    ['F ', '⋆', 99.2, 10],
+  ])(
+    'keeps a raised math star with its variable %j and preserves its script',
+    (base, star, baseline, em) => {
+      const lines = [
+        lineFrom([
+          piece('The complement is ', 30, 100, 85),
+          piece(base, 115, 100, 7, { math: true }),
+          piece(' and it is shown below.', 128, 100, 92),
+        ]),
+        lineFrom([piece(star, 122, baseline, 4, { math: true, em })]),
+        lineFrom([piece('For each choice the same identity holds.', 30, 112, 190)]),
+      ];
+      const block = layoutPage([lines[0]!]).blocks[0];
+      if (!block) throw new Error('expected a block');
+      const protectedText = protectInlineMath({ ...block, lines });
+      expect(protectedText.text).toBe(
+        'The complement is <i0> and it is shown below. For each choice the same identity holds.',
+      );
+      const restored = restoreInlineMathWithScripts('補空間は<i0>です。', protectedText.slots);
+      const translation = `補空間は${base}${star}です。`;
+      expect(restored?.text).toBe(translation);
+      const start = translation.indexOf(star);
+      expect(restored?.scripts).toEqual([{ start, end: start + 1, position: 'super' }]);
+    },
+  );
+
   it('replaces a mixed sentence’s variables with placeholders and restores them', () => {
     const lines = groupLines([
       piece('with query and key vectors ', 49, 100, 120),

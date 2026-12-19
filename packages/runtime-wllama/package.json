@@ -1,0 +1,59 @@
+{
+  "name": "@sakutto/runtime-wllama",
+  "version": "1.15.1",
+  "type": "module",
+  "description": "Browser runtime for running PLaMo GGUF models with Sakutto's patched wllama build.",
+  "keywords": [
+    "sakutto",
+    "plamo",
+    "wllama",
+    "llama.cpp",
+    "webgpu",
+    "wasm",
+    "browser",
+    "typescript"
+  ],
+  "homepage": "https://github.com/yuzolabs/yu-sakutto-fork/tree/main/packages/runtime-wllama",
+  "bugs": {
+    "url": "https://github.com/yuzolabs/yu-sakutto-fork/issues"
+  },
+  "license": "MIT",
+  "author": "jammaru",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./assets": "./src/assets.ts",
+    "./client": "./src/client.ts",
+    "./gpu-log": "./src/gpu-log.ts",
+    "./module": "./src/module.ts",
+    "./progress-timeout": "./src/progress-timeout.ts",
+    "./runtime": "./src/runtime.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./assets/*": "./dist/assets/*"
+    }
+  },
+  "dependencies": {
+    "@sakutto/core": "workspace:*"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yuzolabs/yu-sakutto-fork.git",
+    "directory": "packages/runtime-wllama"
+  }
+}

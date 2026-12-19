@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_MODEL_ID, getModel } from '@/engine/model/catalog';
+import { DEFAULT_MODEL_ID, getModel } from '@sakutto/models/catalog';
 import {
   MemorySharedFolderBucket,
   SHARED_APP_DIRECTORY,

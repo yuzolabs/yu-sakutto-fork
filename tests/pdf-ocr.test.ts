@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { OcrTier } from '@/engine/ocr/catalog';
+import type { OcrTier } from '@sakutto/models/ocr-catalog';
 import { ocrPageTimeoutMs } from '@/engine/offscreen/protocol';
-import type { ImageDataLike, OcrQuad, OcrRegion, OcrResult, ReadingLine } from '@/engine/ocr/types';
+import type { ImageDataLike, OcrQuad, OcrRegion, OcrResult, ReadingLine } from '@sakutto/ocr/types';
 import type { FigureAreas } from '@/pdf/figures';
 import { lineFrom, type TextLine, type TextPiece } from '@/pdf/lines';
 import {

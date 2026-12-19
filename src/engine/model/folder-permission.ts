@@ -1,4 +1,4 @@
-import { folderPermissionError, isFolderPermissionError } from '../errors';
+import { folderPermissionError, isFolderPermissionError } from '@sakutto/core/engine/errors';
 import { isPermissionDenied } from './file-store';
 import type { SharedFolderPermission } from './folder-status';
 import type { FolderPermission } from './shared-folder';

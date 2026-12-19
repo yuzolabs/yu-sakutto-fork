@@ -99,6 +99,76 @@ pnpm bench:pdf:arxiv --offline --ids 2609.18109v2 --page 3 --expect-pdf-sha256 f
 
 開発者は `pnpm build` 後に Chrome で拡張を再読み込みし、同じページをもう一度翻訳する。エージェントが修正前後のコミット、対象箇所の検査結果と画面での結果を Issue に追記する。開発者が登録時の完了条件と照合し、症状が解消したら完了とする。
 
+## 6. 拡張ビルドなしで修正前後の画像（Before / After）を比較する
+
+PDF レイアウトの不具合を修正している最中に、**Chrome 拡張をビルドせずに** 修正前（赤枠）と修正後（緑枠）の比較用 PNG 画像、および並列比較ページ（`diff.html`）を自動生成できる。コーディングエージェントが修正の妥当性を視覚確認したり、PR 用の証拠画像を揃えたりするときに使う。
+
+### A. 特定ページの Before / After 比較（スタブ翻訳・数秒）
+
+修正前の基準ツリー（例：`upstream/main` の worktree）を `--before-dir` に渡し、`--export-png` を付ける。複数の再現ページを一度に並べる場合は `--ids ID:PAGE,...` 形式を使う（別ディレクトリ同士を比較したい場合は `--after-dir` も指定できる）。なお、`--before-dir` に指定する基準 worktree でも事前に `pnpm install` が必要。
+
+```sh
+pnpm bench:pdf:arxiv --offline \
+  --ids 2611.31560v1:6,2609.38653v1:9 \
+  --export-png \
+  --before-dir bench/.cache/baseline-main \
+  --out-dir bench/results/arxiv/my-fix-diff
+```
+
+生成される成果物：
+
+- `index.html`: 通常のダッシュボード（上部に `Before / After 比較` へのリンクと PNG 一覧を表示）
+- `diff.html`: 差分が出たページだけを **左に Before（赤枠）・右に After（緑枠）** で並べた並列比較ページ
+- `pdfs/*-before.png` / `pdfs/*-after.png`: 変化したブロックだけに枠を描画した 2x 解像度 PNG（変化のないブロックには枠を描かない）。`--export-png` のみ指定した場合は PDF ファイルは保存しない（翻訳済み PDF ファイルも必要な場合のみ `--export-pdf` を併用する）
+
+### B. 実モデル（PLaMo 0.8B / ローカル LLM サーバー）での Before / After 比較
+
+OpenAI 互換の `/v1/completions`（PFML3 プロンプト対応）サーバーを用意すれば、`--translator local-server` を足すだけで実翻訳の Before / After 画像を生成できる。
+
+**ローカル LLM サーバーの準備方法（いずれか）**
+
+1. **LM Studio を使う場合**:
+   - モデル検索で `pfnet/plamo-3-translate-0.8b-GGUF`（推奨量子化：`plamo-3-translate-0.8b-Q4_K_M.gguf`、高精度版なら `pfnet/plamo-3-translate-2b-GGUF`）をダウンロードしてロードする。
+   - **Developer → Local Server** を起動する（既定 URL：`http://127.0.0.1:1234/v1`。別マシンの LAN アドレスを使う場合は実行時に `--allow-remote` を付ける）。
+2. **`llama-server`（llama.cpp）を使う場合**:
+   - 入手済みの GGUF ファイルを指定して起動する（例：`llama-server -m plamo-3-translate-0.8b-Q4_K_M.gguf --port 8080`、URL：`http://127.0.0.1:8080/v1`）。
+3. **接続とモデル ID の確認**:
+   - `GET http://<host>:<port>/v1/models` の応答に含まれる `data[].id`（例：`plamo-3-translate-0.8b`）を `--server-model` に指定する。
+   - コーディングエージェントは、ローカル LLM サーバーが未起動・未導入の場合に無断でソフトをインストールせず、まずユーザーに利用可能なサーバー URL の有無を確認するか、手順 A（スタブ翻訳）でレイアウト差分を確認する。
+
+```sh
+pnpm bench:pdf:arxiv --offline \
+  --ids 2611.31560v1:6,2609.38653v1:9 \
+  --translator local-server \
+  --server-url http://127.0.0.1:1234/v1 \
+  --server-model plamo-3-translate-0.8b \
+  --server-parallel 4 \
+  --export-png \
+  --before-dir bench/.cache/baseline-main \
+  --out-dir bench/results/arxiv/my-fix-real-diff
+```
+
+- 訳文は既定で `bench/.cache/arxiv-translations.jsonl` に追記保存される（`--translation-cache` で変更可）。2 回目以降は差分ブロックのみ推論するため、数秒で再生成できる。
+- `result.json` の `rules.stub` に `local-server:<model>` が記録されるため、`compareRuns` でスタブ結果と実モデル結果が誤って比較されることはない。
+
+### C. 1,069 本全論文回帰で変化ページだけ Before / After 画像を切り出す
+
+全件回帰で影響が出たページだけをまとめて視覚レビューしたい場合は、`--baseline` と `--export-changed-only` を組み合わせる。ベースラインから指標が変化したページだけを対象に前後 PNG と `diff.html` が出力される。
+
+```sh
+pnpm bench:pdf:arxiv --offline \
+  --baseline bench/results/arxiv/baseline-main/result.json \
+  --before-dir bench/.cache/baseline-main \
+  --export-png --export-changed-only \
+  --out-dir bench/results/arxiv/my-fix-full
+```
+
+### コーディングエージェント向けの確認ポイント
+
+1. 修正前後の比較では、`pdfs/*-before.png`（赤枠）と `pdfs/*-after.png`（緑枠）を実際に画像として開き、狙った不具合が解消しているか・隣接ブロックに意図しない崩れが出ていないかを目視確認する。
+2. PR の証拠として貼る画像は、可能な限り `--translator local-server`（実モデル）で生成した `*-before.png` / `*-after.png` または `diff.html` の結果を使う。
+3. 実フォントの 1px 単位のクリップや拡張 UI（オーバーレイ・マーカー）の最終確認が必要な場合は、代表ページだけ実ブラウザ（`--browser-repro` または開発ビルド）で確認する。
+
 ## 検査結果の保存先と比較条件
 
 - `index.html` は今回の検査画面、`result.json` は検査条件とページ単位の結果、`comparison.json` は比較条件・差分・比較対象外の理由を収める。途中終了時は `*.partial.ndjson` に処理済みの論文が残る。

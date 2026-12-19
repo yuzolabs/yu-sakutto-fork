@@ -146,6 +146,12 @@ export function isComposeMenuTarget(target: EventTarget | null): boolean {
   return field !== null && isComposeCandidate(field);
 }
 
+function composeFieldInDocument(doc: Document): Element | null {
+  const active = doc.activeElement;
+  const field = composeEditableRoot(focusedEditableField(active) ?? active);
+  return field && isComposeCandidate(field) ? field : null;
+}
+
 /**
  * The focused compose field across this page and same-origin frames, or `null`.
  *
@@ -154,10 +160,14 @@ export function isComposeMenuTarget(target: EventTarget | null): boolean {
  * Gmail compose iframe is found the same way a top-level textarea is.
  */
 export function focusedComposeField(root: Document): Element | null {
+  // collectDocuments visits the root first but eagerly scans every element for
+  // frames. On each input, check that same first candidate before doing the scan.
+  const local = composeFieldInDocument(root);
+  if (local) return local;
   for (const doc of collectDocuments(root)) {
-    const active = doc.activeElement;
-    const field = composeEditableRoot(focusedEditableField(active) ?? active);
-    if (field && isComposeCandidate(field)) return field;
+    if (doc === root) continue;
+    const field = composeFieldInDocument(doc);
+    if (field) return field;
   }
   return null;
 }

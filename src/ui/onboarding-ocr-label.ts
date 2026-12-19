@@ -1,5 +1,5 @@
 import type { ModelStatus } from '@/shared/engine-status';
-import { OCR_TIER_CATALOG, type OcrTier } from '@/engine/ocr/catalog';
+import { OCR_TIER_CATALOG, type OcrTier } from '@sakutto/models/ocr-catalog';
 import { t } from '@/shared/i18n';
 import { formatByteSize } from './format';
 import { downloadPercent, substituteMessageTokens } from './ocr-download';

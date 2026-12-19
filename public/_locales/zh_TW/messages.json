@@ -11,9 +11,6 @@
     "message": "本地 LLM 可翻譯您裝置上的頁面。免費，無需帳號。",
     "description": "Extension description."
   },
-  "settingsLabel": {
-    "message": "設定"
-  },
   "targetLanguageLabel": {
     "message": "轉換為"
   },
@@ -21,13 +18,13 @@
     "message": "日語語調"
   },
   "formalityPolite": {
-    "message": "Polite (です・ます)"
+    "message": "敬體 (です・ます)"
   },
   "formalityPlain": {
-    "message": "Plain (だ・である)"
+    "message": "常體 (だ・である)"
   },
   "displayLabel": {
-    "message": "閱讀風格"
+    "message": "原文的處理"
   },
   "displayReplace": {
     "message": "替換原件"
@@ -134,19 +131,13 @@
     "message": "尚無 WebGPU 報告。"
   },
   "paceLabel": {
-    "message": "預判"
+    "message": "捲動前預先翻譯"
   },
   "paceFast": {
     "message": "展望更遠的未來"
   },
   "paceQuality": {
     "message": "可見第一"
-  },
-  "paceHelp": {
-    "message": "在段落捲動至視覺化之前會先翻譯。「Look ahead further」會在頁面下方預載更多內容，因此當您捲動時，文本就已準備就緒。對於 PLaMo 支援的語言，每一行均來自 PLaMo；Chrome 的草案絕不會被使用。"
-  },
-  "paceHelpFirefox": {
-    "message": "在段落捲動至視覺化之前會先翻譯。「Look ahead further」會在頁面下方預載更多內容，因此當您捲動時，文本就已準備就緒。對於 PLaMo 支援的語言，每一行均來自 PLaMo。"
   },
   "pageRate": {
     "message": "$TOKENS$ tok/s · $SEGMENTS$ seg/s",
@@ -165,17 +156,11 @@
   "unofficialNotice": {
     "message": "非官方。與 Preferred Networks 無關。由 PLaMo 開發。"
   },
-  "optionsTitle": {
-    "message": "設定"
-  },
-  "optionsLead": {
-    "message": "選擇翻譯運作方式、管理模型並設定每個站點的行為。變更將自動儲存。"
-  },
   "privacyHeading": {
     "message": "隱私"
   },
   "privacyBody": {
-    "message": "預設情況下，此擴充功能不會將頁面文字傳送至翻譯伺服器。不提供遙測。"
+    "message": "根據預設，網頁內容和使用情況資料不會傳送到任何外部伺服器"
   },
   "privacyDestinations": {
     "message": "該擴充功能本身的需求是模型下載。它從 huggingface.co 開始，隨後依循 Hugging Face 轉向其 CDN。頁面文字不包含在內。Chrome 則自行下載其語言包。"
@@ -191,9 +176,6 @@
   },
   "licensesHeading": {
     "message": "授權"
-  },
-  "licensesBody": {
-    "message": "完整的 PLaMo Community License 以及此擴充功能的 MIT 授權條款均隨附於該擴充功能中。"
   },
   "licensePlaMoJa": {
     "message": "PLaMo 社群授權 (日文)"
@@ -211,7 +193,7 @@
     "message": "模型權重不隨附。若尚未儲存於此裝置上，則會從 Hugging Face 官方儲存庫下載。"
   },
   "openOnboarding": {
-    "message": "開放式入職培訓"
+    "message": "開啟入門導覽"
   },
   "machineTranslationNotice": {
     "message": "翻譯為由 PLaMo 產生的機器翻譯。"
@@ -250,10 +232,10 @@
     "message": "儲存在此瀏覽器中"
   },
   "onboardingStoreFolder": {
-    "message": "Use a shared model folder (Chromium browsers)"
+    "message": "使用共享模型資料夾（Chromium 瀏覽器）"
   },
   "onboardingStoreFolderHelp": {
-    "message": "For people who use Chrome, Edge, or another Chromium browser: one model copy is shared between them."
+    "message": "適合使用 Chrome、Edge 或其他 Chromium 瀏覽器的人：這些瀏覽器共用同一份模型。"
   },
   "onboardingStartFailed": {
     "message": "無法啟動設定。請再試一次。"
@@ -313,6 +295,18 @@
   },
   "selectionCopyFailed": {
     "message": "無法複製譯文。請選取並自行複製。"
+  },
+  "showOriginalOnHoverLabel": {
+    "message": "在取代檢視中將游標停留時顯示原文"
+  },
+  "showOriginalOnHoverHelp": {
+    "message": "在取代檢視中，將游標停留在已翻譯的段落上會顯示原文。關閉後閱讀時提示會保持隱藏；雙語檢視不變。"
+  },
+  "selectionReplaceLabel": {
+    "message": "在頁面內顯示所選翻譯"
+  },
+  "selectionReplaceHelp": {
+    "message": "用譯文取代所選文字，而不是開啟彈出視窗。點擊其他位置可還原原文。"
   },
   "close": {
     "message": "關閉"
@@ -435,23 +429,11 @@
   "displayNowReplace": {
     "message": "本網站已開啟替換視圖。"
   },
-  "optionsDefaultHint": {
-    "message": "這些是預設值。您翻譯的網站可以保留其自身的語言與閱讀風格。"
-  },
-  "optionsSiteLive": {
-    "message": "此處的語言與閱讀風格遵循網站規範。若網站沒有自行選擇的設定，則採用上述設定。"
-  },
   "alwaysTranslateSite": {
-    "message": "請務必翻譯本網站"
+    "message": "一律翻譯此網站"
   },
   "shortcutHeading": {
     "message": "鍵盤快速鍵"
-  },
-  "shortcutHelp": {
-    "message": "取消勾選命令即可在 Sakutto 中將其關閉。「變更快速鍵」會開啟 Chrome 的快速鍵編輯器。瀏覽器指定的按鍵即使在文字輸入框取得焦點時也能使用。如果命令顯示為「未設定」，請開啟編輯器並指定按鍵。"
-  },
-  "shortcutHelpFirefox": {
-    "message": "取消勾選命令即可在 Sakutto 中將其關閉。「變更快速鍵」會開啟 Firefox 內建的編輯器。在那裡指定的按鍵即使在文字輸入框取得焦點時也能使用。安裝或更新時，Firefox 會盡可能為從未指定過按鍵的空命令還原按鍵；你清除的按鍵會保持清除狀態。"
   },
   "shortcutChange": {
     "message": "變更快速鍵"
@@ -624,7 +606,7 @@
     }
   },
   "onboardingReadyContext": {
-    "message": "右鍵點擊頁面並選擇「翻譯此頁面」。對於已選擇的文字，請選擇「翻譯已選擇的文字」。"
+    "message": "右鍵點擊頁面並選擇「翻譯此頁面」。對於已選擇的文字，請選擇「翻譯所選文本」。"
   },
   "onboardingTry": {
     "message": "試試範例頁面"
@@ -666,6 +648,12 @@
   "modelHeading": {
     "message": "模型"
   },
+  "translationModelsHeading": {
+    "message": "翻譯"
+  },
+  "modelStorageHeading": {
+    "message": "儲存"
+  },
   "modelStandard": {
     "message": "標準 (0.8B)"
   },
@@ -694,7 +682,7 @@
     "message": "對於共用資料夾，此操作只會從此瀏覽器中移除該模型。檔案仍會保留在共用資料夾中。若要刪除檔案本身，請在檔案總管（Explorer）或 Finder 中刪除。"
   },
   "modelFolderBravePermissionHint": {
-    "message": "在 Brave 中，關閉授權分頁或重新啟動瀏覽器後，資料夾存取權限可能會失效。當瀏覽器詢問時，請選擇「每次造訪時都允許」（日文版 Chrome：「サイトアクセス時は常に許可」）。如果已允許存取但此提示仍未消失，請回到這裡重新允許一次。如果共用資料夾選擇器沒有出現，請將 brave://flags/#file-system-access-api 設為 Enabled。"
+    "message": "在 Brave 中，關閉授權分頁或重新啟動瀏覽器後，資料夾存取權限可能會失效。當瀏覽器詢問時，請選擇「每次造訪時允許」（日文版 Chrome：「サイトアクセス時は常に許可」）。如果已允許存取但此提示仍未消失，請回到這裡重新允許一次。如果共用資料夾選擇器沒有出現，請將 brave://flags/#file-system-access-api 設為 Enabled。"
   },
   "modelSelectionFallback": {
     "message": "所選模型不在此裝置上，因此 Sakutto 已改用已安裝的模型。"
@@ -716,9 +704,6 @@
   },
   "modelStorageCopyFolder": {
     "message": "從共享資料夾複製"
-  },
-  "modelStorageIntro": {
-    "message": "選擇模型的儲存位置。現有模型會隨選擇移動。"
   },
   "modelStorageFilesNote": {
     "message": "PLaMo 翻譯模型（GGUF）與端點 OCR 模型（ONNX）都會儲存在這裡。OCR 檔案放在 ocr-* 子資料夾中；若未選擇共用資料夾，兩者都會留在這個瀏覽器內。",
@@ -770,10 +755,10 @@
     "message": "按下開始後，資料夾選擇對話框會在「文件」中開啟。請建立或選擇「文件/Sakutto」；如果其他瀏覽器已有模型，請選擇現有資料夾。也可以選擇任何有寫入權限的資料夾。"
   },
   "modelFolderChoose": {
-    "message": "Choose model folder"
+    "message": "選擇模型資料夾"
   },
   "modelFolderUsing": {
-    "message": "Using the folder $NAME$.",
+    "message": "正在使用資料夾 $NAME$。",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -781,25 +766,25 @@
     }
   },
   "modelFolderPermissionNeeded": {
-    "message": "Sakutto needs permission to read the shared model folder."
+    "message": "Sakutto 需要讀取共享模型資料夾的權限。"
   },
   "modelFolderPermissionPresent": {
-    "message": "The model is already in the folder. Allow access to use it."
+    "message": "模型已在資料夾中。允許存取即可使用。"
   },
   "modelFolderPermissionGrant": {
-    "message": "Allow folder access"
+    "message": "允許存取資料夾"
   },
   "modelFolderPermissionPage": {
-    "message": "Sakutto opens a grant tab. In Edge, choose “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts); in Chrome, choose “Allow on every visit”."
+    "message": "Sakutto 會開啟一個授權分頁。在 Edge 中請選擇“Ask every time I access”（equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts）；在 Chrome 中請選擇「每次造訪時允許」。"
   },
   "modelFolderPersistentHint": {
-    "message": "當瀏覽器詢問時，請在 Chrome 中選擇「每次造訪都允許」，在 Edge 中選擇“Ask every time I access”（日文 Chrome：「サイトアクセス時は常に許可」，日文 Edge：「アクセスするたびに確認する」; equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts）。重新啟動後就不需要再點擊。"
+    "message": "當瀏覽器詢問時，請在 Chrome 中選擇「每次造訪時允許」，在 Edge 中選擇“Ask every time I access”（日文 Chrome：「サイトアクセス時は常に許可」，日文 Edge：「アクセスするたびに確認する」; equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts）。重新啟動後就不需要再點擊。"
   },
   "modelFolderPickFailed": {
-    "message": "The folder could not be selected."
+    "message": "無法選擇該資料夾。"
   },
   "modelFolderIntegrityFailed": {
-    "message": "The file $FILE$ is not the official PLaMo model, so Sakutto will not use it.",
+    "message": "檔案 $FILE$ 不是官方 PLaMo 模型，因此 Sakutto 不會使用它。",
     "placeholders": {
       "file": {
         "content": "$1"
@@ -815,28 +800,28 @@
     }
   },
   "modelFolderEnableTabTitle": {
-    "message": "Keep folder access after restart"
+    "message": "重新啟動後仍保留資料夾存取權限"
   },
   "modelFolderEnableTabBody": {
-    "message": "In Edge, choose “Ask every time I access” (equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts). In Chrome, choose “Allow on every visit” (Japanese Chrome: 「サイトアクセス時は常に許可」, Japanese Edge: 「アクセスするたびに確認する」). Either persistent choice keeps this folder allowed after restarts with no extra clicks."
+    "message": "在 Edge 中請選擇“Ask every time I access”（equivalent to Chrome’s “Allow on every visit”; despite the name, no later prompts）。在 Chrome 中請選擇「每次造訪時允許」（日文 Chrome：「サイトアクセス時は常に許可」，日文 Edge：「アクセスするたびに確認する」）。選擇其中任一長期選項後，重新啟動後此資料夾仍保持允許，不需額外點擊。"
   },
   "modelFolderEnableTabHint": {
-    "message": "A this-time-only choice lasts only until a restart. Return here to grant access again. Translation still works from the browser copy."
+    "message": "僅限這次的授權只在重新啟動前有效。重新啟動後請回到這裡再次授權。翻譯仍會使用瀏覽器中的副本繼續進行。"
   },
   "modelFolderEnableTabDone": {
-    "message": "Folder access is ready. This tab closes automatically."
+    "message": "資料夾存取已就緒。此分頁會自動關閉。"
   },
   "modelFolderEnableOneClick": {
-    "message": "Enable Sakutto"
+    "message": "啟用 Sakutto"
   },
   "modelFolderBenefitsLead": {
-    "message": "A shared folder means:"
+    "message": "使用共享資料夾："
   },
   "modelFolderBenefitShare": {
-    "message": "Other profiles and other Chromium browsers can use it right away, with no extra download."
+    "message": "其他設定檔和其他 Chromium 瀏覽器可以直接使用，不需再次下載。"
   },
   "modelFolderBenefitSpace": {
-    "message": "One copy on disk, so you save space ($SIZE$).",
+    "message": "磁碟上只有一份，節省空間（$SIZE$）。",
     "placeholders": {
       "size": {
         "content": "$1"
@@ -844,7 +829,7 @@
     }
   },
   "modelFolderBenefitKeep": {
-    "message": "The file stays if you clear this browser's data. Pick the same folder again and you skip the download."
+    "message": "清除此瀏覽器的資料後檔案仍會保留。再次選擇同一個資料夾即可省去下載。"
   },
   "highQualityOffer": {
     "message": "您可以嘗試精度更高的模型（2B，約 1.81 GB）。速度取決於此裝置。"
@@ -859,7 +844,7 @@
     "message": "術語表"
   },
   "glossaryHelp": {
-    "message": "每行寫一組「來源、翻譯」組合。選擇一個網站，僅在該網站使用此清單。"
+    "message": "每行輸入一組「原文,譯文」"
   },
   "glossaryGlobal": {
     "message": "所有網站"
@@ -876,6 +861,9 @@
   "siteRulesHeading": {
     "message": "單站翻譯"
   },
+  "githubCodeCommentsOnly": {
+    "message": "在 GitHub 檔案中只翻譯程式碼註解"
+  },
   "siteRuleAsk": {
     "message": "每次詢問"
   },
@@ -889,7 +877,7 @@
     "message": "移除"
   },
   "noSiteRules": {
-    "message": "尚未設定每個網站的設定。"
+    "message": "新增的網站會顯示在這裡"
   },
   "siteHostLabel": {
     "message": "主機名稱"
@@ -933,9 +921,6 @@
   "tierCpu4": {
     "message": "CPU (4 執行緒)"
   },
-  "tierHelp": {
-    "message": "自動選擇適合此電腦的模式。"
-  },
   "slowDeviceHint": {
     "message": "這台電腦上的 PLaMo 速度很慢。每一段文字都會以模型完成時的形式顯示。"
   },
@@ -949,10 +934,10 @@
     "message": "適用於"
   },
   "listSeparator": {
-    "message": ","
+    "message": "、"
   },
   "openTyped": {
-    "message": "翻譯打字內容"
+    "message": "翻譯輸入的文字"
   },
   "typedLead": {
     "message": "輸入或貼上文字，並使用頁面翻譯所採用的相同 PLaMo 模型進行翻譯。此資料不會離開本裝置。"
@@ -1012,7 +997,7 @@
     "message": "停止"
   },
   "typedClear": {
-    "message": "清晰"
+    "message": "清除"
   },
   "typedCopy": {
     "message": "複製"
@@ -1068,6 +1053,44 @@
     "message": "Chrome 內建的翻譯器僅涵蓋頁面上的 $LANGUAGES$；輸入的文字絕不會被傳送到該處。",
     "placeholders": {
       "languages": {
+        "content": "$1"
+      }
+    }
+  },
+  "typedModeLabel": {
+    "message": "翻譯模式"
+  },
+  "typedModeText": {
+    "message": "文字"
+  },
+  "typedPdfHeading": {
+    "message": "翻譯 PDF"
+  },
+  "typedPdfLead": {
+    "message": "在閱讀器中開啟此裝置上的 PDF。檔案會在本機讀取，頁面使用與文字相同的 PLaMo 模型翻譯。"
+  },
+  "typedPdfDrop": {
+    "message": "將 PDF 拖放到這裡，或選擇檔案。"
+  },
+  "typedPdfReading": {
+    "message": "正在準備 PDF…"
+  },
+  "typedPdfOpened": {
+    "message": "已在新閱讀器分頁中開啟。"
+  },
+  "typedPdfNotPdf": {
+    "message": "此檔案不是 PDF。請選擇 PDF 檔案。"
+  },
+  "typedPdfStoreFailed": {
+    "message": "無法為閱讀器儲存 PDF。請再試一次。"
+  },
+  "typedPdfOpenFailed": {
+    "message": "PDF 已儲存，但無法開啟閱讀器分頁。請再試一次。"
+  },
+  "typedPdfChromeOnlyUnavailable": {
+    "message": "將 PDF 翻譯為 $LANGUAGE$ 需要 Chrome 內建翻譯，但此瀏覽器未提供。請選擇其他語言。",
+    "placeholders": {
+      "language": {
         "content": "$1"
       }
     }
@@ -1206,9 +1229,6 @@
       }
     }
   },
-  "composeHelp": {
-    "message": "訊息框處於焦點時，あA 按鈕（或快捷鍵）會預覽正在輸入內容的譯文。日文草稿譯成英文（或上方所選目標語言）；其他草稿使用該目標語言。在選擇「取代」之前不會改動正文。"
-  },
   "composeTitle": {
     "message": "輸入中的翻譯"
   },
@@ -1256,28 +1276,51 @@
     }
   },
   "composeIconSetting": {
-    "message": "在訊息框上顯示 あA 按鈕"
+    "message": "在輸入框中顯示翻譯按鈕"
   },
-  "composeIconSettingHelp": {
-    "message": "隱藏按鈕後，快捷鍵和右鍵選單仍然可用。"
+  "composeHowToWatch": {
+    "message": "觀看使用方式"
+  },
+  "composeIconDialogTitle": {
+    "message": "在所有網站上啟用"
+  },
+  "composeIconDialogOnHeading": {
+    "message": "開啟後"
+  },
+  "composeIconDialogOnItems": {
+    "message": "選取輸入框即會出現翻譯按鈕\n選取文字即會出現選取翻譯按鈕\n將網站加入自動翻譯時不需逐一網站授權"
+  },
+  "composeIconDialogOffHeading": {
+    "message": "維持關閉時"
+  },
+  "composeIconDialogOffItems": {
+    "message": "每次開啟頁面都需要用快速鍵或右鍵選單呼叫"
+  },
+  "composeIconDialogNote": {
+    "message": "瀏覽器會要求存取所有網站的權限。"
+  },
+  "composeIconDialogEnable": {
+    "message": "啟用"
+  },
+  "composeIconDialogCancel": {
+    "message": "取消"
   },
   "composeTargetSetting": {
-    "message": "輸入時翻譯的目標語言"
+    "message": "所寫內容的翻譯語言"
   },
   "composeTargetAuto": {
-    "message": "自動（日語草稿譯成語言對的另一側，其餘譯成頁面目標語言）"
-  },
-  "composeTargetSettingHelp": {
-    "message": "在預覽中選擇的語言會記在這裡。"
+    "message": "自動（$PAIR$）",
+    "placeholders": {
+      "pair": {
+        "content": "$1"
+      }
+    }
   },
   "composeTargetLabel": {
     "message": "目標"
   },
   "composeInstantSetting": {
-    "message": "按一次快捷鍵即翻譯並取代"
-  },
-  "composeInstantSettingHelp": {
-    "message": "不顯示預覽：按一次快捷鍵翻譯草稿並取代。仍可復原。"
+    "message": "不預覽直接取代"
   },
   "composeNeedSetup": {
     "message": "PLaMo 尚未就緒。請開啟設定以同意授權並下載模型。"
@@ -1320,10 +1363,7 @@
     "message": "自動"
   },
   "composePlacementSetting": {
-    "message": "輸入時翻譯列位置"
-  },
-  "composePlacementSettingHelp": {
-    "message": "所有網站的預設值。拖曳列左側的 ⋮⋮ 即可在本頁任意位置停放。⋯ 選單也可以只覆蓋目前網站。"
+    "message": "翻譯列位置"
   },
   "composePlacementAbove": {
     "message": "輸入框上方"
@@ -1353,7 +1393,7 @@
     "message": "拖曳即可把列放到任意位置"
   },
   "engineFirefoxSingleThread": {
-    "message": "Firefox extension pages cannot use wasm threads, so CPU translation uses one thread."
+    "message": "Firefox 的擴充功能頁面無法使用 wasm 執行緒，因此 CPU 翻譯只使用一個執行緒。"
   },
   "engineLinuxWebGpuHintUnsupported": {
     "message": "Linux 上的 Chrome 通常需要在 chrome://flags/#enable-unsafe-webgpu 中啟用 WebGPU 和 Vulkan 功能，然後重新啟動 Chrome。在此期間將使用 CPU 翻譯。"
@@ -1362,7 +1402,7 @@
     "message": "WebGPU 已啟用，但找不到可用的 GPU 介面卡。GPU 翻譯需要 shader-f16，請檢查驅動程式和 Vulkan 支援，例如在 chrome://gpu 中查看。在此期間將使用 CPU 翻譯。"
   },
   "tierCpu1": {
-    "message": "CPU (1 thread)"
+    "message": "CPU (1 執行緒)"
   },
   "runtimeLocalServer": {
     "message": "本機伺服器（實驗性）"
@@ -1375,9 +1415,6 @@
   },
   "engineSourceLocalServer": {
     "message": "本機伺服器（實驗性）"
-  },
-  "engineSourceHelp": {
-    "message": "預設是此裝置上的內建引擎。"
   },
   "localServerUrlLabel": {
     "message": "伺服器 URL"
@@ -1409,6 +1446,9 @@
   "localServerPresetLmStudio": {
     "message": "LM Studio"
   },
+  "localServerPresetOllama": {
+    "message": "Ollama"
+  },
   "localServerPresetHelp": {
     "message": "預設只填入 URL。"
   },
@@ -1419,13 +1459,21 @@
     "message": "瀏覽器未允許存取此位址。"
   },
   "localServerHelp": {
-    "message": "將 Sakutto 的提示送到這台電腦上的 OpenAI 相容伺服器，例如 mlx_lm.server 或 LM Studio。"
+    "message": "將 Sakutto 的提示送到這台電腦上的 OpenAI 相容伺服器，例如 mlx_lm.server、LM Studio 或 Ollama。"
   },
   "localServerUnreachable": {
     "message": "無法連到本機伺服器。請開啟設定並確認它正在執行。"
   },
   "localServerModelMissing": {
     "message": "伺服器沒有符合的模型。請載入模型或在設定中選擇。"
+  },
+  "localServerOllamaOrigins": {
+    "message": "Ollama 拒絕了此瀏覽器擴充功能的 Origin。請設定 OLLAMA_ORIGINS=$ORIGIN$，重新啟動 Ollama 後再試。",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
   },
   "localServerTimeout": {
     "message": "本機伺服器逾時。已保留原文。"
@@ -1443,13 +1491,13 @@
     "message": "你在該伺服器載入的其他模型授權由你負責。PLaMo 權重仍適用 PLaMo Community License。"
   },
   "localServerParallelLabel": {
-    "message": "Concurrent requests"
+    "message": "同時請求數"
   },
   "localServerParallelHelp": {
-    "message": "How many completions the server may run at once (1–16). The page keeps extra requests ready so a finished slot is not left idle."
+    "message": "伺服器可同時執行的補全數（1–16）。預設值為 8。頁面會預先準備額外的請求，避免空出的槽位閒置。"
   },
   "localServerTestOkUnlisted": {
-    "message": "Connected. Completions work. The server listed no models — keep the model name you typed; it was not verified from /v1/models."
+    "message": "已連線。Completions 可以使用。伺服器沒有列出任何模型，將沿用你輸入的模型名稱；該名稱未經 /v1/models 驗證。"
   },
   "localServerExperimental": {
     "message": "實驗性功能：不保證翻譯準確。結果可能與內建引擎不同，並可能出現誤譯。"
@@ -1476,7 +1524,7 @@
     "message": "可以在設定中開啟實驗性的本機伺服器。那時正文只會送到你設定的位址，並且不保證準確。"
   },
   "localServerUrlHelp": {
-    "message": "mlx_lm.server 預設連接埠是 8080，LM Studio 預設連接埠是 1234。"
+    "message": "mlx_lm.server 預設連接埠是 8080，LM Studio 是 1234，Ollama 是 11434。"
   },
   "localServerModelHelp": {
     "message": "該伺服器上已載入的模型名稱。"
@@ -1490,9 +1538,6 @@
   "videoCaptionsSetting": {
     "message": "翻譯影片字幕"
   },
-  "videoCaptionsSettingHelp": {
-    "message": "開啟後，會在裝置上即時翻譯已有字幕的 YouTube（含直播）與 X 影片。打開此設定時，Chrome 會要求存取這些網站。沒有字幕的影片不會顯示任何內容。無法可靠翻譯的一行會保留原文。"
-  },
   "videoCaptionsDisplayLabel": {
     "message": "字幕顯示"
   },
@@ -1501,9 +1546,6 @@
   },
   "videoCaptionsReplace": {
     "message": "只顯示譯文"
-  },
-  "videoCaptionsDisplayHelp": {
-    "message": "保留原文便於學習，也更容易發現誤譯。"
   },
   "videoCaptionsLabel": {
     "message": "翻譯字幕"
@@ -1530,67 +1572,61 @@
     "message": "未獲准存取 x.com，因此 X 貼文翻譯維持關閉。"
   },
   "videoCaptionsShowOriginalSetting": {
-    "message": "顯示原文行"
+    "message": "同時顯示原字幕"
   },
   "videoCaptionsOriginalToggleSetting": {
-    "message": "在播放器上顯示「隱藏原文」按鈕"
-  },
-  "videoCaptionsOriginalToggleHelp": {
-    "message": "關閉後按鈕不會出現在影片上。仍可在此頁面切換原文與譯文。"
+    "message": "在播放器上顯示原字幕按鈕"
   },
   "videoCaptionsSizeLabel": {
     "message": "字幕大小"
   },
-  "videoCaptionsSizeHelp": {
-    "message": "大小會隨播放器變化，包括全螢幕與劇院模式。拖曳滑桿可預覽。"
-  },
   "translationPopupSizeLabel": {
     "message": "翻譯彈窗文字大小"
   },
-  "translationPopupSizeHelp": {
-    "message": "調整懸停、選取和撰寫翻譯彈窗中的文字大小。影片字幕使用個別的字幕大小設定。"
+  "settingsPageBar": {
+    "message": "顯示頁面翻譯列"
+  },
+  "settingsPageBarDescription": {
+    "message": "關閉後，一般進度和完成訊息會保持隱藏。需要注意的錯誤仍會顯示。"
+  },
+  "pageBarHide": {
+    "message": "隱藏頁面翻譯列"
+  },
+  "pageBarHidden": {
+    "message": "頁面翻譯列已隱藏。您可以在設定中重新顯示。"
   },
   "translationRevealLabel": {
     "message": "頁面譯文的顯示方式"
   },
-  "translationRevealHelp": {
-    "message": "按句選項為預設選項：每句翻譯完成後立即顯示，並在結束前保持該段高度不變。耗時較長的段落會邊翻譯邊顯示，雙語顯示時譯文行會隨每句譯文逐漸加長。段落替換選項會保留段落原文，直到譯文完成，再以一個簡短的動畫一次替換，翻譯過程中頁面不會跳動。"
-  },
   "translationRevealSmooth": {
-    "message": "段落翻譯完成後一次替換"
+    "message": "逐段"
   },
   "translationRevealSentence": {
-    "message": "每句翻譯完成後立即顯示"
+    "message": "逐句"
   },
   "translationRevealStream": {
-    "message": "邊翻譯邊顯示（與以往相同）"
+    "message": "邊譯邊顯示"
   },
   "plainTextLineBreaksLabel": {
-    "message": "譯文中的換行"
-  },
-  "plainTextLineBreaksHelp": {
-    "message": "貼上的文件、OCR 文字與書籍摘錄常在句子中間斷行。翻譯時會把這些斷行接起來，只有句尾、標題與空行會作為換行反映在譯文中。最後一個選項還會在文字輸入框標出每一處換行（句子中間的換行顯示為 ↵），方便你在翻譯前發現並修正。網頁翻譯不受影響。"
+    "message": "貼上文字的換行"
   },
   "plainTextLineBreaksNone": {
-    "message": "不額外換行（預設）"
+    "message": "不換行"
   },
   "plainTextLineBreaksKeep": {
     "message": "段落之間換行"
   },
   "plainTextLineBreaksBlank": {
-    "message": "在原文換行的位置，譯文換行兩次（插入空行）"
+    "message": "段落之間空一行"
   },
   "plainTextLineBreaksWider": {
-    "message": "譯文按段落換行，並在輸入框中標出原文換行"
+    "message": "段落之間換行並標出換行處"
   },
   "typedSourceBreakLegend": {
     "message": "↵ 表示句子中間的換行；細線表示譯文中保留的換行。"
   },
   "videoCaptionsCustomSitesLabel": {
-    "message": "自訂字幕網站"
-  },
-  "videoCaptionsCustomSitesHelp": {
-    "message": "新增 YouTube 或 X 以外的網域。僅當網站以 HTML5 影片軌道、WebVTT 或可見字幕元素提供字幕時才會翻譯。只用自訂圖形繪製字幕的網站不受支援。新增時會要求該網域的存取權限。"
+    "message": "其他影片網站"
   },
   "videoCaptionsCustomHostPlaceholder": {
     "message": "example.com"
@@ -1612,9 +1648,6 @@
   },
   "videoCaptionsPositionReset": {
     "message": "重設位置"
-  },
-  "videoCaptionsPositionHelp": {
-    "message": "長按譯文字幕即可在播放器內拖曳。YouTube 與 X 會分別記住位置，全螢幕與劇院模式也會保持。此按鈕會把字幕放回播放器底部。"
   },
   "pdfOverflow": {
     "message": "有 $COUNT$ 處無法排進頁面。打開標記即可閱讀譯文。",
@@ -1671,13 +1704,10 @@
     "message": "郵件翻譯需要存取郵件網站的權限。"
   },
   "settingsGmailBanner": {
-    "message": "為 Gmail 郵件提供翻譯"
-  },
-  "settingsGmailBannerHelp": {
-    "message": "開啟後，打開以其他語言撰寫的 Gmail 郵件時，內文上方會顯示一個小提示。只有點擊後才會翻譯郵件。Sakutto 需要存取 mail.google.com 的權限；請在彈出視窗或網站清單中授予。"
+    "message": "翻譯 Gmail 和 Outlook 郵件"
   },
   "gmailBannerTranslated": {
-    "message": "Translated: $SOURCE$ → $TARGET$",
+    "message": "已翻譯：$SOURCE$ → $TARGET$",
     "placeholders": {
       "source": {
         "content": "$1"
@@ -1688,13 +1718,13 @@
     }
   },
   "gmailBannerShowTranslation": {
-    "message": "Show translation"
+    "message": "顯示譯文"
   },
   "gmailBannerMenu": {
-    "message": "Translation settings"
+    "message": "翻譯設定"
   },
   "gmailBannerTranslateNow": {
-    "message": "Translate $LANG$",
+    "message": "翻譯$LANG$",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1702,7 +1732,7 @@
     }
   },
   "gmailBannerAlwaysTranslate": {
-    "message": "Always translate $LANG$",
+    "message": "一律翻譯$LANG$",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1710,7 +1740,7 @@
     }
   },
   "gmailBannerNeverTranslate": {
-    "message": "Never translate $LANG$",
+    "message": "一律不翻譯$LANG$",
     "placeholders": {
       "lang": {
         "content": "$1"
@@ -1718,28 +1748,22 @@
     }
   },
   "settingsGmailAutoLangs": {
-    "message": "Always translate these languages"
+    "message": "一律翻譯這些語言"
   },
   "settingsGmailNeverLangs": {
-    "message": "Never translate these languages"
-  },
-  "settingsGmailNoAutoLangs": {
-    "message": "No languages set to always translate."
-  },
-  "settingsGmailNoNeverLangs": {
-    "message": "No languages set to never translate."
+    "message": "一律不翻譯這些語言"
   },
   "settingsGmailClearLangs": {
-    "message": "Clear"
+    "message": "清除全部"
   },
   "settingsGmailRemoveLang": {
-    "message": "Remove"
+    "message": "移除"
   },
   "allSitesSetting": {
-    "message": "讓 Sakutto 在頁面開啟後立即可用（建議）"
+    "message": "在所有網站上啟用 Sakutto（建議）"
   },
   "allSitesSettingHelp": {
-    "message": "Sakutto 起初只保留盡可能弱的權限，因此此開關關閉時，每個網頁都要先用過一次 Sakutto 圖示、右鍵選單或鍵盤快速鍵，劃詞翻譯按鈕和頁面內快速鍵才會生效。想要更順暢的體驗，建議開啟。只需允許一次對所有網站的存取，任何頁面一開啟就能立即使用。YouTube 字幕翻譯和郵件翻譯提示條也無須逐個網站個別授權即可使用。翻譯仍只在裝置上進行，隨時關閉此開關即可撤銷該存取。"
+    "message": "開啟後，任何頁面開啟即可使用選取文字翻譯"
   },
   "allSitesPermissionDenied": {
     "message": "未授予所有網站的存取權，此設定維持關閉。"
@@ -1771,16 +1795,8 @@
     "description": "Label for the high-accuracy PP-OCR tier."
   },
   "ocrModelsHeading": {
-    "message": "裝置端 OCR",
+    "message": "文字辨識（OCR）",
     "description": "Heading for PP-OCR model management."
-  },
-  "ocrModelsDescription": {
-    "message": "PP-OCRv6 會在此裝置上辨識掃描版 PDFs 和圖片中的文字。選擇級別會下載相應的偵測模型和辨識模型。",
-    "description": "Explanation of OCR tiers and downloads."
-  },
-  "ocrTierSwitchHint": {
-    "message": "切換級別會下載所選模型。其他級別的模型會保留在此裝置上，直到你將其刪除。",
-    "description": "Explains tier switching and old model cleanup."
   },
   "onboardingOcrNote": {
     "message": "還會下載用於掃描版 PDFs 和圖片的標準裝置端 OCR 模型（$SIZE$）。",
@@ -1900,5 +1916,71 @@
   "onboardingOcrReady": {
     "message": "OCR 模型：已在此裝置上下載",
     "description": "OCR line of the onboarding download status, shown when the OCR model is already stored."
+  },
+  "privacyNetworkHeading": {
+    "message": "網路連線與資料去向"
+  },
+  "modelSharedFolderHeading": {
+    "message": "共用資料夾的運作方式"
+  },
+  "optionsNavLabel": {
+    "message": "目錄"
+  },
+  "optionsNavTranslate": {
+    "message": "翻譯"
+  },
+  "optionsNavSites": {
+    "message": "網站"
+  },
+  "optionsNavCompose": {
+    "message": "輸入框翻譯"
+  },
+  "optionsNavMail": {
+    "message": "郵件"
+  },
+  "optionsNavCaptions": {
+    "message": "影片字幕"
+  },
+  "optionsNavAbout": {
+    "message": "關於 Sakutto"
+  },
+  "siteRuleAutoLabel": {
+    "message": "自動翻譯"
+  },
+  "cacheLabel": {
+    "message": "翻譯快取"
+  },
+  "videoCaptionsPositionLabel": {
+    "message": "字幕位置"
+  },
+  "optionsNavMedia": {
+    "message": "郵件和影片"
+  },
+  "optionsShortcutKeys": {
+    "message": "按鍵指派"
+  },
+  "optionsModelMissing": {
+    "message": "下載模型即可開始翻譯"
+  },
+  "optionsOpenModels": {
+    "message": "下載模型"
+  },
+  "optionsFolderHint": {
+    "message": "出現詢問時，請在 Chrome 中選擇「每次造訪都允許」\n在 Edge 中，請選擇「Ask every time I access」（之後會自動允許）"
+  },
+  "optionsNavTyped": {
+    "message": "文字翻譯"
+  },
+  "optionsOnboardingLabel": {
+    "message": "入門指南"
+  },
+  "optionsPopupPreviewKicker": {
+    "message": "翻譯"
+  },
+  "optionsPopupPreviewBody": {
+    "message": "這是翻譯彈出視窗的預覽。"
+  },
+  "optionsOpen": {
+    "message": "開啟"
   }
 }

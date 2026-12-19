@@ -9,6 +9,8 @@ import { protectInlineMath } from '../../../src/pdf/protect.ts';
 import { stubExpand } from '../../../src/pdf/stub.ts';
 import { measure } from '../../../tests/support/pdf-pieces.ts';
 import { errorText, RULES, type Finding, type PageResult } from './model.ts';
+import type { AnalyzedPdfPage } from './export-pdf.ts';
+import type { ArxivTranslator } from './translate.ts';
 
 type Pdfjs = {
   version: string;
@@ -44,7 +46,12 @@ function exposedSourceLines(
   return count;
 }
 
-export async function createAnalyzer(root: string) {
+export interface AnalyzerOptions {
+  translator?: ArxivTranslator;
+  collectPlaced?: boolean;
+}
+
+export async function createAnalyzer(root: string, options: AnalyzerOptions = {}) {
   const require = createRequire(join(root, 'package.json'));
   const pdfjsPath = require.resolve('pdfjs-dist/legacy/build/pdf.mjs');
   const assets = join(dirname(pdfjsPath), '..', '..');
@@ -68,6 +75,7 @@ export async function createAnalyzer(root: string) {
 
   return {
     version: pdfjs.version,
+    coverPaintLayout,
     async analyze(bytes: Uint8Array, maxPages: number, requestedPage: number | null) {
       const task = pdfjs.getDocument({
         data: new Uint8Array(bytes),
@@ -81,6 +89,7 @@ export async function createAnalyzer(root: string) {
       try {
         const document = await task.promise;
         const pages: PageResult[] = [];
+        const placedPages: AnalyzedPdfPage[] = [];
         for (
           let page = requestedPage ?? 1;
           page <= (requestedPage ?? Math.min(document.numPages, maxPages));
@@ -90,9 +99,15 @@ export async function createAnalyzer(root: string) {
             const extracted = await extractPage(await document.getPage(page), page - 1, pdfjs.OPS);
             const { width, height, lines, figures } = extracted;
             const layout = layoutPage(lines, figures, { width, height, index: page - 1 });
+            const translations = options.translator
+              ? await options.translator.translateBlocks(layout.blocks)
+              : null;
             const placed = placePage({
               layout,
-              translationOf: (block) => stubExpand(block.text, RULES.expansion),
+              translationOf: (block) =>
+                translations
+                  ? (translations.get(block) ?? '')
+                  : stubExpand(block.text, RULES.expansion),
               target: RULES.target,
               measure: (_block, text, size) => measure(text, size),
               pageWidth: width,
@@ -101,11 +116,23 @@ export async function createAnalyzer(root: string) {
             const metrics = pageMetrics(layout, placed, { x: 0, y: 0, width, height });
             metrics.uncoveredSourceLines = exposedSourceLines(placed, width, coverPaintLayout);
             pages.push({ page, metrics, findings: inspectPage(layout, placed, metrics) });
+            if (options.collectPlaced) {
+              placedPages.push({
+                pageIndex: page - 1,
+                pageWidth: width,
+                pageHeight: height,
+                placed,
+              });
+            }
           } catch (error) {
             pages.push({ page, error: errorText(error) });
           }
         }
-        return { pages, numPages: document.numPages };
+        return {
+          pages,
+          numPages: document.numPages,
+          ...(options.collectPlaced ? { placedPages } : {}),
+        };
       } finally {
         await task.destroy();
       }

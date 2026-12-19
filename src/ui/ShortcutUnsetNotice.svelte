@@ -19,13 +19,20 @@
 
 {#if visible}
   <aside class="notice" data-sakutto="shortcut-unset-notice" role="status">
-    <span>{t('shortcutUnsetNotice')}</span>
-    <button type="button" data-sakutto="open-shortcut-settings" onclick={openEditor}>
+    <div class="notice-text">
+      <span>{t('shortcutUnsetNotice')}</span>
+      {#if openFailed}
+        <span class="error" role="alert">{t('errorAction')}</span>
+      {/if}
+    </div>
+    <button
+      class="button secondary"
+      type="button"
+      data-sakutto="open-shortcut-settings"
+      onclick={openEditor}
+    >
       {t('shortcutOpenSettings')}
     </button>
-    {#if openFailed}
-      <span class="error" role="alert">{t('errorAction')}</span>
-    {/if}
   </aside>
 {/if}
 
@@ -34,28 +41,17 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
-    color: var(--muted);
-    font-size: 11px;
-    line-height: 1.4;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    min-height: 48px;
+    padding: 6px 20px;
+    color: var(--opt-text, var(--text));
+    font-size: 13px;
+    line-height: 20px;
   }
 
-  button {
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--accent, #0e7490);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
-  }
-
-  button:focus-visible {
-    outline: 2px solid var(--accent, #0e7490);
-    outline-offset: 2px;
-  }
-
-  .error {
-    color: var(--error, #b42318);
+  .notice-text {
+    display: grid;
+    gap: 2px;
   }
 </style>

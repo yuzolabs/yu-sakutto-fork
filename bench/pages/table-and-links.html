@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Harbor Operations Service Directory</title>
+    <style>
+      body {
+        margin: 0;
+        font:
+          15px/1.5 -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        color: #1b1e23;
+        background: #fafbfc;
+      }
+      header {
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+        padding: 14px 24px;
+        background: #fff;
+        border-bottom: 1px solid #d8dee4;
+      }
+      header a {
+        color: #0969da;
+        text-decoration: none;
+        font-weight: 500;
+      }
+      main {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 1.75rem;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: #fff;
+        border: 1px solid #d8dee4;
+      }
+      th,
+      td {
+        padding: 9px 12px;
+        border-bottom: 1px solid #e6ebf1;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: #f6f8fa;
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+      .badge {
+        display: inline-block;
+        padding: 2px 7px;
+        border-radius: 10px;
+        background: #eef4ff;
+        color: #1d4ed8;
+        font-size: 12px;
+      }
+      code {
+        background: #f1f5f9;
+        padding: 1px 4px;
+        border-radius: 3px;
+        font-size: 13px;
+      }
+      footer {
+        margin-top: 24px;
+        color: #57606a;
+        font-size: 13px;
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong data-bench="ui" data-bench-id="tbl-ui-1">PortGrid</strong>
+      <a data-bench="ui" data-bench-id="tbl-ui-2" href="#overview">Overview</a>
+      <a data-bench="ui" data-bench-id="tbl-ui-3" href="#docs">Docs</a>
+      <a data-bench="ui" data-bench-id="tbl-ui-4" href="#api">API</a>
+      <a data-bench="ui" data-bench-id="tbl-ui-5" href="#guides">Guides</a>
+      <a data-bench="ui" data-bench-id="tbl-ui-6" href="#status">Status</a>
+      <a data-bench="ui" data-bench-id="tbl-ui-7" href="#benchmarks">Benchmarks</a>
+      <a data-bench="ui" data-bench-id="tbl-ui-8" href="#changelog">Changelog</a>
+      <a data-bench="ui" data-bench-id="tbl-ui-9" href="#support">Support</a>
+      <a data-bench="ui" data-bench-id="tbl-ui-10" href="#community">Community</a>
+      <a data-bench="ui" data-bench-id="tbl-ui-11" href="#faq">FAQ</a>
+    </header>
+    <main>
+      <h1 data-bench="heading" data-bench-id="tbl-heading-12">
+        Harbor Operations Service Directory
+      </h1>
+      <p data-bench="prose" data-bench-id="tbl-prose-13">
+        This directory lists active maritime dispatch services, their current release status, and
+        quick links to technical documentation. Short single-word labels and dense table cells
+        exercise both batching overhead and single-word translation accuracy.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th data-bench="ui" data-bench-id="tbl-ui-14">Service</th>
+            <th data-bench="ui" data-bench-id="tbl-ui-15">Status</th>
+            <th data-bench="ui" data-bench-id="tbl-ui-16">Summary</th>
+            <th data-bench="ui" data-bench-id="tbl-ui-17">Links</th>
+            <th data-bench="ui" data-bench-id="tbl-ui-18">Freshness</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-19"><a href="#mod-0">Harbor Ledger 1</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-20"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-21">
+              Schedules coastal freight ferries and records tidal berth windows. Applies to
+              <strong>North Basin</strong> operations under <code>v1.0</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-22">
+              <a href="#doc-0">Read guide</a> · <a href="#ref-0">API</a> ·
+              <a href="#note-0">Notes</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-23">Updated 2 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-24"><a href="#mod-1">Signal Relay 2</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-25"><span class="badge">Beta</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-26">
+              Forwards weather buoy telemetry across intermittent harbor links. Applies to
+              <strong>East Channel</strong> operations under <code>v2.1</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-27">
+              <a href="#doc-1">Open spec</a> · <a href="#ref-1">Docs</a> ·
+              <a href="#note-1">Logs</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-28">Updated 3 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-29"><a href="#mod-2">Tide Forecast 3</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-30"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-31">
+              Combines astronomical tables with local barometric pressure readings. Applies to
+              <strong>Outer Breakwater</strong> operations under <code>v3.2</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-32">
+              <a href="#doc-2">View chart</a> · <a href="#ref-2">API</a> ·
+              <a href="#note-2">Archive</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-33">Updated 4 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-34"><a href="#mod-3">Pier Queue 4</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-35"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-36">
+              Tracks loading cranes, truck bays, and cold-storage handoff slots. Applies to
+              <strong>South Terminal</strong> operations under <code>v4.3</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-37">
+              <a href="#doc-3">Inspect</a> · <a href="#ref-3">Docs</a> ·
+              <a href="#note-3">Status</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-38">Updated 5 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-39"><a href="#mod-4">Fog Beacon 5</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-40">
+              <span class="badge">Experimental</span>
+            </td>
+            <td data-bench="prose" data-bench-id="tbl-prose-41">
+              Adjusts optical range warnings when coastal visibility drops quickly. Applies to
+              <strong>North Basin</strong> operations under <code>v1.4</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-42">
+              <a href="#doc-4">Review</a> · <a href="#ref-4">Notes</a> · <a href="#note-4">FAQ</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-43">Updated 6 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-44"><a href="#mod-5">Pilot Dispatch 6</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-45"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-46">
+              Assigns licensed harbor pilots to incoming bulk carriers and tankers. Applies to
+              <strong>East Channel</strong> operations under <code>v2.5</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-47">
+              <a href="#doc-5">Schedule</a> · <a href="#ref-5">API</a> · <a href="#note-5">Help</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-48">Updated 7 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-49"><a href="#mod-6">Ballast Audit 7</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-50"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-51">
+              Verifies water-exchange certificates before vessels enter inner basins. Applies to
+              <strong>Outer Breakwater</strong> operations under <code>v3.6</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-52">
+              <a href="#doc-6">Policy</a> · <a href="#ref-6">Docs</a> · <a href="#note-6">Check</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-53">Updated 8 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-54"><a href="#mod-7">Dredge Planner 8</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-55"><span class="badge">Beta</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-56">
+              Maps silt accumulation along channel markers after winter storms. Applies to
+              <strong>South Terminal</strong> operations under <code>v4.7</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-57">
+              <a href="#doc-7">Map view</a> · <a href="#ref-7">Notes</a> ·
+              <a href="#note-7">Data</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-58">Updated 9 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-59"><a href="#mod-8">Shore Power 9</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-60"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-61">
+              Meters dockside electrical hookups so berthed ships can cut engines. Applies to
+              <strong>North Basin</strong> operations under <code>v1.8</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-62">
+              <a href="#doc-8">Tariffs</a> · <a href="#ref-8">API</a> · <a href="#note-8">Status</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-63">Updated 10 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-64">
+              <a href="#mod-9">Customs Bridge 10</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-65"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-66">
+              Cross-checks manifest summaries against container seal inspections. Applies to
+              <strong>East Channel</strong> operations under <code>v2.9</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-67">
+              <a href="#doc-9">Manual</a> · <a href="#ref-9">Docs</a> · <a href="#note-9">Rules</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-68">Updated 11 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-69">
+              <a href="#mod-10">Harbor Ledger 11</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-70"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-71">
+              Schedules coastal freight ferries and records tidal berth windows. Applies to
+              <strong>Outer Breakwater</strong> operations under <code>v3.0</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-72">
+              <a href="#doc-10">Read guide</a> · <a href="#ref-10">API</a> ·
+              <a href="#note-10">Notes</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-73">Updated 12 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-74"><a href="#mod-11">Signal Relay 12</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-75"><span class="badge">Beta</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-76">
+              Forwards weather buoy telemetry across intermittent harbor links. Applies to
+              <strong>South Terminal</strong> operations under <code>v4.1</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-77">
+              <a href="#doc-11">Open spec</a> · <a href="#ref-11">Docs</a> ·
+              <a href="#note-11">Logs</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-78">Updated 13 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-79">
+              <a href="#mod-12">Tide Forecast 13</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-80"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-81">
+              Combines astronomical tables with local barometric pressure readings. Applies to
+              <strong>North Basin</strong> operations under <code>v1.2</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-82">
+              <a href="#doc-12">View chart</a> · <a href="#ref-12">API</a> ·
+              <a href="#note-12">Archive</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-83">Updated 14 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-84"><a href="#mod-13">Pier Queue 14</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-85"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-86">
+              Tracks loading cranes, truck bays, and cold-storage handoff slots. Applies to
+              <strong>East Channel</strong> operations under <code>v2.3</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-87">
+              <a href="#doc-13">Inspect</a> · <a href="#ref-13">Docs</a> ·
+              <a href="#note-13">Status</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-88">Updated 15 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-89"><a href="#mod-14">Fog Beacon 15</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-90">
+              <span class="badge">Experimental</span>
+            </td>
+            <td data-bench="prose" data-bench-id="tbl-prose-91">
+              Adjusts optical range warnings when coastal visibility drops quickly. Applies to
+              <strong>Outer Breakwater</strong> operations under <code>v3.4</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-92">
+              <a href="#doc-14">Review</a> · <a href="#ref-14">Notes</a> ·
+              <a href="#note-14">FAQ</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-93">Updated 16 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-94">
+              <a href="#mod-15">Pilot Dispatch 16</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-95"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-96">
+              Assigns licensed harbor pilots to incoming bulk carriers and tankers. Applies to
+              <strong>South Terminal</strong> operations under <code>v4.5</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-97">
+              <a href="#doc-15">Schedule</a> · <a href="#ref-15">API</a> ·
+              <a href="#note-15">Help</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-98">Updated 17 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-99">
+              <a href="#mod-16">Ballast Audit 17</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-100"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-101">
+              Verifies water-exchange certificates before vessels enter inner basins. Applies to
+              <strong>North Basin</strong> operations under <code>v1.6</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-102">
+              <a href="#doc-16">Policy</a> · <a href="#ref-16">Docs</a> ·
+              <a href="#note-16">Check</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-103">Updated 18 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-104">
+              <a href="#mod-17">Dredge Planner 18</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-105"><span class="badge">Beta</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-106">
+              Maps silt accumulation along channel markers after winter storms. Applies to
+              <strong>East Channel</strong> operations under <code>v2.7</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-107">
+              <a href="#doc-17">Map view</a> · <a href="#ref-17">Notes</a> ·
+              <a href="#note-17">Data</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-108">Updated 19 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-109"><a href="#mod-18">Shore Power 19</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-110"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-111">
+              Meters dockside electrical hookups so berthed ships can cut engines. Applies to
+              <strong>Outer Breakwater</strong> operations under <code>v3.8</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-112">
+              <a href="#doc-18">Tariffs</a> · <a href="#ref-18">API</a> ·
+              <a href="#note-18">Status</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-113">Updated 20 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-114">
+              <a href="#mod-19">Customs Bridge 20</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-115"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-116">
+              Cross-checks manifest summaries against container seal inspections. Applies to
+              <strong>South Terminal</strong> operations under <code>v4.9</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-117">
+              <a href="#doc-19">Manual</a> · <a href="#ref-19">Docs</a> ·
+              <a href="#note-19">Rules</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-118">Updated 21 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-119">
+              <a href="#mod-20">Harbor Ledger 21</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-120"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-121">
+              Schedules coastal freight ferries and records tidal berth windows. Applies to
+              <strong>North Basin</strong> operations under <code>v1.0</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-122">
+              <a href="#doc-20">Read guide</a> · <a href="#ref-20">API</a> ·
+              <a href="#note-20">Notes</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-123">Updated 22 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-124">
+              <a href="#mod-21">Signal Relay 22</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-125"><span class="badge">Beta</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-126">
+              Forwards weather buoy telemetry across intermittent harbor links. Applies to
+              <strong>East Channel</strong> operations under <code>v2.1</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-127">
+              <a href="#doc-21">Open spec</a> · <a href="#ref-21">Docs</a> ·
+              <a href="#note-21">Logs</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-128">Updated 23 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-129">
+              <a href="#mod-22">Tide Forecast 23</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-130"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-131">
+              Combines astronomical tables with local barometric pressure readings. Applies to
+              <strong>Outer Breakwater</strong> operations under <code>v3.2</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-132">
+              <a href="#doc-22">View chart</a> · <a href="#ref-22">API</a> ·
+              <a href="#note-22">Archive</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-133">Updated 24 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-134"><a href="#mod-23">Pier Queue 24</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-135"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-136">
+              Tracks loading cranes, truck bays, and cold-storage handoff slots. Applies to
+              <strong>South Terminal</strong> operations under <code>v4.3</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-137">
+              <a href="#doc-23">Inspect</a> · <a href="#ref-23">Docs</a> ·
+              <a href="#note-23">Status</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-138">Updated 25 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-139"><a href="#mod-24">Fog Beacon 25</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-140">
+              <span class="badge">Experimental</span>
+            </td>
+            <td data-bench="prose" data-bench-id="tbl-prose-141">
+              Adjusts optical range warnings when coastal visibility drops quickly. Applies to
+              <strong>North Basin</strong> operations under <code>v1.4</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-142">
+              <a href="#doc-24">Review</a> · <a href="#ref-24">Notes</a> ·
+              <a href="#note-24">FAQ</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-143">Updated 26 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-144">
+              <a href="#mod-25">Pilot Dispatch 26</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-145"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-146">
+              Assigns licensed harbor pilots to incoming bulk carriers and tankers. Applies to
+              <strong>East Channel</strong> operations under <code>v2.5</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-147">
+              <a href="#doc-25">Schedule</a> · <a href="#ref-25">API</a> ·
+              <a href="#note-25">Help</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-148">Updated 2 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-149">
+              <a href="#mod-26">Ballast Audit 27</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-150"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-151">
+              Verifies water-exchange certificates before vessels enter inner basins. Applies to
+              <strong>Outer Breakwater</strong> operations under <code>v3.6</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-152">
+              <a href="#doc-26">Policy</a> · <a href="#ref-26">Docs</a> ·
+              <a href="#note-26">Check</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-153">Updated 3 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-154">
+              <a href="#mod-27">Dredge Planner 28</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-155"><span class="badge">Beta</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-156">
+              Maps silt accumulation along channel markers after winter storms. Applies to
+              <strong>South Terminal</strong> operations under <code>v4.7</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-157">
+              <a href="#doc-27">Map view</a> · <a href="#ref-27">Notes</a> ·
+              <a href="#note-27">Data</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-158">Updated 4 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-159"><a href="#mod-28">Shore Power 29</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-160"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-161">
+              Meters dockside electrical hookups so berthed ships can cut engines. Applies to
+              <strong>North Basin</strong> operations under <code>v1.8</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-162">
+              <a href="#doc-28">Tariffs</a> · <a href="#ref-28">API</a> ·
+              <a href="#note-28">Status</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-163">Updated 5 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-164">
+              <a href="#mod-29">Customs Bridge 30</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-165"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-166">
+              Cross-checks manifest summaries against container seal inspections. Applies to
+              <strong>East Channel</strong> operations under <code>v2.9</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-167">
+              <a href="#doc-29">Manual</a> · <a href="#ref-29">Docs</a> ·
+              <a href="#note-29">Rules</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-168">Updated 6 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-169">
+              <a href="#mod-30">Harbor Ledger 31</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-170"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-171">
+              Schedules coastal freight ferries and records tidal berth windows. Applies to
+              <strong>Outer Breakwater</strong> operations under <code>v3.0</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-172">
+              <a href="#doc-30">Read guide</a> · <a href="#ref-30">API</a> ·
+              <a href="#note-30">Notes</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-173">Updated 7 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-174">
+              <a href="#mod-31">Signal Relay 32</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-175"><span class="badge">Beta</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-176">
+              Forwards weather buoy telemetry across intermittent harbor links. Applies to
+              <strong>South Terminal</strong> operations under <code>v4.1</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-177">
+              <a href="#doc-31">Open spec</a> · <a href="#ref-31">Docs</a> ·
+              <a href="#note-31">Logs</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-178">Updated 8 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-179">
+              <a href="#mod-32">Tide Forecast 33</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-180"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-181">
+              Combines astronomical tables with local barometric pressure readings. Applies to
+              <strong>North Basin</strong> operations under <code>v1.2</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-182">
+              <a href="#doc-32">View chart</a> · <a href="#ref-32">API</a> ·
+              <a href="#note-32">Archive</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-183">Updated 9 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-184"><a href="#mod-33">Pier Queue 34</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-185"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-186">
+              Tracks loading cranes, truck bays, and cold-storage handoff slots. Applies to
+              <strong>East Channel</strong> operations under <code>v2.3</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-187">
+              <a href="#doc-33">Inspect</a> · <a href="#ref-33">Docs</a> ·
+              <a href="#note-33">Status</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-188">Updated 10 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-189"><a href="#mod-34">Fog Beacon 35</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-190">
+              <span class="badge">Experimental</span>
+            </td>
+            <td data-bench="prose" data-bench-id="tbl-prose-191">
+              Adjusts optical range warnings when coastal visibility drops quickly. Applies to
+              <strong>Outer Breakwater</strong> operations under <code>v3.4</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-192">
+              <a href="#doc-34">Review</a> · <a href="#ref-34">Notes</a> ·
+              <a href="#note-34">FAQ</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-193">Updated 11 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-194">
+              <a href="#mod-35">Pilot Dispatch 36</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-195"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-196">
+              Assigns licensed harbor pilots to incoming bulk carriers and tankers. Applies to
+              <strong>South Terminal</strong> operations under <code>v4.5</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-197">
+              <a href="#doc-35">Schedule</a> · <a href="#ref-35">API</a> ·
+              <a href="#note-35">Help</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-198">Updated 12 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-199">
+              <a href="#mod-36">Ballast Audit 37</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-200"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-201">
+              Verifies water-exchange certificates before vessels enter inner basins. Applies to
+              <strong>North Basin</strong> operations under <code>v1.6</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-202">
+              <a href="#doc-36">Policy</a> · <a href="#ref-36">Docs</a> ·
+              <a href="#note-36">Check</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-203">Updated 13 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-204">
+              <a href="#mod-37">Dredge Planner 38</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-205"><span class="badge">Beta</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-206">
+              Maps silt accumulation along channel markers after winter storms. Applies to
+              <strong>East Channel</strong> operations under <code>v2.7</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-207">
+              <a href="#doc-37">Map view</a> · <a href="#ref-37">Notes</a> ·
+              <a href="#note-37">Data</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-208">Updated 14 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-209"><a href="#mod-38">Shore Power 39</a></td>
+            <td data-bench="ui" data-bench-id="tbl-ui-210"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-211">
+              Meters dockside electrical hookups so berthed ships can cut engines. Applies to
+              <strong>Outer Breakwater</strong> operations under <code>v3.8</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-212">
+              <a href="#doc-38">Tariffs</a> · <a href="#ref-38">API</a> ·
+              <a href="#note-38">Status</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-213">Updated 15 days ago</td>
+          </tr>
+          <tr>
+            <td data-bench="ui" data-bench-id="tbl-ui-214">
+              <a href="#mod-39">Customs Bridge 40</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-215"><span class="badge">Stable</span></td>
+            <td data-bench="prose" data-bench-id="tbl-prose-216">
+              Cross-checks manifest summaries against container seal inspections. Applies to
+              <strong>South Terminal</strong> operations under <code>v4.9</code> rules.
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-217">
+              <a href="#doc-39">Manual</a> · <a href="#ref-39">Docs</a> ·
+              <a href="#note-39">Rules</a>
+            </td>
+            <td data-bench="ui" data-bench-id="tbl-ui-218">Updated 16 days ago</td>
+          </tr>
+        </tbody>
+      </table>
+      <footer>
+        <a data-bench="ui" data-bench-id="tbl-ui-219" href="#terms">Terms</a>
+        <a data-bench="ui" data-bench-id="tbl-ui-220" href="#privacy">Privacy</a>
+        <a data-bench="ui" data-bench-id="tbl-ui-221" href="#security">Security</a>
+        <a data-bench="ui" data-bench-id="tbl-ui-222" href="#docs">Docs</a>
+        <a data-bench="ui" data-bench-id="tbl-ui-223" href="#contact">Contact</a>
+      </footer>
+    </main>
+  </body>
+</html>

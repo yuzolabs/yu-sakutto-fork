@@ -1,5 +1,5 @@
-import { isModelChangedError } from '@/engine/errors';
-import type { GlossaryEntry, TranslateOptions } from '@/engine/types';
+import { isModelChangedError } from '@sakutto/core/engine/errors';
+import type { GlossaryEntry, TranslateOptions } from '@sakutto/core/engine/types';
 import {
   canonicalLanguage,
   isTargetLanguage,
@@ -31,6 +31,7 @@ import {
   type TypedReadiness,
 } from '@/shared/typed-translation';
 import { collectDocuments, focusedEditableField } from './blocks';
+import { FrameWindowListener } from './frame-windows';
 import {
   collapseComposeCaret,
   composeEditableRoot,
@@ -219,8 +220,10 @@ const PANEL_STYLE = `
 }
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 2px 6px;
   min-width: 0;
 }
 .chip {
@@ -257,11 +260,9 @@ const PANEL_STYLE = `
   font-size: 16px;
 }
 .hint {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  flex: 1 1 0;
+  min-width: 5.5em;
+  overflow-wrap: anywhere;
   color: #5b6675;
   font-size: 11px;
 }
@@ -296,6 +297,8 @@ const PANEL_STYLE = `
 .card.dark .handle:hover, .card.dark .handle:focus-visible { background: rgb(255 255 255 / 10%); }
 .handle:active { cursor: grabbing; }
 button.more {
+  /* The leading controls stay on the left when the hint and buttons wrap below them. */
+  margin-inline-end: auto;
   padding: 0;
   width: 22px;
   height: 22px;
@@ -1312,7 +1315,10 @@ export class ComposeController {
   private readonly onFollowSettings: (() => void) | undefined;
   private readonly onFreePoint: ((point: ComposeFreePoint | null) => void) | undefined;
   private readonly boundDocs = new Set<Document>();
-  private readonly boundWindows = new Set<Window>();
+  // Window capture runs before a page that stopPropagation()s on its editor.
+  private readonly keyWindows = new FrameWindowListener('keydown', (event) => {
+    this.onKeyDown(event);
+  });
   private prefs: ComposePreferences;
   private labels: ComposeLabels;
   private field: Element | null = null;
@@ -1332,7 +1338,9 @@ export class ComposeController {
   private lastShortcutAt = 0;
   private lastDraftLen = 0;
   private replaceWhenReady = false;
+  private destroyed = false;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private blurTimer: ReturnType<typeof setTimeout> | null = null;
   private request: AbortController | null = null;
   private generation = 0;
   private scrollFrame = 0;
@@ -1456,13 +1464,22 @@ export class ComposeController {
   }
 
   destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
     this.abort();
     this.clearDebounce();
+    if (this.blurTimer !== null) {
+      clearTimeout(this.blurTimer);
+      this.blurTimer = null;
+    }
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     this.draftObserver?.disconnect();
     this.draftObserver = null;
-    if (this.scrollFrame !== 0) this.doc.defaultView?.cancelAnimationFrame(this.scrollFrame);
+    if (this.scrollFrame !== 0) {
+      this.doc.defaultView?.cancelAnimationFrame(this.scrollFrame);
+      this.scrollFrame = 0;
+    }
     this.overlay.destroy();
     for (const doc of this.boundDocs) {
       doc.removeEventListener('focusin', this.onFocusIn, true);
@@ -1473,22 +1490,15 @@ export class ComposeController {
       doc.removeEventListener('compositionend', this.onCompositionEnd, true);
     }
     this.boundDocs.clear();
-    for (const view of this.boundWindows) {
-      view.removeEventListener('keydown', this.onKeyDown, true);
-    }
-    this.boundWindows.clear();
+    this.keyWindows.clear();
     this.doc.defaultView?.removeEventListener('scroll', this.onScroll, true);
     this.doc.defaultView?.removeEventListener('resize', this.onScroll);
   }
 
   private bindDocuments(): void {
-    for (const doc of collectDocuments(this.doc)) {
-      const view = doc.defaultView;
-      if (view && !this.boundWindows.has(view)) {
-        // Window capture runs before a page that stopPropagation()s on its editor.
-        view.addEventListener('keydown', this.onKeyDown, true);
-        this.boundWindows.add(view);
-      }
+    const documents = collectDocuments(this.doc);
+    this.keyWindows.sync(documents);
+    for (const doc of documents) {
       if (this.boundDocs.has(doc)) continue;
       doc.addEventListener('focusin', this.onFocusIn, true);
       doc.addEventListener('focusout', this.onFocusOut, true);
@@ -1560,9 +1570,13 @@ export class ComposeController {
   }
 
   private handleBlur(event: Event): void {
+    if (this.destroyed) return;
     const next = event instanceof FocusEvent ? event.relatedTarget : null;
     if (next instanceof Node && this.overlay.contains(next)) return;
-    window.setTimeout(() => {
+    if (this.blurTimer !== null) clearTimeout(this.blurTimer);
+    this.blurTimer = setTimeout(() => {
+      this.blurTimer = null;
+      if (this.destroyed) return;
       this.syncIcon();
     }, 50);
   }
@@ -2000,6 +2014,7 @@ export class ComposeController {
         priority: 0,
         signal,
         eager: true,
+        preempt: true,
         ...(this.prefs.glossary && this.prefs.glossary.length > 0
           ? { glossary: this.prefs.glossary }
           : {}),

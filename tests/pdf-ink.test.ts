@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { HINTING_WRAP } from '@/pdf/fit';
 import { DEFAULT_PAINT_SCALE, HINTING_GROWTH, HINTING_PAD_PX, coverPaintWidth } from '@/pdf/place';
-import { coverInkOverflowPx, coverStyle } from '@/pdf/render';
+import { PdfReader } from '@/pdf/reader';
+import { COVER_INK_MIN_SCALE, coverInkOverflowPx, coverStyle } from '@/pdf/render';
 
 describe('cover ink overflow', () => {
   it('reports zero when Chromium scrollWidth does not exceed the cover', () => {
@@ -34,5 +35,27 @@ describe('cover ink overflow', () => {
     document.body.append(node);
     expect(coverInkOverflowPx(node)).toBe(0);
     node.remove();
+  });
+
+  it('stops shrinking a clipped cover at 75% of its fitted size', () => {
+    const node = document.createElement('div');
+    Object.defineProperty(node, 'clientWidth', { value: 100 });
+    Object.defineProperty(node, 'scrollWidth', { value: 200 });
+    const cover = { node, fontSize: 20, key: 'overflowing' };
+
+    const reader = Object.create(PdfReader.prototype) as PdfReader;
+    const internals = reader as unknown as {
+      inkCorrections: WeakMap<HTMLElement, { key: string; fontSize: number }>;
+      correctCoverInk: (
+        covers: readonly { node: HTMLElement; fontSize: number; key: string }[],
+      ) => void;
+    };
+    internals.inkCorrections = new WeakMap();
+    internals.correctCoverInk([cover]);
+
+    const floor = 20 * COVER_INK_MIN_SCALE;
+    expect(floor).toBeCloseTo(15, 5);
+    expect(cover.fontSize).toBeCloseTo(floor, 5);
+    expect(Number.parseFloat(node.style.fontSize)).toBeCloseTo(floor, 2);
   });
 });

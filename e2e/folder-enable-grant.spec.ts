@@ -17,7 +17,7 @@ import {
 async function makeFolderPermissionPrompt(extension: LoadedExtension): Promise<void> {
   await resetExtensionStorage(extension.worker, { targetLanguage: 'en' });
   const options = await extension.context.newPage();
-  await options.goto(`chrome-extension://${extension.extensionId}/options.html`);
+  await options.goto(`chrome-extension://${extension.extensionId}/options.html#s-model`);
   await chooseEmptySharedFolder(options);
   // Close Settings before making the grant dormant: its restore card auto-settles on the
   // next status change and would turn the prompt override back into a grant.

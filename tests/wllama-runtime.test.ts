@@ -1,13 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { selectBackend } from '@/engine/in-browser/backend';
+import { selectBackend } from '@sakutto/core/engine/in-browser/backend';
 import {
   WEBGPU_LOAD_TIMEOUT_MS,
+  WEBGPU_PROBE_CACHE_TTL_MS,
+  clearCachedWebGpuProbe,
   createWllamaRuntime,
   gpuEvidence,
   isGpuDeviceLoss,
   isRuntimeDead,
 } from '@/engine/in-browser/runtime';
-import type { WllamaLogger } from '@/engine/wllama/module';
+import { loadWllamaRuntime } from '@sakutto/runtime-wllama/runtime';
+import { createWllama } from '@/engine/wllama';
+import type { WllamaLogger } from '@sakutto/runtime-wllama/module';
 
 const native = vi.hoisted(() => ({
   log: [] as string[],
@@ -186,13 +190,23 @@ describe('wllama runtime load', () => {
     expect(runtime.parallel).toBe(params['n_parallel']);
   });
 
-  it('leaves the single CPU sequence on one shared KV cache', async () => {
+  it('leaves a single-slot CPU sequence without continuous batching and enables it on multi-slot CPU', async () => {
     native.log = ['load_tensors: offloaded 0/29 layers to GPU'];
-    await createWllamaRuntime(new Blob(), cpu);
+    const singleCpu = selectBackend({
+      webgpu: false,
+      hardwareConcurrency: 1,
+      sharedMemory: false,
+    });
+    await createWllamaRuntime(new Blob(), singleCpu);
 
-    const params = native.loadModel.mock.calls[0]?.[1] as Record<string, unknown>;
-    expect(params).not.toHaveProperty('kv_unified');
-    expect(params).not.toHaveProperty('cont_batching');
+    const singleParams = native.loadModel.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(singleParams).not.toHaveProperty('kv_unified');
+    expect(singleParams).not.toHaveProperty('cont_batching');
+
+    native.loadModel.mockClear();
+    await createWllamaRuntime(new Blob(), { ...cpu, nParallel: 4, nCtx: 4096 });
+    const multiParams = native.loadModel.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(multiParams['cont_batching']).toBe(true);
   });
 
   it('rejects a WebGPU load whose correctness probe failed after device ready', async () => {
@@ -240,7 +254,7 @@ describe('wllama runtime load', () => {
     native.log = ['load_tensors: offloaded 0/29 layers to GPU'];
     await expect(createWllamaRuntime(new Blob(), cpu)).resolves.toMatchObject({
       backend: 'cpu-wasm',
-      parallel: 1,
+      parallel: 4,
     });
 
     native.log = [];
@@ -360,7 +374,7 @@ describe('a stopped wllama runtime', () => {
   });
 
   it('fails a CPU request still waiting for the slot without starting it', async () => {
-    const runtime = await createWllamaRuntime(new Blob(), cpu);
+    const runtime = await createWllamaRuntime(new Blob(), { ...cpu, nParallel: 1 });
     let failFirst!: (error: unknown) => void;
     native.createCompletion.mockImplementationOnce(
       () =>
@@ -470,5 +484,69 @@ describe('a stopped wllama runtime', () => {
     await expect(running).rejects.toMatchObject({ code: 'aborted' });
     expect(runtime.stopped).toBe(true);
     expect(native.exit).toHaveBeenCalled();
+  });
+});
+
+describe('WebGPU probe cache scoping and expiry', () => {
+  it('reuses a fresh probe token for the same adapter and invalidates on adapter change or TTL expiry', async () => {
+    const store = new Map<string, string>();
+    const prevStorage = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          store.set(key, value);
+        },
+        removeItem: (key: string) => {
+          store.delete(key);
+        },
+      },
+    });
+    const gProbe = globalThis as { __SAKUTTO_WEBGPU_CACHED_PROBE__?: string };
+    try {
+      clearCachedWebGpuProbe();
+      let nowMs = 1_700_000_000_000;
+      native.log = [
+        'load_tensors: offloaded 29/29 layers to GPU',
+        'ggml_webgpu: probe_cache_token=v1:ok-token',
+      ];
+      await loadWllamaRuntime(new Blob(), gpu, createWllama, {
+        adapterKey: 'nvidia|ada|rtx4090',
+        now: () => nowMs,
+      });
+
+      // Same adapter within TTL passes the cached token.
+      await loadWllamaRuntime(new Blob(), gpu, createWllama, {
+        adapterKey: 'nvidia|ada|rtx4090',
+        now: () => nowMs + 60_000,
+      });
+      expect(gProbe.__SAKUTTO_WEBGPU_CACHED_PROBE__).toBe('v1:ok-token');
+
+      // Different adapter invalidates the cached token.
+      await loadWllamaRuntime(new Blob(), gpu, createWllama, {
+        adapterKey: 'amd|rdna3|rx7900',
+        now: () => nowMs + 60_000,
+      });
+      expect(gProbe.__SAKUTTO_WEBGPU_CACHED_PROBE__).toBeUndefined();
+
+      // Re-save for the original adapter, then expire past TTL.
+      await loadWllamaRuntime(new Blob(), gpu, createWllama, {
+        adapterKey: 'nvidia|ada|rtx4090',
+        now: () => nowMs,
+      });
+      nowMs += WEBGPU_PROBE_CACHE_TTL_MS + 1;
+      await loadWllamaRuntime(new Blob(), gpu, createWllama, {
+        adapterKey: 'nvidia|ada|rtx4090',
+        now: () => nowMs,
+      });
+      expect(gProbe.__SAKUTTO_WEBGPU_CACHED_PROBE__).toBeUndefined();
+    } finally {
+      clearCachedWebGpuProbe();
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: prevStorage,
+      });
+    }
   });
 });

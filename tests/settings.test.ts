@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID } from '@/engine/model/catalog';
-import { MAX_GLOSSARY_ENTRIES } from '@/shared/glossary';
+import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID } from '@sakutto/models/catalog';
+import { MAX_GLOSSARY_ENTRIES } from '@sakutto/core/shared/glossary';
 import { displayLanguage, resolveTargetLanguage } from '@/shared/languages';
 import { defaultShortcutEnabled } from '@/shared/shortcuts';
 import {
@@ -35,9 +35,13 @@ function stored(overrides: Partial<Settings> = {}): Settings {
     targetLanguage: 'en',
     form: 'polite',
     display: 'replace',
+    githubCodeCommentsOnly: true,
     translationPopupSize: 100,
     translationPopupWidth: 0,
+    selectionReplace: false,
     imagePopupWidth: 0,
+    showPageBar: true,
+    showOriginalOnHover: false,
     plainTextLineBreaks: 'none',
     translationReveal: 'sentence',
     consent: null,
@@ -86,6 +90,14 @@ describe('settings defaults', () => {
   it('uses the UI language with polite form and replacement display', () => {
     expect(createDefaultSettings('fr-FR')).toEqual(stored({ targetLanguage: 'fr' }));
     expect(DEFAULT_SETTINGS.targetLanguage).toBe('en');
+  });
+
+  it('enables the GitHub comment preset for older settings and preserves an explicit opt-out', () => {
+    const older = { schemaVersion: SETTINGS_SCHEMA_VERSION, targetLanguage: 'en' };
+    expect(normalizeSettings(older, 'en').githubCodeCommentsOnly).toBe(true);
+    expect(
+      normalizeSettings({ ...older, githubCodeCommentsOnly: false }, 'en').githubCodeCommentsOnly,
+    ).toBe(false);
   });
 
   it('falls back to English when the UI language is not supported', () => {
@@ -296,6 +308,70 @@ describe('settings defaults', () => {
       false,
     );
     expect(normalizeSettings({ ...base, translateXBody: 1 }, 'en-US').translateXBody).toBe(false);
+  });
+
+  it('shows the page bar by default and keeps an explicit dismissal', () => {
+    const defaults = normalizeSettings(
+      {
+        schemaVersion: SETTINGS_SCHEMA_VERSION,
+        targetLanguage: 'en',
+      },
+      'en-US',
+    );
+    expect(defaults.showPageBar).toBe(true);
+    expect(DEFAULT_SETTINGS.showPageBar).toBe(true);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          showPageBar: false,
+        },
+        'en-US',
+      ).showPageBar,
+    ).toBe(false);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          showPageBar: 'off',
+        },
+        'en-US',
+      ).showPageBar,
+    ).toBe(true);
+  });
+
+  it('keeps the replace-view hover tooltip off by default and preserves an opt-in', () => {
+    const defaults = normalizeSettings(
+      {
+        schemaVersion: SETTINGS_SCHEMA_VERSION,
+        targetLanguage: 'en',
+      },
+      'en-US',
+    );
+    expect(defaults.showOriginalOnHover).toBe(false);
+    expect(DEFAULT_SETTINGS.showOriginalOnHover).toBe(false);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          showOriginalOnHover: true,
+        },
+        'en-US',
+      ).showOriginalOnHover,
+    ).toBe(true);
+    expect(
+      normalizeSettings(
+        {
+          schemaVersion: SETTINGS_SCHEMA_VERSION,
+          targetLanguage: 'en',
+          showOriginalOnHover: 'on',
+        },
+        'en-US',
+      ).showOriginalOnHover,
+    ).toBe(false);
   });
 
   it('defaults the Gmail banner on and keeps an explicit opt-out', () => {

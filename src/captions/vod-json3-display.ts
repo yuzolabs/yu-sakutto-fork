@@ -6,6 +6,8 @@ export const VOD_SILENCE_HOLD_MS = 2_000;
 export interface VodDisplayValue {
   original: string;
   translation: string;
+  /** Source shown because the engine could not trust its numeric restoration. */
+  fallback?: boolean | undefined;
 }
 
 export interface VodDisplayPaint extends VodDisplayValue {
@@ -98,7 +100,8 @@ export class VodDisplayScheduler {
       const elapsed = Math.max(0, nowMs - this.active.shownAt);
       // Date.now() and mutation observers can use clocks with sub-millisecond
       // rounding differences. One guard millisecond prevents a measured 1199.9ms flash.
-      if (elapsed < VOD_MIN_DISPLAY_MS + 1) return null;
+      // A non-cached source fallback must not hold later dialogue back for the full dwell.
+      if (elapsed < VOD_MIN_DISPLAY_MS + 1 && this.active.value.fallback !== true) return null;
       if (this.queue.length === 0) {
         if (timeMs > this.active.cue.endMs + VOD_SILENCE_HOLD_MS) {
           const cueId = this.active.cue.id;

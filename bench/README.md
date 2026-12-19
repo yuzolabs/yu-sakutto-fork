@@ -33,6 +33,8 @@ use the popup) with the unpacked extension loaded.
 - `bench/pages/mixed-ui.html`
 - `bench/pages/headline-in-header.html`
 - `bench/pages/late-mount-spa.html`
+- `bench/pages/table-and-links.html`
+- `bench/pages/huge-1200-blocks.html`
 
 | Page                             | Pattern                                                                                                  | Bottleneck it isolates                                                                                                                                                           |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -44,6 +46,8 @@ use the popup) with the unpacked extension loaded.
 | `mixed-ui`                       | Settings screen: navigation, labels, help paragraphs, values, buttons                                    | Mixed short/long blocks where most text is small — the everyday app UI case.                                                                                                     |
 | `headline-in-header`             | A post whose `<h1>` sits in the article's own `<header>`, under a sticky top bar, beside a metadata list | Whether the title and the first paragraphs fill the first screen before labels and the rest of the body.                                                                         |
 | `late-mount-spa`                 | Content injected 1.2 s after first paint, plus a `pushState` link                                        | Rescanning, the mutation observer, and whether late blocks reuse a warm runtime.                                                                                                 |
+| `table-and-links`                | 40-row service directory table with inline code/links and repeated short labels                          | Batch packing, placeholder overhead, and single-word label quality (`Docs`, `API`, `Status`).                                                                                    |
+| `huge-1200-blocks`               | 100-section manual with over 1,200 blocks                                                                | Viewport-first prioritization, DOM scan slicing, scroll-jump cancellation, and long-document memory stability.                                                                   |
 
 Every fixture is original English prose written for this repo. No article text is copied from
 Anthropic, Hugging Face or Wikipedia, so the fixtures stay under the project's MIT license and
@@ -70,7 +74,7 @@ measuring a stale build.
 
 ```sh
 pnpm bench:build:mock      # fake in-page translator, no wasm/model needed
-pnpm bench:mock            # ~1 min for all eight pages
+pnpm bench:mock            # ~1-2 min for all ten pages
 pnpm bench:mock --only long-article
 pnpm bench:mock --samples 3
 ```
@@ -252,7 +256,7 @@ A live run needs the wasm build from `pnpm build:wllama` and the model in `bench
 `pnpm bench:live` on a machine that has both to add another line.
 
 An automatic comparison only considers a run with the **same mode and the same set of fixtures**. A `--only long-article` run is not put next to a
-eight-page run, and a live run is not put next to the mock baseline; in both cases the bench says
+ten-page run, and a live run is not put next to the mock baseline; in both cases the bench says
 there is nothing to compare rather than printing a delta. `--baseline` / `--compare` still compare
 whatever you name, and the summary prints a warning when that pair spans modes.
 

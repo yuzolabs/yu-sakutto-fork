@@ -1,17 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
-import { EngineError } from '@/engine/errors';
-import { InBrowserEngine } from '@/engine/in-browser/engine';
+import { EngineError } from '@sakutto/core/engine/errors';
+import { SakuttoTranslationEngine } from '@sakutto/core/engine/in-browser/engine';
 import { LazyInBrowserEngine } from '@/engine/in-browser/lazy-engine';
-import type { BackendSelection } from '@/engine/in-browser/backend';
-import { CachingEngine } from '@/engine/cache/caching-engine';
-import { TranslationCache } from '@/engine/cache/cache';
-import { MemoryTranslationCacheStore } from '@/engine/cache/store';
+import type { BackendSelection } from '@sakutto/core/engine/in-browser/backend';
+import { CachingEngine } from '@sakutto/core/engine/cache/caching-engine';
+import { TranslationCache } from '@sakutto/core/engine/cache/cache';
+import { MemoryTranslationCacheStore } from '@sakutto/core/engine/cache/store';
 import {
   isBrokenTranslation,
   isDegenerateOutput,
   isRepetitiveSource,
-} from '@/engine/text/degenerate';
-import type { TranslateOptions, TranslateSegment } from '@/engine/types';
+} from '@sakutto/core/engine/text/degenerate';
+import type { TranslateOptions, TranslateSegment } from '@sakutto/core/engine/types';
 import { collectChunks, FakeRuntime, fakeEngine } from './support/fakes';
 import { promptSource } from './support/sim-runtime';
 
@@ -191,7 +191,7 @@ describe('realistic translation pairs never look degenerate', () => {
       'webgpu',
     );
     const onDegenerateBlock = vi.fn();
-    const engine = new InBrowserEngine(runtime, {
+    const engine = new SakuttoTranslationEngine(runtime, {
       onDegenerateBlock,
       config: { maxSegmentTokens: 1 },
     });
@@ -212,12 +212,12 @@ describe('realistic translation pairs never look degenerate', () => {
   });
 });
 
-describe('InBrowserEngine repeated output', () => {
+describe('SakuttoTranslationEngine repeated output', () => {
   it('streams immediately and replaces a collapsed token after the CPU retry', async () => {
     const gpu = new FakeRuntime(() => COLLAPSED, 1, 'webgpu');
     gpu.fillBudget = true;
     const cpu = new FakeRuntime(() => 'こんにちは');
-    const engine = new InBrowserEngine(gpu, { loadRetryRuntime: async () => cpu });
+    const engine = new SakuttoTranslationEngine(gpu, { loadRetryRuntime: async () => cpu });
     const chunks = await collectChunks(engine.translate([{ id: 'a', text: 'Hello.' }], options()));
 
     expect(chunks.some((chunk) => chunk.restart === true)).toBe(true);
@@ -227,7 +227,7 @@ describe('InBrowserEngine repeated output', () => {
   });
 
   it('still streams a normal translation one character at a time', async () => {
-    const engine = new InBrowserEngine(new FakeRuntime(() => 'こんにちは'));
+    const engine = new SakuttoTranslationEngine(new FakeRuntime(() => 'こんにちは'));
     const chunks = await collectChunks(engine.translate([{ id: 'a', text: 'Hello.' }], options()));
     expect(chunks.map((chunk) => chunk.textDelta).filter(Boolean)).toEqual([
       'こ',
@@ -250,7 +250,7 @@ describe('InBrowserEngine repeated output', () => {
       'webgpu',
     );
     const onDegenerateBlock = vi.fn();
-    const engine = new InBrowserEngine(runtime, {
+    const engine = new SakuttoTranslationEngine(runtime, {
       onDegenerateBlock,
       config: { maxSegmentTokens: 1 },
     });
@@ -274,7 +274,7 @@ describe('InBrowserEngine repeated output', () => {
     gpu.fillBudget = true;
     const cpu = new FakeRuntime(() => COLLAPSED);
     cpu.fillBudget = true;
-    const engine = new InBrowserEngine(gpu, { loadRetryRuntime: async () => cpu });
+    const engine = new SakuttoTranslationEngine(gpu, { loadRetryRuntime: async () => cpu });
     const chunks = await collectChunks(engine.translate([{ id: 'a', text: 'Hello.' }], options()));
 
     expect(chunks.some((chunk) => (chunk.final ?? '').includes(',3'))).toBe(false);
@@ -285,7 +285,7 @@ describe('InBrowserEngine repeated output', () => {
   it('finishes a collapsed CPU piece with the original text instead of hanging', async () => {
     const runtime = new FakeRuntime(() => COLLAPSED);
     runtime.fillBudget = true;
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const chunks = await collectChunks(engine.translate([{ id: 'a', text: 'Hello.' }], options()));
     expect(displayed(chunks)).toBe('Hello.');
     expect(chunks.at(-1)).toEqual({ id: 'a', final: 'Hello.', engine: 'plamo', error: true });
@@ -309,7 +309,7 @@ describe('InBrowserEngine repeated output', () => {
     );
     gpu.fillBudget = true;
     const cpu = new FakeRuntime(() => '訳B');
-    const engine = new InBrowserEngine(gpu, {
+    const engine = new SakuttoTranslationEngine(gpu, {
       loadRetryRuntime: async () => cpu,
       config: PIECE_CONFIG,
     });
@@ -340,7 +340,7 @@ describe('InBrowserEngine repeated output', () => {
     );
     gpu.fillBudget = true;
     const cpu = new FakeRuntime(() => '訳B');
-    const engine = new InBrowserEngine(gpu, {
+    const engine = new SakuttoTranslationEngine(gpu, {
       loadRetryRuntime: async () => cpu,
       config: PIECE_CONFIG,
     });
@@ -375,7 +375,7 @@ describe('InBrowserEngine repeated output', () => {
     });
     cpu.fillBudget = true;
     const store = new MemoryTranslationCacheStore();
-    const inner = new InBrowserEngine(gpu, {
+    const inner = new SakuttoTranslationEngine(gpu, {
       loadRetryRuntime: async () => cpu,
       config: PIECE_CONFIG,
     });
@@ -413,7 +413,7 @@ describe('InBrowserEngine repeated output', () => {
       request.onToken('訳1');
       return { hitMaxTokens: false };
     };
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const chunks = await collectChunks(engine.translate([{ id: 'a', text }], options()));
     expect(chunks.at(-1)?.error).toBe(true);
     expect(displayed(chunks)).toContain('訳1');
@@ -423,7 +423,7 @@ describe('InBrowserEngine repeated output', () => {
     const runtime = new FakeRuntime(() => 'ハ'.repeat(40), 1, 'webgpu');
     runtime.fillBudget = true;
     const onDegenerateBlock = vi.fn();
-    const engine = new InBrowserEngine(runtime, {
+    const engine = new SakuttoTranslationEngine(runtime, {
       onDegenerateBlock,
       config: { maxSegmentTokens: 1 },
     });
@@ -439,7 +439,7 @@ describe('InBrowserEngine repeated output', () => {
     const cpu = new FakeRuntime(() => COLLAPSED);
     cpu.fillBudget = true;
     const store = new MemoryTranslationCacheStore();
-    const inner = new InBrowserEngine(gpu, { loadRetryRuntime: async () => cpu });
+    const inner = new SakuttoTranslationEngine(gpu, { loadRetryRuntime: async () => cpu });
     const engine = new CachingEngine(inner, new TranslationCache(store), 'plamo', 'webgpu');
     const segments = [{ id: 'a', text: 'Hello.' }];
 

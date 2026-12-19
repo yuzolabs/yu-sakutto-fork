@@ -436,6 +436,8 @@ describe('X post translation on the synthetic timeline', () => {
         barPartial: () => '',
         barOriginal: '',
         barAlways: '',
+        barHide: 'Hide',
+        barHidden: 'Hidden',
         barAlwaysOn: '',
       },
       preferences: preferences(overrides),

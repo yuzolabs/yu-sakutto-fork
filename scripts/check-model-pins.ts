@@ -8,7 +8,7 @@
  * upstream size or hash is not in the model's known-revision list. Downloads still use the
  * revision-pinned URL in
  * the catalog, so a new upstream revision never silently changes what new installs receive.
- * Add the new revision to `src/engine/model/catalog.ts` to make this check pass again.
+ * Add the new revision to `packages/models/src/catalog.ts` to make this check pass again.
  *
  *   node scripts/check-model-pins.ts
  */
@@ -19,8 +19,8 @@ import {
   latestUrl,
   MODEL_CATALOG,
   type ModelEntry,
-} from '../src/engine/model/catalog.ts';
-import { OCR_MODEL_CATALOG } from '../src/engine/ocr/catalog.ts';
+} from '../packages/models/src/catalog.ts';
+import { OCR_MODEL_CATALOG } from '../packages/models/src/ocr-catalog.ts';
 
 export interface ModelPinTarget {
   id: string;

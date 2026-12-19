@@ -7,7 +7,7 @@ import {
   normalizeGlossary,
   parseGlossary,
   serializeGlossary,
-} from '@/shared/glossary';
+} from '@sakutto/core/shared/glossary';
 
 function numberedEntries(count: number, prefix = 'term'): { source: string; target: string }[] {
   return Array.from({ length: count }, (_, index) => ({

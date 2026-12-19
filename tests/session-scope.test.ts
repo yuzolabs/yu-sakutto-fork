@@ -31,6 +31,8 @@ const labels = {
   barPartial: (blocks: number) => `残り ${String(blocks)} 件`,
   barOriginal: '原文に戻す',
   barAlways: 'このサイトを常に翻訳します',
+  barHide: 'Hide',
+  barHidden: 'Hidden',
   barAlwaysOn: 'このサイトは常に翻訳します。',
 };
 

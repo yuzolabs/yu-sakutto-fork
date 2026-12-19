@@ -1,4 +1,4 @@
-import type { EngineKind } from '@/engine/types';
+import type { EngineKind } from '@sakutto/core/engine/types';
 import { copyTextToClipboard } from '@/shared/clipboard-copy';
 import {
   normalizeTranslationPopupSize,
@@ -62,6 +62,36 @@ export function selectionBodyCapPx(viewportHeight: number): number {
 
 /** A scroller within this many pixels of its end counts as pinned to the bottom. */
 export const SELECTION_SCROLL_PIN_PX = 2;
+
+const RTL_LANGUAGES: ReadonlySet<string> = new Set([
+  'ar',
+  'ckb',
+  'dv',
+  'fa',
+  'he',
+  'iw',
+  'ps',
+  'sd',
+  'ug',
+  'ur',
+  'yi',
+]);
+
+/** Writing direction for a BCP-47 language tag, defaulting to LTR when absent or unknown. */
+export function textDirectionForLanguage(lang?: string): 'ltr' | 'rtl' {
+  if (!lang) return 'ltr';
+  const base = lang.trim().toLowerCase().split(/[-_]/u)[0] ?? '';
+  return RTL_LANGUAGES.has(base) ? 'rtl' : 'ltr';
+}
+
+/**
+ * A translation at least this long gets the wide reading box: more words per line and a
+ * taller text area, so a paragraph reads without scrolling a narrow column. Shorter text
+ * keeps the compact card. A width the reader chose by dragging always wins.
+ */
+export const SELECTION_LONG_CHARS = 240;
+export const SELECTION_LONG_WIDTH_EM = 44;
+export const SELECTION_LONG_BODY_MAX_HEIGHT = 'clamp(140px, 60vh, 640px)';
 
 /** The box-model inputs the selection scroll offset is decided from. */
 export interface SelectionScrollBox {
@@ -150,6 +180,10 @@ export interface OverlayLabels {
   /** Shown when copying the translated selection failed. */
   selectionCopyFailed: string;
   close: string;
+  /** Accessible label and tooltip for hiding the fixed page-translation bar. */
+  barHide: string;
+  /** Brief confirmation after the reader hides the page-translation bar. */
+  barHidden: string;
   bilingualOn: string;
   replaceOn: string;
   barLabel: string;
@@ -161,6 +195,8 @@ export interface OverlayLabels {
   barOriginal: string;
   barAlways: string;
   barAlwaysOn: string;
+  /** Shown immediately when page translation begins so the user sees instant feedback. */
+  translating?: string;
   /** Shown when a local-server request fails; original page text stays. */
   engineFailed?: string;
   /** Shown when the active model was deleted while the page was translating. */
@@ -296,6 +332,12 @@ export const BUBBLE_STYLE = `
   max-height: ${SELECTION_BODY_MAX_HEIGHT};
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.card.selection[data-long]:not([data-resized]) {
+  max-width: min(${String(SELECTION_LONG_WIDTH_EM)}em, calc(100vw - 16px));
+}
+.card.selection[data-long] .body {
+  max-height: ${SELECTION_LONG_BODY_MAX_HEIGHT};
 }
 .note {
   margin: 0.5em 0 0;
@@ -573,10 +615,12 @@ const BAR_STYLE = `
   box-sizing: border-box;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
-  height: 40px;
-  padding: 0 12px;
+  gap: 4px 12px;
+  min-height: 40px;
+  padding: 4px 44px 4px 12px;
+  position: relative;
   border-bottom: 1px solid #d5dde6;
   background: #ffffff;
   color: #18202d;
@@ -586,6 +630,7 @@ const BAR_STYLE = `
 .actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
 }
 button {
@@ -601,6 +646,29 @@ button:disabled {
   opacity: 0.7;
   cursor: default;
 }
+button.close {
+  box-sizing: border-box;
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: #526274;
+  font-size: 18px;
+  line-height: 1;
+}
+button.close:hover {
+  border-color: #c5d0dc;
+  background: #e8eef4;
+  color: #18202d;
+}
+button.close:focus-visible {
+  outline: 2px solid #0e7490;
+  outline-offset: 1px;
+}
 @media (prefers-color-scheme: dark) {
   .bar {
     border-bottom-color: #2d3947;
@@ -610,6 +678,16 @@ button:disabled {
   button {
     border-color: #3c4b5e;
     background: #1d2631;
+  }
+  button.close {
+    border-color: transparent;
+    background: transparent;
+    color: #aeb9c7;
+  }
+  button.close:hover {
+    border-color: #3c4b5e;
+    background: #263241;
+    color: #edf1f6;
   }
 }
 `;
@@ -637,6 +715,8 @@ export class PageOverlay {
   private readonly barText: HTMLElement;
   private readonly barOriginal: HTMLButtonElement;
   private readonly barAlways: HTMLButtonElement;
+  private readonly barClose: HTMLButtonElement;
+  private onBarClose: () => void = () => undefined;
   private readonly folderEnableHost: HTMLElement;
   private readonly folderEnableShadow: ShadowRoot;
   private readonly folderEnableHint: HTMLElement;
@@ -823,7 +903,6 @@ export class PageOverlay {
     this.bar.style.top = '0';
     this.bar.style.left = '0';
     this.bar.style.right = '0';
-    this.bar.style.height = '40px';
     const shadow = attachUiShadow(this.bar);
     const style = doc.createElement('style');
     style.textContent = BAR_STYLE;
@@ -846,10 +925,29 @@ export class PageOverlay {
       event.stopPropagation();
       this.onAlways();
     });
-    actions.append(this.barOriginal, this.barAlways);
+    this.barClose = doc.createElement('button');
+    this.barClose.type = 'button';
+    this.barClose.className = 'close';
+    this.barClose.textContent = '×';
+    this.barClose.setAttribute('aria-label', this.labels.barHide);
+    this.barClose.title = this.labels.barHide;
+    this.barClose.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.isTrusted) return;
+      this.onBarClose();
+    });
+    actions.append(this.barOriginal, this.barAlways, this.barClose);
     row.append(this.barText, actions);
     shadow.append(style, row);
     doc.documentElement.append(this.bar);
+    // A long message or a narrow window wraps the bar onto more lines; the page padding
+    // follows its real height so nothing on the page hides under it.
+    const view = doc.defaultView;
+    if (view && typeof view.ResizeObserver === 'function') {
+      this.barObserver = new view.ResizeObserver(() => this.fitPageToBar());
+      this.barObserver.observe(this.bar);
+    }
     this.setPopupTextScale(TRANSLATION_POPUP_SIZE_DEFAULT);
     this.setPopupWidth(0);
   }
@@ -859,6 +957,9 @@ export class PageOverlay {
   private pagePadding: string | null = null;
 
   private pageShift = 0;
+  /** The page's own top padding before the bar reserved room, in px. */
+  private pageBase = 0;
+  private barObserver: ResizeObserver | null = null;
 
   private reservePage(active: boolean): void {
     const root = this.doc.documentElement;
@@ -866,10 +967,8 @@ export class PageOverlay {
     if (active) {
       if (this.pagePadding !== null) return;
       this.pagePadding = root.style.paddingTop;
-      const before = readPadding(root);
-      root.style.paddingTop = paddingWithBar(before);
-      this.pageShift = Math.max(0, readPadding(root) - before);
-      if (view && view.scrollY > 0 && this.pageShift > 0) view.scrollBy?.(0, this.pageShift);
+      this.pageBase = readPadding(root);
+      this.fitPageToBar();
       return;
     }
     if (this.pagePadding === null) return;
@@ -880,9 +979,26 @@ export class PageOverlay {
     if (view && shift > 0 && view.scrollY > 0) view.scrollBy?.(0, -shift);
   }
 
+  /** Pads the page by the bar's current height while the bar is shown. */
+  private fitPageToBar(): void {
+    if (this.pagePadding === null) return;
+    const root = this.doc.documentElement;
+    const view = this.doc.defaultView;
+    const height = Math.max(BAR_HEIGHT_PX, Math.ceil(this.bar.getBoundingClientRect().height));
+    root.style.paddingTop = paddingWithBar(this.pageBase, height);
+    const shift = Math.max(0, readPadding(root) - this.pageBase);
+    const delta = shift - this.pageShift;
+    this.pageShift = shift;
+    if (view && view.scrollY > 0 && delta !== 0) view.scrollBy?.(0, delta);
+  }
+
   setBarActions(actions: { onOriginal: () => void; onAlways: () => void }): void {
     this.onOriginal = actions.onOriginal;
     this.onAlways = actions.onAlways;
+  }
+
+  setOnBarClose(handler: () => void): void {
+    this.onBarClose = handler;
   }
 
   setOnClose(handler: () => void): void {
@@ -905,6 +1021,8 @@ export class PageOverlay {
     this.popKicker.textContent = labels.selectionTitle;
     this.popCard.setAttribute('aria-label', labels.selectionTitle);
     this.popButton.textContent = labels.close;
+    this.barClose.setAttribute('aria-label', labels.barHide);
+    this.barClose.title = labels.barHide;
     this.resetCopyFeedback();
     this.iconButton.setAttribute('aria-label', labels.selectionIcon);
     this.iconButton.title = labels.selectionIcon;
@@ -937,11 +1055,18 @@ export class PageOverlay {
     }
   }
 
-  showBar(state: { text: string; original: string; always: string; alwaysEnabled: boolean }): void {
+  showBar(state: {
+    text: string;
+    original: string;
+    always: string;
+    alwaysEnabled: boolean;
+    closable: boolean;
+  }): void {
     this.barText.textContent = state.text;
     this.barOriginal.textContent = state.original;
     this.barAlways.textContent = state.always;
     this.barAlways.disabled = !state.alwaysEnabled;
+    this.barClose.hidden = !state.closable;
     this.bar.hidden = false;
     this.bar.style.display = 'block';
     this.reservePage(true);
@@ -990,6 +1115,15 @@ export class PageOverlay {
   hidePill(): void {
     if (this.pillText === null) return;
     this.pillText = null;
+    this.syncStatus();
+  }
+
+  hideStatus(): void {
+    if (this.statusTimer !== null) {
+      clearTimeout(this.statusTimer);
+      this.statusTimer = null;
+    }
+    this.toastText = null;
     this.syncStatus();
   }
 
@@ -1058,7 +1192,11 @@ export class PageOverlay {
       });
     }
     this.updateCopyState(text, pending, failed);
-    this.popBody.lang = lang ?? '';
+    if (!pending && !failed && text.length >= SELECTION_LONG_CHARS) this.popCard.dataset.long = '1';
+    else delete this.popCard.dataset.long;
+    this.popCard.dir = 'ltr';
+    this.popBody.lang = pending || failed ? '' : (lang ?? '');
+    this.popBody.dir = pending || failed ? 'ltr' : textDirectionForLanguage(lang);
     this.popNote.textContent = pending
       ? ''
       : engine === 'chrome'
@@ -1075,6 +1213,7 @@ export class PageOverlay {
     if (this.popHost.hidden && this.popHost.style.display === 'none') return;
     this.selectionCopyText = '';
     this.popCopy.disabled = true;
+    delete this.popCard.dataset.long;
     this.resetCopyFeedback();
     this.popHost.hidden = true;
     this.popHost.style.display = 'none';
@@ -1172,14 +1311,28 @@ export class PageOverlay {
   }
 
   destroy(): void {
-    if (this.statusTimer !== null) clearTimeout(this.statusTimer);
-    if (this.copyTimer !== null) clearTimeout(this.copyTimer);
+    if (this.statusTimer !== null) {
+      clearTimeout(this.statusTimer);
+      this.statusTimer = null;
+    }
+    if (this.copyTimer !== null) {
+      clearTimeout(this.copyTimer);
+      this.copyTimer = null;
+    }
     if (this.resizing) this.stopResize(this.resizing.pointerId, this.resizing.capture);
+    this.popHost.removeEventListener('wheel', this.onPopWheel);
+    this.onClose = null;
+    this.onSelectionIcon = null;
+    this.onFolderEnable = undefined;
+    this.returnFocus = null;
     this.style.remove();
     this.tipHost.remove();
     this.popHost.remove();
     this.iconHost.remove();
     this.status.remove();
+    this.folderEnableHost.remove();
+    this.barObserver?.disconnect();
+    this.barObserver = null;
     this.reservePage(false);
     this.bar.remove();
   }
@@ -1533,7 +1686,7 @@ function readPadding(root: HTMLElement): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function paddingWithBar(currentPx: number): string {
-  if (currentPx <= 0) return `${String(BAR_HEIGHT_PX)}px`;
-  return `calc(${String(currentPx)}px + ${String(BAR_HEIGHT_PX)}px)`;
+function paddingWithBar(currentPx: number, barPx: number): string {
+  if (currentPx <= 0) return `${String(barPx)}px`;
+  return `calc(${String(currentPx)}px + ${String(barPx)}px)`;
 }

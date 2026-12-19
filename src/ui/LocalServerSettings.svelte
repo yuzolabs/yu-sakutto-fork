@@ -1,6 +1,7 @@
 <script lang="ts">
   import { testLocalServer, type LocalServerModel } from '@/engine/local-server/client';
   import {
+    currentExtensionOrigin,
     requestServerPermission,
     resolveEngineSourceSwitch,
     syncEngineSourceRadios,
@@ -9,8 +10,8 @@
     isRemoteServerUrl,
     LOCAL_SERVER_PRESETS,
     serverOriginKey,
-  } from '@/engine/local-server/url';
-  import { EngineError } from '@/engine/errors';
+  } from '@sakutto/core/engine/local-server/url';
+  import { EngineError } from '@sakutto/core/engine/errors';
   import { t } from '@/shared/i18n';
   import type { EngineSource } from '@/shared/engine-status';
   import { PROJECT_LINKS } from '@/shared/plamo-license';
@@ -46,14 +47,18 @@
     return true;
   }
 
+  function restoreSavedEngineSource(): void {
+    syncEngineSourceRadios(settings.engineSource, {
+      builtin: builtinRadio,
+      local: localRadio,
+    });
+  }
+
   async function applySource(source: EngineSource, ack = false): Promise<void> {
     const result = await resolveEngineSourceSwitch(source, settings, { ack });
     if (result.denied) {
       permissionDenied = true;
-      syncEngineSourceRadios(settings.engineSource, {
-        builtin: builtinRadio,
-        local: localRadio,
-      });
+      restoreSavedEngineSource();
       return;
     }
     permissionDenied = false;
@@ -65,6 +70,7 @@
     testOk = false;
     testError = null;
     if (source === 'local-server' && !settings.localServerExperimentalAck) {
+      restoreSavedEngineSource();
       confirmOpen = true;
       return;
     }
@@ -73,6 +79,7 @@
 
   function keepBuiltIn(): void {
     confirmOpen = false;
+    restoreSavedEngineSource();
   }
 
   function useLocalServer(): void {
@@ -156,6 +163,9 @@
     if (error.code === 'server-unavailable') return t('localServerUnreachable');
     if (error.code === 'server-timeout') return t('localServerTimeout');
     if (error.code === 'server-model-missing') return t('localServerModelMissing');
+    if (error.code === 'server-ollama-origins') {
+      return t('localServerOllamaOrigins', [currentExtensionOrigin()]);
+    }
     return t('localServerTestFail');
   }
 
@@ -195,9 +205,11 @@
 </script>
 
 <div class="engine-choice">
-  <span class="label" id="engine-source-label">{t('engineSourceLabel')}</span>
-  <div class="segments" role="radiogroup" aria-labelledby="engine-source-label">
-    <label class:on={!local}>
+  <div class="setting stack">
+    <span class="setting-label" id="engine-source-label">{t('engineSourceLabel')}</span>
+  </div>
+  <div class="radio-list" role="radiogroup" aria-labelledby="engine-source-label">
+    <label class="radio-row">
       <input
         bind:this={builtinRadio}
         type="radio"
@@ -208,24 +220,21 @@
       />
       <span>{t('engineSourceInBrowser')}</span>
     </label>
-    <label class:on={local}>
+    <label class="radio-row">
       <input
         bind:this={localRadio}
         type="radio"
         name="sakutto-engine-source"
         value="local-server"
         checked={local}
-        onchange={(event) => {
-          if (!settings.localServerExperimentalAck && settings.engineSource !== 'local-server') {
-            (event.currentTarget as HTMLInputElement).checked = false;
-          }
-          chooseSource('local-server');
-        }}
+        onchange={() => chooseSource('local-server')}
       />
-      <span>{t('engineSourceLocalServer')}</span>
+      <span class="setting-text">
+        <span class="setting-label">{t('engineSourceLocalServer')}</span>
+        <span class="setting-desc">{t('privacyBodyLocalServer')}</span>
+      </span>
     </label>
   </div>
-  <p class="help">{t('engineSourceHelp')}</p>
 
   {#if confirmOpen}
     <div class="confirm" role="dialog" aria-labelledby="local-experimental-title">
@@ -265,6 +274,9 @@
           onclick={() => void applyPreset('lm-studio')}
         >
           {t('localServerPresetLmStudio')}
+        </button>
+        <button class="button secondary" type="button" onclick={() => void applyPreset('ollama')}>
+          {t('localServerPresetOllama')}
         </button>
       </div>
       <p class="help">{t('localServerPresetHelp')}</p>
@@ -378,7 +390,11 @@
 </div>
 
 <style>
-  .engine-choice,
+  .engine-choice {
+    display: grid;
+    min-width: 0;
+  }
+
   .card,
   .field,
   .confirm {
@@ -389,51 +405,11 @@
 
   .card {
     gap: var(--space-3);
-    margin-top: var(--space-2);
+    margin: 0 20px 12px;
     padding: var(--space-4);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
+    border: 1px solid var(--opt-control-border, var(--border));
+    border-radius: 8px;
     background: var(--surface-muted);
-  }
-
-  .label {
-    color: var(--muted);
-    font-size: 11px;
-    font-weight: 600;
-  }
-
-  .segments {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-  }
-
-  .segments label {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 36px;
-    padding: 6px 10px;
-    text-align: center;
-    cursor: pointer;
-  }
-
-  .segments label + label {
-    border-left: 1px solid var(--border);
-  }
-
-  .segments label.on {
-    background: var(--accent);
-    color: var(--accent-contrast);
-    font-weight: 700;
-  }
-
-  .segments input {
-    margin: 0 8px 0 0;
-    accent-color: currentColor;
   }
 
   .help {
@@ -468,9 +444,9 @@
   .field input {
     width: 100%;
     min-width: 0;
-    padding: 7px 9px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
+    padding: 7px 10px;
+    border: 1px solid var(--opt-control-border, var(--border));
+    border-radius: 8px;
     background: var(--surface);
     color: var(--text);
   }
@@ -521,10 +497,10 @@
   }
 
   .confirm {
-    margin-top: var(--space-2);
+    margin: var(--space-2) 20px 12px;
     padding: var(--space-3);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
+    border: 1px solid var(--opt-control-border, var(--border));
+    border-radius: 8px;
     background: var(--surface);
   }
 
@@ -535,5 +511,9 @@
 
   .error {
     margin: 0;
+  }
+
+  .local-server > .error {
+    margin: 0 20px 12px;
   }
 </style>

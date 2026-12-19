@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type BrowserContext, type Page } from '@playwright/test';
 
-import { DEFAULT_MODEL_ID, getModel } from '../../src/engine/model/catalog.ts';
+import { DEFAULT_MODEL_ID, getModel } from '@sakutto/models/catalog';
 import { QUALITY_PARAGRAPH, enginePage } from './engine-page.ts';
 import { startBenchServer } from './server.ts';
 

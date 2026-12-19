@@ -1,4 +1,4 @@
-import { hasSentenceTerminator, sentenceSpans } from '@/engine/text/sentences';
+import { hasSentenceTerminator, sentenceSpans } from '@sakutto/core/engine/text/sentences';
 import type { PlainTextLineBreakMode } from './settings';
 import { normalizeTypedInput } from './typed-translation';
 

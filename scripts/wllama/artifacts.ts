@@ -154,6 +154,11 @@ if (RUN_OPTIONS.webgpuDebug) {
     globalThis.__SAKUTTO_WEBGPU_DEBUG__ = RUN_OPTIONS.webgpuDebug;
   } catch (e) {}
 }
+if (RUN_OPTIONS.webgpuCachedProbe) {
+  try {
+    globalThis.__SAKUTTO_WEBGPU_CACHED_PROBE__ = RUN_OPTIONS.webgpuCachedProbe;
+  } catch (e) {}
+}
 ${firefoxWebGpuKickWorkerBootstrap()}
 importScripts(RUN_OPTIONS.moduleUrl);
 ${llamaCppJs}

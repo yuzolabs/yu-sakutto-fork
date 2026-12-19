@@ -78,7 +78,7 @@ describe('caption auto-inject', () => {
 
   it('requests optional YouTube and X origins from the caption setting checkbox', () => {
     const fields = readFileSync(
-      new URL('../src/ui/SettingsFields.svelte', import.meta.url),
+      new URL('../src/entrypoints/options/CaptionSettings.svelte', import.meta.url),
       'utf8',
     );
     const popup = readFileSync(

@@ -49,8 +49,10 @@ YouTube exposes captions in three layers. v1 uses (1) and (2); (3) is the live f
    is the extension origin, so YouTube will not CORS it. The GET therefore runs in the
    page world (`scripting.executeScript`, `world: 'MAIN'`), same-origin with the watch tab
    (cookies and the `pot=` proof-of-origin parameter that YouTube started attaching around
-   August 2024 travel with the URL the player already used). The background only accepts a
-   URL that shares the tab's origin. A missing `pot` often yields HTTP 200 with an empty
+   August 2024 travel with the URL the player already used). When a player response has
+   `exp=xpe` but no `pot`, the page world also reads or observes the player's own timedtext
+   request and copies `pot`, `c`, and `cver` onto Sakutto's GET. The background only accepts
+   a URL that shares the tab's origin. A missing `pot` often yields HTTP 200 with an empty
    body
    ([yt research notes](https://github.com/zemse/yt/blob/fd92fb17c6693d677038c8e329e4daf3ccaaf69a/RESEARCH.md)).
 
@@ -73,16 +75,22 @@ paints native ja auto-captions.
 
 **Empty timedtext:** a missing `pot=` often yields HTTP 200 with an empty body. v1 does
 not POST InnerTube. It reads the player's live `getPlayerResponse()` in the page world
-(often the `baseUrl` already has `pot=`), GETs that URL at most three times per
-video+track (exponential backoff; never on DOM mutations), and tries `fmt=vtt` if
-`json3` is empty. If every attempt is empty, VOD falls through to the DOM caption
-path live uses, with `LiveCaptionBuffer` sentence assembly. The native caption window
-stays in the DOM so the player keeps updating it; CSS only hides it from view. Exhausting one URL's
-three fetches does not stop player-response polling: a later response can publish a fresh `pot=`
-URL, which gets its own bounded fetch budget. That polling is itself capped at
+(often the `baseUrl` already has `pot=`). For an `exp=xpe` URL without a token, the page
+world waits briefly for the player's timedtext request (performance timing, or a wrapped
+`fetch` / `XHR`), then adds `pot`, `c`, and `cver`; only a URL with `pot` counts as proof
+(plain `c` / `cver` entries are ignored), and it does not spend a GET while the token
+is still missing. Token-bearing URLs keep the three-attempt per-video+track budget
+(exponential backoff; never on DOM mutations), and `fmt=vtt` is tried when `json3` is
+empty, including when the page world supplied the token for a still-tokenless URL. If
+no token could be obtained, VOD skips the VTT wait and falls through to the DOM caption path
+with `AsrChunkStream` for recorded auto-captions. The native caption window stays in the
+DOM so the player keeps updating it; CSS only hides it from view. Empty-track polling
+keeps reading the player response: a later response can publish a fresh `pot=` URL, and a
+token that appears after YouTube captions are turned on moves the session from DOM
+fallback to the json3 path. That polling is itself capped at
 `YOUTUBE_EMPTY_TRACK_MAX_ATTEMPTS` empty polls; navigation, a track change, or a cue load
-restarts it. An early captionless MAIN response also falls back
-to the document response instead of hiding its tracks.
+restarts it. An early captionless MAIN response also falls back to the document response
+instead of hiding its tracks.
 
 **DOM source window:** YouTube may paint a spoken/ASR window and an auto-translate
 window. v1 reads one source window (spoken `lang`, then not-the-target), never
@@ -270,7 +278,9 @@ A typical caption is 8–15 English words (~12–25 output tokens in Japanese).
 - VOD numeric lexemes are replaced by caption-safe opaque markers before translation, restored
   in exact source order/spelling, and validated before caching. Missing, duplicated, reordered,
   or altered markers/numbers reject the engine result and use the exact source as a safe
-  fallback. An upstream ASR `55` is not guessed to be `5.5` without independent evidence.
+  display fallback. That fallback is never cached as a translation, and VOD display can
+  advance to later dialogue without leaving the cue pending. An upstream ASR `55` is not
+  guessed to be `5.5` without independent evidence.
 - Translation type is at least native YouTube caption size: native `.ytp-caption-segment`
   computed `font-size` when present, else ~5% of player height. Overlay width is 94% of
   the player (theater / fullscreen included). The original line is smaller (~0.68em).

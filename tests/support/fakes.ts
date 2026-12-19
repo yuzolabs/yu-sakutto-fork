@@ -1,4 +1,4 @@
-import type { ModelEntry, ModelId } from '@/engine/model/catalog';
+import type { ModelEntry, ModelId } from '@sakutto/models/catalog';
 import type {
   ModelFileStat,
   ModelFileStore,
@@ -10,9 +10,9 @@ import type {
   CompletionResult,
   LlamaRuntime,
 } from '@/engine/in-browser/runtime';
-import type { BackendKind } from '@/engine/in-browser/backend';
-import type { IdentifiedEngine, TranslationChunk } from '@/engine/types';
-import { abortError } from '@/engine/errors';
+import type { BackendKind } from '@sakutto/core/engine/in-browser/backend';
+import type { IdentifiedEngine, TranslationChunk } from '@sakutto/core/engine/types';
+import { abortError } from '@sakutto/core/engine/errors';
 
 export class MemoryFileStore implements ModelFileStore {
   readonly files = new Map<string, Uint8Array>();

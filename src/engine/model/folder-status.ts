@@ -1,4 +1,4 @@
-import { isModelId, type ModelId } from './catalog';
+import { isModelId, type ModelId } from '@sakutto/models/catalog';
 import { isRecord } from '@/shared/object';
 import type { FolderPermission } from './shared-folder';
 

@@ -1,10 +1,9 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { browser } from 'wxt/browser';
-  import { ocrReadyToRetry } from '@/background/ocr-readiness';
-  import { DEFAULT_MODEL_ID } from '@/engine/model/catalog';
+  import { DEFAULT_MODEL_ID } from '@sakutto/models/catalog';
   import { encodeOcrImage } from '@/engine/ocr/codec';
-  import { abortError } from '@/engine/errors';
+  import { abortError } from '@sakutto/core/engine/errors';
   import { readerEngine } from './engine';
   import { loadPdfjs, resolveExportFontUrl, resolvePdfjsAssetUrls } from '@/pdf/assets';
   import type { PdfDocument } from '@/pdf/extract';
@@ -16,7 +15,7 @@
     type PageGeometry,
     type ReaderProgress,
   } from '@/pdf/reader';
-  import { pdfConcurrencyFor } from '@/pdf/session';
+  import { pdfReaderConcurrencyFor, pdfReaderPageLookaheadFor } from '@/pdf/session';
   import { pdfStatusKind } from '@/pdf/status';
   import { hasLicenseConsent } from '@/shared/agreement';
   import { currentUiLanguage, t } from '@/shared/i18n';
@@ -28,6 +27,7 @@
     requestEngineWarm,
     requestModelDownload,
     requestOcrDownload,
+    requestOcrInspect,
     requestOcrRecognizeDetailed,
   } from '@/shared/messages';
   import { MAX_PDF_BYTES, PDF_ID_PARAM } from '@/shared/pdf';
@@ -66,6 +66,8 @@
   let toolbarHeight = $state(41);
   /** Set when the background could not read a file:// PDF and offered the picker instead. */
   let fileAccessDenied = $state(false);
+  /** The onboarding tab saved consent; resume the stored document exactly once. */
+  let consentResumeStarted = false;
 
   const id = new URL(location.href).searchParams.get(PDF_ID_PARAM) ?? '';
   /**
@@ -300,13 +302,20 @@
     root.replaceChildren();
     const ocrTier = ocrTierOf(settings?.selectedOcrTier);
 
+    const concurrency = pdfReaderConcurrencyFor(
+      engineTier,
+      engineSource,
+      settings?.localServerParallel,
+    );
     reader = new PdfReader(root, geometries, {
       document: document_,
       engine: readerEngine,
+      toolbar: document.querySelector<HTMLElement>('.toolbar'),
       targetLanguage,
       form: settings?.form ?? 'polite',
       ops,
-      ...(engineTier !== null ? { concurrency: pdfConcurrencyFor(engineTier, engineSource) } : {}),
+      ...(concurrency !== undefined ? { concurrency } : {}),
+      pageLookahead: pdfReaderPageLookaheadFor(engineTier, engineSource),
       ...(settings && settings.glossary.length > 0 ? { glossary: settings.glossary } : {}),
       labels: {
         translate: t('translateThisPage'),
@@ -336,6 +345,7 @@
       },
       ocr: {
         tier: ocrTier,
+        inspect: requestOcrInspect,
         recognize: async (image, signal) => {
           const tier = ocrTierOf(settings?.selectedOcrTier);
           const outcome = await requestOcrRecognizeDetailed(tier, encodeOcrImage(image), signal);
@@ -368,6 +378,12 @@
    */
   async function openLocalFile(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
+    // The picker is rendered only after consent, but a keyboard activation or a stale input
+    // from before the settings loaded must not open a PDF without the license.
+    if (!hasLicenseConsent(settings)) {
+      input.value = '';
+      return;
+    }
     const file = input.files?.[0];
     if (!file) return;
     if (file.size > MAX_PDF_BYTES) {
@@ -445,16 +461,18 @@
       reader?.setTargetLanguage(next.targetLanguage, next.form);
       reader?.setOcrTier(next.selectedOcrTier);
       reader?.setOcrDownloadLabel(ocrDownloadLabel(ocrTierOf(next.selectedOcrTier)));
+      // The license is accepted in another tab while this reader waits with a stored id.
+      // Opening the document needs consent, so resume the same id once the record arrives.
+      if (!consentResumeStarted && phase === 'no-consent' && hasLicenseConsent(next)) {
+        consentResumeStarted = true;
+        phase = 'loading';
+        void startWithEngine();
+      }
     });
 
     const onMessage = (message: unknown) => {
       if (isOcrProgressMessage(message)) {
-        // Pages waiting on a bundle show the same progress the settings page does. `ready` is
-        // when a finished download first makes recognition possible; waiting only for `loaded`
-        // left pages that failed while the bundle was missing stuck untranslated whenever no
-        // recognition ran to warm the runtime afterwards.
         reader?.updateOcrDownload(message.status);
-        if (ocrReadyToRetry(message.status)) reader?.retryOcr();
         return;
       }
       if (!isModelProgressMessage(message)) return;
@@ -577,6 +595,18 @@
     </div>
   </header>
 
+  <!-- One picker for every state that offers "Choose PDF file" (missing, broken, too large).
+       Rendering it only after consent keeps it out of the keyboard order in the no-consent state. -->
+  {#if hasLicenseConsent(settings)}
+    <input
+      id="pdf-file"
+      class="visually-hidden"
+      type="file"
+      accept="application/pdf,.pdf"
+      onchange={openLocalFile}
+    />
+  {/if}
+
   {#if phase === 'no-consent'}
     <div class="notice-panel">
       <p>{t('typedNeedsConsent')}</p>
@@ -600,13 +630,6 @@
       {#if fileAccessDenied}
         <p data-sakutto="file-access-message">{t('pdfFileAccessBody')}</p>
       {/if}
-      <input
-        id="pdf-file"
-        class="visually-hidden"
-        type="file"
-        accept="application/pdf,.pdf"
-        onchange={openLocalFile}
-      />
       <button class="button" type="button" onclick={pickFile}>{t('pdfChooseFile')}</button>
     </div>
   {:else if phase === 'broken'}
@@ -617,13 +640,6 @@
   {:else if phase === 'too-large'}
     <div class="notice-panel">
       <p>{t('pdfTooLarge')}</p>
-      <input
-        id="pdf-file"
-        class="visually-hidden"
-        type="file"
-        accept="application/pdf,.pdf"
-        onchange={openLocalFile}
-      />
       <button class="button" type="button" onclick={pickFile}>{t('pdfChooseFile')}</button>
     </div>
   {:else if phase === 'loading'}

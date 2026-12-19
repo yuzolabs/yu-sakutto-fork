@@ -20,7 +20,7 @@ import {
   DEFAULT_SEGMENT_BYTES,
   downloadModel,
   type DownloadSource,
-} from '../../src/engine/model/download.ts';
+} from '@sakutto/models/download';
 import type {
   ModelFileStat,
   ModelFileStore,

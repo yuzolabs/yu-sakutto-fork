@@ -21,22 +21,18 @@ import {
 } from './ocr-metrics.ts';
 import { FIXTURE_DIRECTORY, OCR_FIXTURES } from './ocr-fixtures.ts';
 import { loadPairing, readRgbaFixture, type LoadedPairing, type Pairing } from './ocr-engine.ts';
-import {
-  applyOcrPreprocess,
-  scaleOcrImage,
-  type OcrPreprocessStep,
-} from '../../src/engine/ocr/preprocess.ts';
-import { OcrPipeline } from '../../src/engine/ocr/pipeline.ts';
-import { decodeDbProbabilityMap } from '../../src/engine/ocr/db.ts';
-import { decodeCtcGreedy } from '../../src/engine/ocr/ctc.ts';
+import { applyOcrPreprocess, scaleOcrImage, type OcrPreprocessStep } from '@sakutto/ocr/preprocess';
+import { OcrPipeline } from '@sakutto/ocr/pipeline';
+import { decodeDbProbabilityMap } from '@sakutto/ocr/db';
+import { decodeCtcGreedy } from '@sakutto/ocr/ctc';
 import {
   cropForRecognition,
   preprocessDetection,
   preprocessRecognition,
   type DetectionPreprocessOptions,
-} from '../../src/engine/ocr/image.ts';
-import { groupReadingLines } from '../../src/engine/ocr/order.ts';
-import type { ImageDataLike, OcrQuad, OcrRegion, OcrResult } from '../../src/engine/ocr/types.ts';
+} from '@sakutto/ocr/image';
+import { groupReadingLines } from '@sakutto/ocr/order';
+import type { ImageDataLike, OcrQuad, OcrRegion, OcrResult } from '@sakutto/ocr/types';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const OUT = join(ROOT, 'bench/results/ocr-lab');

@@ -88,6 +88,20 @@ describe('settings storage', () => {
     expect(state.values.get('settings')).toMatchObject({ translateVideoCaptions: true });
   });
 
+  it('persists a page-bar dismissal and reports it to open tabs', async () => {
+    const received: Settings[] = [];
+    const unsubscribe = subscribeSettings((settings) => received.push(settings));
+
+    await saveSettings({ showPageBar: false });
+    expect((await loadSettings()).showPageBar).toBe(false);
+
+    const listener = [...state.listeners][0];
+    listener?.({ settings: { newValue: state.values.get('settings') } }, 'local');
+    expect(received.at(-1)?.showPageBar).toBe(false);
+
+    unsubscribe();
+  });
+
   it('notifies subscribers only for local settings changes', () => {
     const received: Settings[] = [];
     const unsubscribe = subscribeSettings((settings) => received.push(settings));

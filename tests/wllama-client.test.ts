@@ -6,7 +6,7 @@ import type {
   WllamaCompletionParams,
   WllamaConfig,
   WllamaLoadParams,
-} from '@/engine/wllama/module';
+} from '@sakutto/runtime-wllama/module';
 
 const mocks = vi.hoisted(() => ({
   origin: 'chrome-extension://abcdefghijklmnopqrstuvwxyzabcdef',
@@ -33,6 +33,20 @@ const EXPECTED_ASSETS: WllamaAssets = {
 };
 
 describe('wllama client', () => {
+  it('rejects an off-origin worker even when the library URL is trusted', async () => {
+    const loader = vi.fn();
+    await expect(
+      createWllama({
+        getUrl: (path) =>
+          path.endsWith('wllama-worker.js')
+            ? 'https://example.com/worker.js'
+            : `${mocks.origin}/${path}`,
+        loadModule: loader,
+      }),
+    ).rejects.toThrow('outside the trusted origin');
+    expect(loader).not.toHaveBeenCalled();
+  });
+
   it('passes every packaged asset url to the Wllama constructor', async () => {
     const calls: { assets: WllamaAssets; config?: WllamaConfig }[] = [];
 

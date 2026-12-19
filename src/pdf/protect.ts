@@ -1,5 +1,6 @@
 import { SUBSCRIPT, SUPERSCRIPT } from '@/shared/scripts';
 import { boxRight } from './geometry';
+import type { InlineScriptRange } from './inline-script';
 import type { LayoutBlock } from './layout';
 import { joinPieces, lineFrom, type TextLine, type TextPiece } from './lines';
 
@@ -224,6 +225,8 @@ export interface ProtectedSlot {
   /** Start of the script run inside `text` when the whole chemical token is one slot. */
   scriptIndex?: number;
   scriptLength?: number;
+  /** Positions inside a compound formula that stays in a single translation placeholder. */
+  scripts?: InlineScriptRange[];
 }
 
 export interface ProtectedText {
@@ -252,13 +255,49 @@ function scriptCoreText(text: string): string {
   return match?.[1] ?? '';
 }
 
-function splitScriptSlot(text: string): { core: string; prefix: string; suffix: string } {
+function splitScriptSlot(
+  text: string,
+  pieces: readonly TextPiece[],
+  lineHeight: number,
+  baseline: number,
+): { core: string; prefix: string; suffix: string } {
   const core = scriptCoreText(text);
   if (core.length === 0) return { core: text, prefix: '', suffix: '' };
-  const start = text.indexOf(core);
+  let start = text.indexOf(core);
   if (start < 0) return { core: text, prefix: '', suffix: '' };
   const end = start + core.length;
-  return { core, prefix: text.slice(0, start), suffix: text.slice(end) };
+  // A sign attached to a numeric exponent belongs to the script with its digits.
+  if (
+    start > 0 &&
+    /^\p{Nd}+$/u.test(core) &&
+    /^[+−-]$/u.test(text.charAt(start - 1)) &&
+    signSharesNumericScript(pieces, lineHeight, baseline)
+  ) {
+    start -= 1;
+  }
+  return { core: text.slice(start, end), prefix: text.slice(0, start), suffix: text.slice(end) };
+}
+
+function signSharesNumericScript(
+  pieces: readonly TextPiece[],
+  lineHeight: number,
+  baseline: number,
+): boolean {
+  const index = pieces.findIndex((piece) => /\p{Nd}/u.test(piece.text));
+  const digit = pieces[index];
+  if (!digit || !isShiftedScript(digit, lineHeight, baseline)) return false;
+  if (/[+−-]\p{Nd}/u.test(digit.text)) return true;
+  const sign = pieces[index - 1];
+  if (!sign || !/[+−-]\s*$/u.test(sign.text)) return false;
+  const signShift = sign.baseline - baseline;
+  const digitShift = digit.baseline - baseline;
+  const gap = digit.box.x - boxRight(sign.box);
+  return (
+    signShift * digitShift > 0 &&
+    Math.abs(signShift) > scriptShiftThreshold(sign, lineHeight) &&
+    Math.abs(signShift - digitShift) < Math.abs(signShift) &&
+    Math.abs(gap) <= Math.min(sign.size, digit.size) * 0.2
+  );
 }
 
 /** Formats a protected script slot for the painted cover (Unicode when possible). */
@@ -295,6 +334,69 @@ function normalizeSlots(slots: readonly string[] | readonly ProtectedSlot[]): Pr
   return slots as ProtectedSlot[];
 }
 
+const MATH_FUNCTION = String.raw`\b(?:Ann|det|dim|gcd|ker|rank)\b`;
+const FUNCTION_FRAGMENTS = new RegExp(
+  String.raw`((?:${MATH_FUNCTION} +)?\p{Script=Greek}|${MATH_FUNCTION} *\(?)?(<i(\d+)>)( *\))?`,
+  'gu',
+);
+const SET_FRAGMENTS =
+  /<i(\d+)>\s*(?:[=<>≤≥≠]\s*[+−-]?\d+(?:\.\d+)?\s+)?(?:for all|such that)\s+<i(\d+)>/gu;
+
+/** Rejoins fences, function names, and set conditions split by ordinary PDF font runs. */
+function completeMathSlots(text: string, slots: ProtectedSlot[]): ProtectedText {
+  if (slots.length === 0) return { text, slots };
+  const completed = text
+    .replace(FUNCTION_FRAGMENTS, (match, prefix = '', tag: string, index: string, closer = '') => {
+      const slot = slots[Number(index)];
+      if (!slot || slot.script !== 'none') return match;
+      const formula = prefix + slot.text;
+      const balance = (formula.match(/\(/gu)?.length ?? 0) - (formula.match(/\)/gu)?.length ?? 0);
+      // Keep a sentence's own closing parenthesis outside the slot.
+      const keepCloser = balance === 1 && closer.length > 0;
+      const keepPrefix =
+        prefix.length > 0 && (keepCloser || (balance === 0 && formula.includes('(')));
+      if (!keepCloser && !keepPrefix) return match;
+      if (keepPrefix && slot.scripts) slot.scripts = shiftScripts(slot.scripts, prefix.length);
+      slot.text = (keepPrefix ? formula : slot.text) + (keepCloser ? ')' : '');
+      return (keepPrefix ? '' : prefix) + tag + (keepCloser ? '' : closer);
+    })
+    .replace(SET_FRAGMENTS, (match, start: string, end: string) => {
+      const first = slots[Number(start)];
+      const last = slots[Number(end)];
+      if (
+        first?.script !== 'none' ||
+        last?.script !== 'none' ||
+        !first.text.startsWith('{') ||
+        !last.text.endsWith('}') ||
+        !/[:|]/u.test(first.text) ||
+        first.text.includes('}') ||
+        last.text.includes('{')
+      ) {
+        return match;
+      }
+      const bridge = match.slice(
+        PLACEHOLDER(Number(start)).length,
+        -PLACEHOLDER(Number(end)).length,
+      );
+      if (last.scripts) {
+        first.scripts = [
+          ...(first.scripts ?? []),
+          ...shiftScripts(last.scripts, first.text.length + bridge.length),
+        ];
+      }
+      first.text += bridge + last.text;
+      return PLACEHOLDER(Number(start));
+    });
+  const used: ProtectedSlot[] = [];
+  const renumbered = completed.replace(PLACEHOLDER_PATTERN, (tag, index: string) => {
+    const slot = slots[Number(index)];
+    if (!slot) return tag;
+    used.push(slot);
+    return PLACEHOLDER(used.length - 1);
+  });
+  return { text: renumbered, slots: used };
+}
+
 export function protectInlineMath(block: LayoutBlock): ProtectedText {
   const slots: ProtectedSlot[] = [];
   const parts: string[] = [];
@@ -317,9 +419,10 @@ export function protectInlineMath(block: LayoutBlock): ProtectedText {
   }
 
   const joined = parts.join(' ').replace(/\s+/gu, ' ').trim();
-  const protectedText = protectTextNotation(joined, slots);
-  if (slots.length === 0) return { text: block.text, slots: [] };
-  return { text: protectedText, slots };
+  const complete = completeMathSlots(joined, slots);
+  const protectedText = protectTextNotation(complete.text, complete.slots);
+  if (complete.slots.length === 0) return { text: block.text, slots: [] };
+  return { text: protectedText, slots: complete.slots };
 }
 
 function protectLine(line: TextLine, slots: ProtectedSlot[]): string {
@@ -367,13 +470,17 @@ function protectMathRuns(
     const joined = joinPieces(run.pieces);
     const role = scriptRole(run.pieces, lineHeight, baseline);
     const split =
-      role !== 'none' ? splitScriptSlot(joined) : { core: joined, prefix: '', suffix: '' };
+      role !== 'none'
+        ? splitScriptSlot(joined, run.pieces, lineHeight, baseline)
+        : { core: joined, prefix: '', suffix: '' };
     const { core, prefix, suffix } = split;
     const slotText = role !== 'none' && core.length > 0 ? core : joined;
     const index = slots.length;
+    const scripts = role === 'none' ? compoundScripts(run.pieces, joined, baseline) : [];
     slots.push({
       text: slotText,
       script: role,
+      ...(scripts.length > 0 ? { scripts } : {}),
     });
     const splitPieces = role !== 'none' && (prefix.length > 0 || suffix.length > 0);
     if (splitPieces) {
@@ -403,6 +510,56 @@ function protectMathRuns(
     });
   }
   return replaced;
+}
+
+function shiftScripts(scripts: readonly InlineScriptRange[], offset: number): InlineScriptRange[] {
+  return scripts.map((script) => ({
+    ...script,
+    start: script.start + offset,
+    end: script.end + offset,
+  }));
+}
+
+/** Keep the small, shifted glyphs in a mixed math run at their original script level. */
+function compoundScripts(
+  pieces: readonly TextPiece[],
+  text: string,
+  baseline: number,
+): InlineScriptRange[] {
+  const size = Math.max(...pieces.map((piece) => piece.size));
+  const scripts: InlineScriptRange[] = [];
+  let cursor = 0;
+  let previousScript: TextPiece | undefined;
+  for (const piece of pieces) {
+    const glyph = piece.text.trim().replace(/\s+/gu, ' ');
+    if (!glyph) continue;
+    const start = text.indexOf(glyph, cursor);
+    if (start < 0) return [];
+    cursor = start + glyph.length;
+    const shift = piece.baseline - baseline;
+    const raisedStar =
+      isMathStar(piece) && pieces.some((base) => isRaisedMathStar(piece, base, baseline));
+    if (
+      !raisedStar &&
+      (!piece.math ||
+        piece.size > size * 0.85 ||
+        Math.abs(shift) < size * 0.1 ||
+        Math.abs(shift) > size * 0.65)
+    ) {
+      previousScript = undefined;
+      continue;
+    }
+    const position = shift < 0 ? 'super' : 'sub';
+    const previous = scripts.at(-1);
+    const stacked =
+      previousScript &&
+      previous?.end === start &&
+      previous.position !== position &&
+      piece.box.x < boxRight(previousScript.box);
+    scripts.push({ start, end: cursor, position, ...(stacked ? { stacked: true } : {}) });
+    previousScript = piece;
+  }
+  return scripts;
 }
 
 type TagPiece = TextPiece & { kind?: 'chem'; slotIndex?: number };
@@ -512,6 +669,7 @@ function coalesceScriptFragments(lines: readonly TextLine[]): TextLine[] {
     if (!row || row.merged) continue;
     row.line = mergeTextLines(row.line, entry.line);
     entry.merged = true;
+    if (isOrphanMathMark(entry.line)) continue;
     const following = working[index + 1];
     if (
       following &&
@@ -528,12 +686,34 @@ function coalesceScriptFragments(lines: readonly TextLine[]): TextLine[] {
 }
 
 function isOrphanScriptLine(line: TextLine): boolean {
+  if (isOrphanMathMark(line)) return true;
   const trimmed = line.text.trim();
   const core = scriptCoreText(trimmed);
   if (core.length === 0 || core.length > 3) return false;
   if (line.pieces.length > 2) return false;
   // A one-glyph row has only its own baseline, so shift is judged against the prose it joins.
   return true;
+}
+
+function isMathStar(piece: TextPiece): boolean {
+  return piece.math && /^[∗⋆]$/u.test(piece.text.trim());
+}
+
+function isOrphanMathMark(line: TextLine): boolean {
+  const piece = line.pieces[0];
+  return line.pieces.length === 1 && piece !== undefined && isMathStar(piece);
+}
+
+/** A math star is sometimes full sized and raised only slightly above its variable. */
+function isRaisedMathStar(star: TextPiece, base: TextPiece, baseline: number): boolean {
+  const rise = baseline - star.baseline;
+  return (
+    rise > base.size * 0.06 &&
+    rise < base.size * 0.65 &&
+    base.math &&
+    /^\p{L}$/u.test(base.text.trim()) &&
+    Math.abs(boxRight(base.box) - star.box.x) < base.size * 0.3
+  );
 }
 
 function findScriptAttachTarget(
@@ -561,6 +741,10 @@ function findScriptAttachTarget(
 function shouldMergeScriptFragment(previous: TextLine, fragment: TextLine): boolean {
   if (!isOrphanScriptLine(fragment)) return false;
   const baseline = dominantBaseline(previous.pieces);
+  const star = fragment.pieces.length === 1 ? fragment.pieces[0] : undefined;
+  if (star && isMathStar(star)) {
+    return previous.pieces.some((base) => isRaisedMathStar(star, base, baseline));
+  }
   if (!fragment.pieces.every((piece) => isShiftedScript(piece, previous.height, baseline))) {
     return false;
   }
@@ -740,30 +924,42 @@ export function restoreInlineMath(
   translated: string,
   slots: readonly string[] | readonly ProtectedSlot[],
 ): string | null {
+  return restoreInlineMathWithScripts(translated, slots)?.text ?? null;
+}
+
+export function restoreInlineMathWithScripts(
+  translated: string,
+  slots: readonly string[] | readonly ProtectedSlot[],
+): { text: string; scripts: InlineScriptRange[] } | null {
   const normalized = normalizeSlots(slots);
-  if (normalized.length === 0) return translated;
+  if (normalized.length === 0) return { text: translated, scripts: [] };
   const seen = new Set<number>();
   let count = 0;
+  let offsetDelta = 0;
+  const scripts: InlineScriptRange[] = [];
   // Normalize only the placeholder spelling. NFKC on the whole translation would silently
   // rewrite the reader's typography: （注意） becomes (注意), ① becomes 1 and ㍻ becomes 平成.
   const canonical = translated.replace(/[＜<]\s*[iＩｉ]\s*([\p{Nd}]+)\s*[＞>]/gu, (tag) =>
     tag.normalize('NFKC').replace(/\s+/gu, ''),
   );
-  const restored = canonical.replace(PLACEHOLDER_PATTERN, (_match, raw: string) => {
+  const restored = canonical.replace(PLACEHOLDER_PATTERN, (match, raw: string, offset: number) => {
     const index = Number(raw);
     if (!Number.isInteger(index) || index < 0 || index >= normalized.length) return '\u0000';
     count += 1;
     seen.add(index);
     const slot = normalized[index];
     if (!slot) return '\u0000';
-    return formatScriptSlot(slot);
+    const formatted = formatScriptSlot(slot);
+    if (slot.scripts) scripts.push(...shiftScripts(slot.scripts, offset + offsetDelta));
+    offsetDelta += formatted.length - match.length;
+    return formatted;
   });
   if (restored.includes('\u0000')) return null;
   // Each slot exactly once. Japanese may reorder them; dropping, duplicating, or inventing
   // a tag is a wrong translation.
   if (count !== normalized.length || seen.size !== normalized.length) return null;
   if (PLACEHOLDER_PATTERN.test(restored)) return null;
-  return restored;
+  return { text: restored, scripts };
 }
 
 /**

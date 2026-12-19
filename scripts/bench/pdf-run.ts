@@ -161,6 +161,16 @@ async function launch(
       '--disable-background-networking',
       '--disable-component-update',
       '--disable-sync',
+      // Linux/NVIDIA needs Dawn's Vulkan path and its NVIDIA f16 toggle; without them the
+      // adapter is SwiftShader or lacks shader-f16 and the bench silently measures WASM.
+      ...(process.platform === 'linux'
+        ? [
+            '--enable-unsafe-webgpu',
+            '--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan',
+            '--enable-dawn-features=vulkan_enable_f16_on_nvidia',
+            '--ignore-gpu-blocklist',
+          ]
+        : []),
     ],
   });
 

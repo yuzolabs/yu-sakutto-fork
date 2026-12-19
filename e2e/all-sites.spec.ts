@@ -14,7 +14,7 @@ async function enableAllSitesViaOptions(
   extensionId: string,
 ): Promise<Page> {
   const options = await context.newPage();
-  await options.goto(`chrome-extension://${extensionId}/options.html`);
+  await options.goto(`chrome-extension://${extensionId}/options.html#all-sites`);
   await options.waitForSelector('[data-sakutto="all-sites"]');
   await options.evaluate(() => {
     const chrome = (globalThis as unknown as { chrome: ChromeWithStubs }).chrome;

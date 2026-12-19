@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { EngineError } from '@/engine/errors';
-import { downloadModel, type DownloadProgress } from '@/engine/model/download';
+import { EngineError } from '@sakutto/core/engine/errors';
+import { downloadModel, type DownloadProgress } from '@sakutto/models/download';
 import {
   createHasherWorker,
   type HasherWorkerRequest,
   type HasherWorkerResponse,
-} from '@/engine/model/sha256-worker-core';
-import { sha256Hex } from '@/engine/model/sha256';
+} from '@sakutto/models/sha256-worker-core';
+import { sha256Hex } from '@sakutto/core/engine/model/sha256';
 import { advanceModelStatus } from '@/shared/model-progress';
 import type { ModelStatus } from '@/shared/engine-status';
 import { bytesOf, MemoryFileStore, streamOf } from './support/fakes';

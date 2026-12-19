@@ -1,9 +1,10 @@
-# Local server backend (MLX / LM Studio)
+# Local server backend (MLX / LM Studio / Ollama)
 
 Research and design for adding Apple Silicon MLX as a selectable translation backend
 ([jammaru/sakutto#59](https://github.com/jammaru/sakutto/issues/59)), sharing one OpenAI-compatible
 localhost path with LM Studio
-([jammaru/sakutto#56](https://github.com/jammaru/sakutto/issues/56)).
+([jammaru/sakutto#56](https://github.com/jammaru/sakutto/issues/56)) and Ollama
+([jammaru/sakutto#284](https://github.com/jammaru/sakutto/issues/284)).
 
 This note names no issue authors. Default remains the built-in wllama engine. The local-server
 path is an **experimental opt-in** with **no accuracy guarantee**. A Mac evaluation found that
@@ -15,7 +16,7 @@ run MLX, and Mac timings are not product copy.
 ## Recommendation
 
 Ship **one experimental "local server" engine** that talks to any OpenAI-compatible HTTP server
-on the user's machine over `http://127.0.0.1` / `http://localhost`. Document two presets:
+on the user's machine over `http://127.0.0.1` / `http://localhost`. Document three presets:
 
 | Preset        | Default base URL           | Typical process                                                     |
 | ------------- | -------------------------- | ------------------------------------------------------------------- |
@@ -26,9 +27,15 @@ PLaMo 3 Translate's own bundled `serve.py` binds `127.0.0.1:8000` and is the ven
 for MLX-4bit weights. The options field is a free URL, so that recipe is a documented
 override, not a third in-product preset.
 
-Translation requests use **raw `POST /v1/completions`** with the same PFML3 string the
+Translation requests normally use **raw `POST /v1/completions`** with the same PFML3 string the
 built-in engine sends to wllama, `temperature: 0`, and the same stop tokens. Chat
-completions are not used for PLaMo: a chat template would change the prompt.
+completions are not used for PLaMo: a chat template would change the prompt. On the
+standard Ollama port (`11434`) the client first probes `GET /api/version`; when Ollama
+answers, translation instead uses Ollama's native `POST /api/generate` with `raw: true`.
+That exception is required because Ollama's OpenAI-compatible `/v1/completions` route
+passes the prompt through the embedded chat template, which rejects PFML3 control tokens.
+Automatic detection is tied to the standard port/preset; a custom-port Ollama server is
+treated as an ordinary OpenAI-compatible server.
 
 Native Messaging and an in-extension MLX build are rejected for this iteration (see
 [Integration paths](#integration-paths)).
@@ -75,6 +82,18 @@ Servers that already speak this dialect:
 - [LM Studio](https://lmstudio.ai/) — OpenAI-compatible server at
   `http://localhost:1234/v1` by default, with an MLX engine on Apple Silicon. CORS can be
   enabled in LM Studio; with extension host permissions it is usually unnecessary.
+- [Ollama](https://ollama.com/) — server at `http://127.0.0.1:11434` by default. It can
+  run the same pinned PLaMo GGUF. Sakutto uses `/api/generate` in raw mode rather than
+  Ollama's templated OpenAI compatibility route. Browser extension origins are not in
+  Ollama's default origin allowlist: users must set `OLLAMA_ORIGINS` to the exact extension origin shown by Sakutto (or the
+  stable Chrome Web Store extension origin) or `/api/generate` is rejected with 403 even
+  though `/api/version` and `/v1/models` may answer. A wildcard such as
+  `chrome-extension://*` works, but also allows every other installed extension and is not
+  the recommended copy. Load the pinned [GGUF](https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF)
+  with a one-line `Modelfile` (`FROM ./plamo-3-translate-0.8b-Q4_K_M.gguf`), run
+  `ollama create plamo-translate -f Modelfile`, and enter `plamo-translate` as the model.
+  Sakutto does not send `options.num_ctx`; to change the context window, add
+  `PARAMETER num_ctx` to the Modelfile or set `OLLAMA_CONTEXT_LENGTH` before starting Ollama.
 
 **Install burden:** the user installs Python + mlx-lm (or LM Studio's GUI), downloads a
 PLaMo MLX-4bit repo from Hugging Face, and starts a server. Heavier than "click Download
@@ -196,7 +215,9 @@ Vendor guidance that Sakutto must follow
 
 Chat Completions + `chat_template_kwargs` is a convenience path. LM Studio may not
 forward `chat_template_kwargs`. A generic chat template would wrap PFML3 in role markers
-and mistranslate. **Sakutto always uses `/v1/completions` with the handwritten prompt.**
+and mistranslate. **Sakutto always sends the handwritten prompt without a chat template:**
+`/v1/completions` for generic OpenAI-compatible servers, or raw `/api/generate` for a
+detected Ollama server.
 
 ## Exact prompt Sakutto sends today
 
@@ -229,16 +250,16 @@ changing piece boundaries would change translations even with a matching model.
 
 ### Sampling and stop handling
 
-| Knob                | Built-in                    | Local server                                                                                                                                                                                               |
-| ------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Prompt              | `buildTranslationPrompt`    | identical function                                                                                                                                                                                         |
-| BOS                 | llama.cpp prepends          | mlx-lm prepends (vendor: do not add)                                                                                                                                                                       |
-| temperature         | `0`                         | `0` (explicit; some servers default 0.7 if omitted)                                                                                                                                                        |
-| top_p / penalties   | not sent                    | not sent (mlx-lm defaults are already greedy)                                                                                                                                                              |
-| stop                | PFML3 tag + BOS             | same array                                                                                                                                                                                                 |
-| stream              | yes                         | yes (`text/event-stream` only); JSON if that type is absent                                                                                                                                                |
-| extra chat template | none                        | none — Completions only                                                                                                                                                                                    |
-| finish              | wllama stops on stop tokens | `choices[0].finish_reason` must be `stop`. A cut-off SSE body, `[DONE]` without stop, `length`, `content_filter`, or malformed JSON is `EngineError`. Nothing is cached; the page keeps the original text. |
+| Knob                | Built-in                    | Local server                                                                                                                                                                                                                   |
+| ------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Prompt              | `buildTranslationPrompt`    | identical function                                                                                                                                                                                                             |
+| BOS                 | llama.cpp prepends          | mlx-lm prepends (vendor: do not add)                                                                                                                                                                                           |
+| temperature         | `0`                         | `0` (explicit; some servers default 0.7 if omitted)                                                                                                                                                                            |
+| top_p / penalties   | not sent                    | not sent (mlx-lm defaults are already greedy)                                                                                                                                                                                  |
+| stop                | PFML3 tag + BOS             | same array                                                                                                                                                                                                                     |
+| stream              | yes                         | yes (`text/event-stream` for OpenAI-compatible servers, NDJSON for Ollama); JSON if that type is absent                                                                                                                        |
+| extra chat template | none                        | none — raw Completions or raw Ollama Generate only                                                                                                                                                                             |
+| finish              | wllama stops on stop tokens | OpenAI `choices[0].finish_reason` or Ollama `done_reason` must be `stop`. A cut-off stream, missing stop, `length`, `content_filter`, or malformed JSON is `EngineError`. Nothing is cached; the page keeps the original text. |
 
 A 404 is **not** always "no Completions API". mlx-lm returns 404 on generation exceptions,
 and LM Studio can 404 for an unloaded model. The client reads the body: a missing-route
@@ -326,8 +347,16 @@ Verified here (Linux VM, no Apple GPU, no MLX):
   permission patterns.
 - Public model cards, mlx-lm SERVER.md, PFN format tables, Chrome/Firefox permission and
   LNA documentation.
-- Unit tests against a mocked OpenAI-compatible server, including prompt equality with
-  `buildTranslationPrompt`.
+- Unit tests against mocked OpenAI-compatible and Ollama servers, including prompt equality
+  with `buildTranslationPrompt`, transport detection caching, Ollama NDJSON streaming, and
+  missing/truncated-response handling.
+- Ollama 0.40.21 on this Linux VM's NVIDIA Tesla T4, using the pinned PLaMo 3 Translate
+  0.8B Q4_K_M GGUF: `/v1/completions` rejects the PFML3 prompt through the embedded chat
+  template, while native raw `/api/generate` returns `こんにちは。` with `done_reason: stop`.
+  After model load, the sample request completed in about 25 ms with the runner resident
+  100% on GPU. A browser-extension end-to-end run also translated a public page after
+  `OLLAMA_ORIGINS` allowed extension origins; without that setting Ollama rejected
+  `POST /api/generate` with 403.
 - Options UI, i18n catalogs, Chrome and Firefox builds' typecheck/lint/tests.
 
 Not verified here:

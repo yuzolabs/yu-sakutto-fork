@@ -1,4 +1,4 @@
-import { estimateTokens } from '@/engine/text/tokens';
+import { estimateTokens } from '@sakutto/core/engine/text/tokens';
 
 export interface PageRates {
   tokensPerSecond: number | null;

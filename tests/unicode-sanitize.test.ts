@@ -4,19 +4,19 @@ import { CaptionTranslator } from '@/captions/engine';
 import { normalizeCaptionText } from '@/captions/cues';
 import { applyTranslation, restoreSegment } from '@/dom/render';
 import { buildSegment } from '@/dom/segment';
-import { CachingEngine } from '@/engine/cache/caching-engine';
-import { TranslationCache } from '@/engine/cache/cache';
-import { buildTranslationCacheKey } from '@/engine/cache/key';
-import { MemoryTranslationCacheStore } from '@/engine/cache/store';
+import { CachingEngine } from '@sakutto/core/engine/cache/caching-engine';
+import { TranslationCache } from '@sakutto/core/engine/cache/cache';
+import { buildTranslationCacheKey } from '@sakutto/core/engine/cache/key';
+import { MemoryTranslationCacheStore } from '@sakutto/core/engine/cache/store';
 import {
   ChromeTranslatorEngine,
   type TranslatorConstructor,
   type TranslatorInstance,
 } from '@/engine/chrome/translator';
-import { EngineError, isLengthTruncation } from '@/engine/errors';
-import { InBrowserEngine } from '@/engine/in-browser/engine';
+import { EngineError, isLengthTruncation } from '@sakutto/core/engine/errors';
+import { SakuttoTranslationEngine } from '@sakutto/core/engine/in-browser/engine';
 import type { CompletionRequest, CompletionResult } from '@/engine/in-browser/runtime';
-import { cleanModelOutput } from '@/engine/prompt/pfml3';
+import { cleanModelOutput } from '@sakutto/core/engine/prompt/pfml3';
 import {
   ISSUE_73_HIDDEN,
   hasTranslatableText,
@@ -25,10 +25,14 @@ import {
   sanitizeTranslationInput,
   stripLoneSurrogates,
   visibleContent,
-} from '@/engine/text/sanitize';
-import { completionTokenBudget } from '@/engine/text/tokens';
+} from '@sakutto/core/engine/text/sanitize';
+import { completionTokenBudget } from '@sakutto/core/engine/text/tokens';
 import type { PageEngine } from '@/dom/session';
-import type { TranslateOptions, TranslateSegment, TranslationChunk } from '@/engine/types';
+import type {
+  TranslateOptions,
+  TranslateSegment,
+  TranslationChunk,
+} from '@sakutto/core/engine/types';
 import { applyTypedChunk, normalizeTypedInput } from '@/shared/typed-translation';
 import { collectChunks, FakeRuntime } from './support/fakes';
 import { promptSource } from './support/sim-runtime';
@@ -262,7 +266,7 @@ describe('translatable / runaway detection', () => {
   });
 });
 
-describe('InBrowserEngine Unicode input (wllama and local-server share this path)', () => {
+describe('SakuttoTranslationEngine Unicode input (wllama and local-server share this path)', () => {
   it('does not send the #73 joiner run to the model', async () => {
     const runtime = new FakeRuntime((prompt) => {
       const source = promptSource(prompt);
@@ -270,7 +274,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
       return 'こんにちは、世界。';
     });
     runtime.fillBudget = true;
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const text = `Hello${ISSUE_73_HIDDEN} world.`;
     const chunks = await collectChunks(engine.translate([{ id: 'a', text }], options()));
 
@@ -281,14 +285,14 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
 
   it('keeps an emoji ZWJ sequence in the prompt', async () => {
     const runtime = new FakeRuntime(() => '家族');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     await collectChunks(engine.translate([{ id: 'a', text: `The ${FAMILY} waved.` }], options()));
     expect(promptSource(runtime.requests[0]?.prompt ?? '')).toContain(FAMILY);
   });
 
   it('keeps Persian ZWNJ in the prompt', async () => {
     const runtime = new FakeRuntime(() => 'I want');
-    const engine = new InBrowserEngine(runtime, {});
+    const engine = new SakuttoTranslationEngine(runtime, {});
     await collectChunks(
       engine.translate([{ id: 'a', text: PERSIAN }], options({ tgt: 'en', src: 'fa' })),
     );
@@ -297,7 +301,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
 
   it('keeps a Malayalam chillu ZWJ in the prompt', async () => {
     const runtime = new FakeRuntime(() => 'he');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     await collectChunks(
       engine.translate(
         [{ id: 'a', text: MALAYALAM_CHILLU_ZWJ }],
@@ -309,7 +313,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
 
   it('keeps joiners adjacent to placeholder tags in the prompt', async () => {
     const runtime = new FakeRuntime(() => 'book');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     await collectChunks(
       engine.translate([{ id: 'a', text: PERSIAN_TAG }], options({ tgt: 'en', src: 'fa' })),
     );
@@ -322,7 +326,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
 
   it('does not call the model for a segment that is only invisible characters', async () => {
     const runtime = new FakeRuntime(() => 'こんにちは');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const chunks = await collectChunks(
       engine.translate(
         [
@@ -344,7 +348,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
 
   it('retracts invisible runaway output and leaves the source instead of showing it', async () => {
     const runtime = new FakeRuntime(() => '\u200D'.repeat(8));
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const chunks = await collectChunks(engine.translate([{ id: 'a', text: 'Hello.' }], options()));
     expect(displayed(chunks)).toBe('Hello.');
     expect(chunks.at(-1)).toMatchObject({ id: 'a', final: 'Hello.', engine: 'plamo', error: true });
@@ -356,7 +360,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
       if (source.includes('\u200C')) return '\u200D'.repeat(8);
       return 'I want';
     });
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const chunks = await collectChunks(
       engine.translate([{ id: 'a', text: PERSIAN }], options({ tgt: 'en', src: 'fa' })),
     );
@@ -367,7 +371,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
 
   it('falls back to the untouched original when Latin runaway cannot retry', async () => {
     const runtime = new FakeRuntime(() => '\u200D'.repeat(8));
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const text = `Hello${ISSUE_73_HIDDEN}.`;
     const chunks = await collectChunks(engine.translate([{ id: 'a', text }], options()));
     expect(runtime.requests).toHaveLength(1);
@@ -377,7 +381,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
 
   it('keeps a short translation that only has a few trailing joiners', async () => {
     const runtime = new FakeRuntime(() => `設定${'\u200D'.repeat(8)}`);
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const chunks = await collectChunks(engine.translate([{ id: 'a', text: 'Hello.' }], options()));
     expect(runtime.requests).toHaveLength(1);
     expect(displayed(chunks)).toBe('設定');
@@ -386,7 +390,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
 
   it('salvages a real translation buried under joiners instead of failing', async () => {
     const runtime = new FakeRuntime(() => `設定${'\u200D'.repeat(40)}`);
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const chunks = await collectChunks(engine.translate([{ id: 'a', text: 'Hello.' }], options()));
     expect(runtime.requests).toHaveLength(1);
     expect(displayed(chunks)).toBe('設定');
@@ -395,7 +399,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
 
   it('salvages a good translation followed by the #73 fixture', async () => {
     const runtime = new FakeRuntime(() => `こんにちは、世界。${ISSUE_73_HIDDEN.repeat(3)}`);
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const chunks = await collectChunks(engine.translate([{ id: 'a', text: 'Hello.' }], options()));
     expect(displayed(chunks)).toBe('こんにちは、世界。');
     expect(chunks.at(-1)?.error).toBeUndefined();
@@ -413,7 +417,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
     const store = new MemoryTranslationCacheStore();
     const cache = new TranslationCache(store);
     const engine = new CachingEngine(
-      new InBrowserEngine(new TruncatedRuntime(() => truncated)),
+      new SakuttoTranslationEngine(new TruncatedRuntime(() => truncated)),
       cache,
       'plamo-test',
     );
@@ -439,7 +443,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
       if (source === 'Other') return '訳B';
       return `unexpected:${source}`;
     });
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const chunks = await collectChunks(
       engine.translate(
         [
@@ -477,7 +481,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
 
   it('falls back to the page original bytes on a failed batch', async () => {
     const runtime = new FakeRuntime(() => '\u200D'.repeat(8));
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const first = 'Hello\u00A0there.';
     const second = 'Hi\u00A0you.';
     const chunks = await collectChunks(
@@ -510,7 +514,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
       request.onToken('\u200D'.repeat(8));
       return { hitMaxTokens: true };
     };
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const chunks = await collectChunks(engine.translate([{ id: 'a', text }], options()));
     expect(chunks.at(-1)?.error).toBe(true);
     expect(chunks.at(-1)?.final).toContain('\u00A0');
@@ -519,7 +523,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
 
   it('keeps a subdivision flag in model output', async () => {
     const runtime = new FakeRuntime(() => ENGLAND_FLAG);
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const chunks = await collectChunks(engine.translate([{ id: 'a', text: 'England' }], options()));
     expect(displayed(chunks)).toBe(ENGLAND_FLAG);
     expect(chunks.at(-1)?.error).toBeUndefined();
@@ -527,7 +531,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
 
   it('keeps several subdivision flags in model output', async () => {
     const runtime = new FakeRuntime(() => ENGLAND_FLAG.repeat(3));
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const chunks = await collectChunks(engine.translate([{ id: 'a', text: 'UK' }], options()));
     expect(displayed(chunks)).toBe(ENGLAND_FLAG.repeat(3));
     expect(chunks.at(-1)?.error).toBeUndefined();
@@ -535,7 +539,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
 
   it('strips a copied #73 fixture off a good translation', async () => {
     const runtime = new FakeRuntime(() => `こんにちは、世界。${ISSUE_73_HIDDEN.repeat(2)}`);
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const chunks = await collectChunks(engine.translate([{ id: 'a', text: 'Hello.' }], options()));
     expect(displayed(chunks)).toBe('こんにちは、世界。');
     expect(chunks.at(-1)?.error).toBeUndefined();
@@ -543,7 +547,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
 
   it('asks for enough completion tokens on flag and emoji sentences', async () => {
     const runtime = new FakeRuntime(() => '訳');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     for (const text of [FROM_ENGLAND, GO_ENGLAND, FROM_SCOTLAND, `The ${FAMILY} waved.`]) {
       runtime.requests.length = 0;
       await collectChunks(engine.translate([{ id: 'a', text }], options()));
@@ -567,7 +571,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
       }
     }
     const runtime = new BatchRetryRuntime(() => first);
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const chunks = await collectChunks(
       engine.translate(
         [
@@ -614,7 +618,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
       }
     }
     const runtime = new RetryRuntime(() => truncated);
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const chunks = await collectChunks(
       engine.translate([{ id: 'a', text: FROM_ENGLAND }], options()),
     );
@@ -636,7 +640,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
     const store = new MemoryTranslationCacheStore();
     const cache = new TranslationCache(store);
     const runtime = new TruncatedRuntime(() => truncated);
-    const engine = new CachingEngine(new InBrowserEngine(runtime), cache, 'plamo-test');
+    const engine = new CachingEngine(new SakuttoTranslationEngine(runtime), cache, 'plamo-test');
     const key = buildTranslationCacheKey({
       model: 'plamo-test',
       tgt: 'ja',
@@ -675,7 +679,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
       }
     }
     const translator = new CaptionTranslator(
-      new InBrowserEngine(new TruncatedRuntime(() => truncated)),
+      new SakuttoTranslationEngine(new TruncatedRuntime(() => truncated)),
     );
     const result = await translator.translateCue(
       { id: 'c', startMs: 0, endMs: 1000, text: FROM_ENGLAND },
@@ -703,7 +707,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
     }
 
     const runtime = new LengthRuntime(() => 'Hel');
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     await expect(
       collectChunks(engine.translate([{ id: 'a', text: 'Hello.' }], options())),
     ).rejects.toMatchObject({ code: 'server-failed', detail: 'length' });
@@ -716,7 +720,7 @@ describe('InBrowserEngine Unicode input (wllama and local-server share this path
       if (source === `OK\nHi`) return 'はい\nこんにちは';
       return `unexpected:${source}`;
     });
-    const engine = new InBrowserEngine(runtime);
+    const engine = new SakuttoTranslationEngine(runtime);
     const chunks = await collectChunks(
       engine.translate(
         [

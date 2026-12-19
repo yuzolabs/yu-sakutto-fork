@@ -53,15 +53,14 @@ describe('packaged license text', () => {
     }
   });
 
-  it('bundles the upstream ONNX Runtime third-party notices beside the runtime', () => {
-    const source = read('onnxruntime-ThirdPartyNotices.txt');
-    expect(LICENSE_FILE_COPIES).toContain('onnxruntime-ThirdPartyNotices.txt');
-    expect(source.toString('utf8')).toMatch(/^THIRD PARTY SOFTWARE NOTICES AND INFORMATION\n/u);
-    expect(
-      readFileSync(new URL('../public/ocr/ort/ThirdPartyNotices.txt', import.meta.url)).equals(
-        source,
-      ),
-    ).toBe(true);
+  it('bundles the WarpOCR licence for the embedded OCR engine', () => {
+    // The OCR runtime is compiled into the extension bundle, so its MIT licence ships as a
+    // packaged license text rather than beside runtime assets (there are none: WarpOCR
+    // embeds its kernels in the JavaScript it installs).
+    const source = read('warpocr-LICENSE.txt');
+    expect(LICENSE_FILE_COPIES).toContain('warpocr-LICENSE.txt');
+    expect(source.toString('utf8')).toMatch(/^MIT License\n/u);
+    expect(LICENSE_FILE_COPIES).not.toContain('onnxruntime-LICENSE.txt');
   });
 
   it('lists every PLaMo license text and no weight file', () => {

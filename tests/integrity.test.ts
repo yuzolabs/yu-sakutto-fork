@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getModel } from '@/engine/model/catalog';
-import { decideIntegrity, digestMatchesPin } from '@/engine/model/integrity';
+import { getModel } from '@sakutto/models/catalog';
+import { decideIntegrity, digestMatchesPin } from '@sakutto/models/integrity';
 
 const ENTRY = {
   sha256: 'abc',

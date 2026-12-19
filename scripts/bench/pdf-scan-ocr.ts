@@ -18,9 +18,9 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
 import { loadPairing, decodePngImage, type Pairing } from './ocr-engine.ts';
-import type { OcrPoint, OcrQuad, OcrRegion, OcrResult } from '../../src/engine/ocr/types.ts';
-import { applyOcrPreprocess, type OcrPreprocessStep } from '../../src/engine/ocr/preprocess.ts';
-import { OcrPipeline } from '../../src/engine/ocr/pipeline.ts';
+import type { OcrPoint, OcrQuad, OcrRegion, OcrResult } from '@sakutto/ocr/types';
+import { applyOcrPreprocess, type OcrPreprocessStep } from '@sakutto/ocr/preprocess';
+import { OcrPipeline } from '@sakutto/ocr/pipeline';
 import { startStaticServer } from './static.ts';
 import {
   characterErrorRate,

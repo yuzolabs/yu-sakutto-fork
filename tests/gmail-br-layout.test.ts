@@ -12,7 +12,7 @@ vi.mock('wxt/browser', () => ({
 import { listTranslatableBlocks } from '@/dom/blocks';
 import { translateGmailBody } from '@/dom/gmail-banner';
 import { translateOutlookBody } from '@/dom/outlook-banner';
-import { applyTranslation, restoreSegment } from '@/dom/render';
+import { applyTranslation, paintPlain, restoreSegment } from '@/dom/render';
 import { buildSegment } from '@/dom/segment';
 import type { PageEngine } from '@/dom/session';
 
@@ -367,6 +367,53 @@ describe('br-separated mail layout', () => {
 
     restoreSegment(model, created);
     expect(paragraph.innerHTML).toBe(before);
+  });
+
+  it('keeps a line wrapped in an inline element on its line when the answer drops the tags', () => {
+    document.body.innerHTML =
+      '<div id="mail"><b>Your order has shipped.</b><br>It arrives on Monday.<br><br><a href="#track">Track the parcel.</a></div>';
+    const body = document.querySelector('#mail');
+    if (!body) throw new Error('missing body');
+    const before = body.innerHTML;
+    const model = buildSegment(body);
+    if (!model) throw new Error('missing segment');
+    expect(model.source).toBe(
+      '<i1>Your order has shipped.</i1>\nIt arrives on Monday.\n\n<i2>Track the parcel.</i2>',
+    );
+
+    const created: Text[] = [];
+    // The model kept the lines but dropped the placeholder tags.
+    applyTranslation(
+      model,
+      'ご注文の品を発送しました。\n月曜日に届きます。\n\n荷物を追跡する。',
+      created,
+    );
+    expect(lineTexts(body)).toEqual([
+      'ご注文の品を発送しました。',
+      '月曜日に届きます。',
+      '',
+      '荷物を追跡する。',
+    ]);
+    expect(body.querySelector('b')?.textContent).toBe('ご注文の品を発送しました。');
+    expect(body.querySelector('a')?.textContent).toBe('荷物を追跡する。');
+
+    restoreSegment(model, created);
+    expect(body.innerHTML).toBe(before);
+  });
+
+  it('paints a streamed first line into the wrapped line it belongs to', () => {
+    document.body.innerHTML =
+      '<div id="mail"><b>Your order has shipped.</b><br>It arrives on Monday.</div>';
+    const body = document.querySelector('#mail');
+    if (!body) throw new Error('missing body');
+    const model = buildSegment(body);
+    if (!model) throw new Error('missing segment');
+
+    const created: Text[] = [];
+    paintPlain(model, 'ご注文の品を', created);
+    expect(lineTexts(body)).toEqual(['ご注文の品を', '']);
+    paintPlain(model, 'ご注文の品を発送しました。\n月曜日に', created);
+    expect(lineTexts(body)).toEqual(['ご注文の品を発送しました。', '月曜日に']);
   });
 
   it('handles the Outlook reading-pane shape without changing its HTML on restore', async () => {

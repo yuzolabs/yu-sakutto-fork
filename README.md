@@ -26,6 +26,7 @@ For PLaMo's 53 languages, every translated line comes from PLaMo. On Chrome, Chr
 - [Privacy](#privacy)
 - [Permissions](#permissions)
 - [Development](#development)
+- [Libraries](#libraries)
 - [Contributing](#contributing)
 - [Contributors](#contributors)
 - [Licenses](#licenses)
@@ -70,7 +71,7 @@ For PLaMo's 53 languages, every translated line comes from PLaMo. On Chrome, Chr
     <td width="54%" valign="top">
       <h3>PDF reader translation</h3>
       <p>Browsers draw PDFs in their own viewer, which extensions cannot read. Sakutto reads the file itself, opens it in its own reader, and translates page by page — English papers into Japanese, Japanese documents into English, or any other supported direction.</p>
-      <p>The layout is preserved: two-column text stays in two columns, table numbers stay under their headings, and captions stay with their figures. Blocks already in the target language are left as drawn. Pages without a usable text layer are recognized with on-device PP-OCRv6; normal text pages never run OCR.</p>
+      <p>The layout is preserved: two-column text stays in two columns, table numbers stay under their headings, and captions stay with their figures. Blocks already in the target language are left as drawn. Pages without a usable text layer are recognized with on-device PP-OCRv6 via <a href="https://github.com/jammaru/WarpOCR">WarpOCR</a>; normal text pages never run OCR.</p>
     </td>
     <td width="46%" valign="top">
       <img src="docs/images/readme/en/pdf-layout.jpg" width="100%" alt="The same two-column PDF page in English and in its Japanese translation">
@@ -79,7 +80,7 @@ For PLaMo's 53 languages, every translated line comes from PLaMo. On Chrome, Chr
   <tr>
     <td colspan="2" valign="top">
       <h3>Scanned PDF and image OCR</h3>
-      <p>PP-OCRv6 recognizes horizontal and vertical Japanese and English on your device. Right-click an image and choose <strong>Translate image with Sakutto</strong> to see its translation and recognized source text in a panel. Cross-origin images use canvas/CORS when possible, with a visible-tab capture fallback granted by that click — no new image-host permission. Settings offers a fast standard OCR bundle (22.9 MB) and a larger high-accuracy bundle (138.6 MB), with resumable downloads and per-tier deletion.</p>
+      <p>PP-OCRv6 recognizes horizontal and vertical Japanese and English on your device. The on-device OCR engine is <a href="https://github.com/jammaru/WarpOCR">WarpOCR</a>. Right-click an image and choose <strong>Translate image with Sakutto</strong> to see its translation and recognized source text in a panel. Cross-origin images use canvas/CORS when possible, with a visible-tab capture fallback granted by that click — no new image-host permission. Settings offers a fast standard OCR bundle (22.9 MB) and a larger high-accuracy bundle (138.6 MB), with resumable downloads and per-tier deletion.</p>
     </td>
   </tr>
   <tr>
@@ -122,11 +123,11 @@ For PLaMo's 53 languages, every translated line comes from PLaMo. On Chrome, Chr
   <tr>
     <td width="54%" valign="top">
       <h3>Local OpenAI-compatible server (experimental)</h3>
-      <p>Settings can point PLaMo requests at an OpenAI-compatible server on this computer, such as <code>mlx_lm.server</code>, LM Studio, or a <code>llama-server</code>-class tool. Only PLaMo models are supported.</p>
-      <p>Sakutto sends its PFML3 prompt to raw <code>/v1/completions</code>; chat completions are not used. Accuracy is not guaranteed and output can differ from the built-in engine, including mistranslations. The built-in engine stays the default.</p>
+      <p>Settings can point PLaMo requests at an OpenAI-compatible server on this computer, such as <code>mlx_lm.server</code>, LM Studio, Ollama, or a <code>llama-server</code>-class tool. Only PLaMo models are supported.</p>
+      <p>Sakutto sends its PFML3 prompt to raw <code>/v1/completions</code>, or raw <code>/api/generate</code> for Ollama; chat completions are not used. Ollama also requires browser extension origins in <code>OLLAMA_ORIGINS</code>. Accuracy is not guaranteed and output can differ from the built-in engine, including mistranslations. The built-in engine stays the default.</p>
     </td>
     <td width="46%" valign="top">
-      <img src="docs/images/readme/en/local-server.jpg" width="100%" alt="Experimental local server settings with mlx_lm.server and LM Studio presets">
+      <img src="docs/images/readme/en/local-server.jpg" width="100%" alt="Experimental local server settings with mlx_lm.server, LM Studio, and Ollama presets">
     </td>
   </tr>
 </table>
@@ -171,7 +172,7 @@ No. WebGPU is recommended for speed, and Sakutto uses it when the browser and GP
 
 **How big is the model download?**
 
-The default 0.8B Q4_K_M model is about **546 MB**. The standard OCR detector/recognizer bundle is **22.9 MB**, and the high tier is **138.6 MB**. They are downloaded from Hugging Face, verified with pinned SHA-256 digests, and kept in the extension's on-device storage. Downloads can resume after an interruption, and you can delete models and the translation cache from Settings. ONNX Runtime Web and the OCR dictionary are packaged locally.
+The default 0.8B Q4_K_M model is about **546 MB**. The standard OCR detector/recognizer bundle is **22.9 MB**, and the high tier is **138.6 MB**. They are downloaded from Hugging Face, verified with pinned SHA-256 digests, and kept in the extension's on-device storage. Downloads can resume after an interruption, and you can delete models and the translation cache from Settings. The [WarpOCR](https://github.com/jammaru/WarpOCR) engine and the OCR dictionary are packaged locally.
 
 **Does my text leave my device?**
 
@@ -189,11 +190,21 @@ PLaMo is the only engine used for its languages, so a page waiting for the model
 
 **Can I use a local OpenAI-compatible server?**
 
-Yes, as an experimental option. It works with PLaMo models on servers such as `mlx_lm.server`, LM Studio, or a `llama-server`-class process. Sakutto uses the PFML3 prompt with raw `/v1/completions`. Accuracy is not guaranteed, and translations can differ from the built-in engine. Design notes and model pins: [docs/design/mlx-backend.md](docs/design/mlx-backend.md). Mac timings: [bench/README.md](bench/README.md).
+Yes, as an experimental option. It works with PLaMo models on servers such as `mlx_lm.server`, LM Studio, Ollama, or a `llama-server`-class process. Sakutto uses the PFML3 prompt with raw `/v1/completions`, or Ollama's raw `/api/generate` when Ollama is detected. Ollama must allow browser extension origins in `OLLAMA_ORIGINS`; otherwise it rejects `/api/generate` with 403. On Linux, run `sudo systemctl edit ollama`, add `[Service]` and `Environment="OLLAMA_ORIGINS=chrome-extension://mhlbjjijfkoghmcjndgdimhdlfkhadfl"` for the Chrome Web Store build (use the exact origin Sakutto shows for Firefox or unpacked builds), then run `sudo systemctl daemon-reload && sudo systemctl restart ollama`. macOS and Windows use the same variable with their service/app restart flow; see the [Ollama FAQ](https://docs.ollama.com/faq).
+
+To load the pinned GGUF into Ollama, put this in a file named `Modelfile` next to the GGUF:
+
+```dockerfile
+FROM ./plamo-3-translate-0.8b-Q4_K_M.gguf
+```
+
+Run `ollama create plamo-translate -f Modelfile`, then enter `plamo-translate` as the model name in Settings. To change the context window, add `PARAMETER num_ctx <size>` to the Modelfile or set `OLLAMA_CONTEXT_LENGTH` before starting Ollama. Sakutto does not send `num_ctx` itself; the default 4096 covers the 2048-token planner budget.
+
+Accuracy is not guaranteed, and translations can differ from the built-in engine. Design notes and model pins: [docs/design/mlx-backend.md](docs/design/mlx-backend.md). Mac timings: [bench/README.md](bench/README.md).
 
 **What happens with PDFs?**
 
-Open a PDF and choose **Translate this PDF** from the popup or right-click menu. Sakutto fetches the file the tab is showing, opens it in its own reader, and translates it there. The temporary copy stays inside the extension and is deleted when the reader tab closes; a leftover from a crash is removed within a day. Scanned pages without a usable text layer are recognized with on-device OCR and translated.
+Open a PDF and choose **Translate this PDF** from the popup or right-click menu. Sakutto fetches the file the tab is showing, opens it in its own reader, and translates it there. The temporary copy stays inside the extension and is deleted when the reader tab closes; a leftover from a crash is removed within a day. Scanned pages without a usable text layer are recognized with the on-device [WarpOCR](https://github.com/jammaru/WarpOCR) engine and translated.
 
 **Does it work in Firefox?**
 
@@ -222,7 +233,7 @@ The model file is not bundled. You can remove it and clear the translation cache
 | `scripting`        | Injects the content script into the active tab after you ask for a translation.      |
 | `contextMenus`     | Adds page, selection, image, and PDF translation to the right-click menu.            |
 
-The release package asks for no install-time host permissions. Optional host permissions (`https://*/*` and `http://*/*`) are requested only when you turn on automatic translation for a site, enable video captions, add a custom caption site, enable the Gmail/Outlook mail banner, or enable X post translation (which requests `https://x.com/*` only). Nothing is granted for every site at install time. The PDF reader adds no permission: it reads the file from the origin the `activeTab` grant already covers. Access to a local server is also optional.
+The release package asks for no install-time host permissions. Optional host permissions (`https://*/*` and `http://*/*`) are requested only when you turn on automatic translation for a site, enable video captions, add a custom caption site, enable the Gmail/Outlook mail banner, or enable X post translation (which requests `https://x.com/*` only). Nothing is granted for every site at install time. The PDF reader adds no permission: it reads the file from the origin the `activeTab` grant already covers. A PDF on a GitHub preview page may need the optional all-sites grant because GitHub redirects the file to its download host. Access to a local server is also optional.
 
 ## Development
 
@@ -265,7 +276,7 @@ pnpm zip:firefox    # Firefox zip
 
 `pnpm bench` loads the built extension in headless Chromium (Playwright's Chrome for Testing build, because branded Chrome refuses `--load-extension`) and translates four fixed local pages with the real 0.8B model: a long article, a news article, a docs page, and a client-rendered page. It also runs a short engine probe for time to first token and output speed. Pass `--pages-only`, `--engine-only`, or `--sweep` (thread, context, and batch sizes). The model is cached under `bench/.cache/` after a SHA-256 check. Build with `SAKUTTO_E2E_REAL=1 pnpm build` first so the harness can script the local pages; that writes the extension to `.output/fixture/chrome-mv3` (separate from `.output/chrome-mv3`), and `pnpm bench` loads it from there. Results are written to `bench/results/`.
 
-`pnpm bench:mock` and `pnpm bench:live` measure whole pages the way a reader experiences them, on eight fixtures in [bench/pages](bench/pages) that each isolate a different cost (a long article, a short lead with a long tail, many short cards, one very long paragraph, a sidebar, mixed UI, a headline inside the article header, and late-mounted content). Every run appends to `bench/history/pages.jsonl`, so a later commit can be diffed against an earlier one on the same pages. `pnpm bench:serve` opens those fixtures in your own browser. See [bench/README.md](bench/README.md) for the metrics, the mock-versus-live distinction, and how to add a fixture.
+`pnpm bench:mock` and `pnpm bench:live` measure whole pages the way a reader experiences them, on 10 fixtures in [bench/pages](bench/pages) that each isolate a different cost (a long article, a short lead with a long tail, many short cards, one very long paragraph, a sidebar, mixed UI, a headline inside the article header, late-mounted content, a dense table with short links, and a 1,200+ block manual). Every run appends to `bench/history/pages.jsonl`, so a later commit can be diffed against an earlier one on the same pages. `pnpm bench:serve` opens those fixtures in your own browser. See [bench/README.md](bench/README.md) for the metrics, the mock-versus-live distinction, and how to add a fixture.
 
 </details>
 
@@ -293,6 +304,29 @@ pnpm bench:pdf --keep-cache  # reuse translations already in the profile
 
 </details>
 
+## Libraries
+
+Reusable parts of Sakutto are published on npm as separate `@sakutto/*` packages, so other applications can use only the pieces they need. The browser extension remains the main product.
+
+| Package                                                                            | Purpose                                                                                                                         |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| [`@sakutto/core`](https://www.npmjs.com/package/@sakutto/core)                     | Runtime-independent PLaMo translation pipeline for Sakutto: prompts, batching, scheduling, caching, and a local-server runtime. |
+| [`@sakutto/models`](https://www.npmjs.com/package/@sakutto/models)                 | Verified PLaMo and PP-OCRv6 model downloads with resumable storage adapters for Sakutto.                                        |
+| [`@sakutto/runtime-wllama`](https://www.npmjs.com/package/@sakutto/runtime-wllama) | Browser runtime for running PLaMo GGUF models with Sakutto's patched wllama build.                                              |
+| [`@sakutto/ocr`](https://www.npmjs.com/package/@sakutto/ocr)                       | Pure PP-OCRv6 pipeline and [WarpOCR](https://github.com/jammaru/WarpOCR)-based browser engine for Sakutto.                      |
+| [`@sakutto/pdf`](https://www.npmjs.com/package/@sakutto/pdf)                       | Pure PDF layout and text fitting helpers extracted from Sakutto's PDF reader.                                                   |
+
+| Use case                              | Install                                                             |
+| ------------------------------------- | ------------------------------------------------------------------- |
+| Browser translation with PLaMo        | `npm install @sakutto/core @sakutto/models @sakutto/runtime-wllama` |
+| Browser OCR with PP-OCRv6             | `npm install @sakutto/core @sakutto/models @sakutto/ocr`            |
+| OpenAI-compatible local server client | `npm install @sakutto/core`                                         |
+| PDF layout and text fitting helpers   | `npm install @sakutto/pdf`                                          |
+
+See the runnable [examples](examples/) for browser and Node.js setups. The package code is MIT-licensed, but model weights are not included; PLaMo remains under the PLaMo Community License, which users must review and accept before a model download.
+
+Each package has its own README under [`packages/`](packages/) (`packages/<name>/README.md`); the design rationale is in [`docs/design/core-library.md`](docs/design/core-library.md). All five packages share one semver and are versioned independently from the extension with Changesets, then released from a `libs-v*` tag; see [`docs/RELEASING.md`](docs/RELEASING.md).
+
 ## Contributing
 
 Issues are welcome, and pull requests are very welcome. Open an [Issue](https://github.com/yuzolabs/yu-sakutto-fork/issues) first, then a pull request for that Issue if you can — that path is fully welcome, and an Issue by itself is also enough. Please use the issue forms and do not paste private page content. Send usage questions to the [Question issue form](https://github.com/yuzolabs/yu-sakutto-fork/issues/new/choose).
@@ -313,12 +347,15 @@ Thank you to everyone who has contributed to Sakutto. Issues and pull requests a
 <a href="https://github.com/kiyoka"><img src="https://github.com/kiyoka.png?size=120" width="60" height="60" alt="kiyoka" title="kiyoka"></a>
 <a href="https://github.com/KuljeetSinghXDA"><img src="https://github.com/KuljeetSinghXDA.png?size=120" width="60" height="60" alt="KuljeetSinghXDA" title="KuljeetSinghXDA"></a>
 <a href="https://github.com/RateteDev"><img src="https://github.com/RateteDev.png?size=120" width="60" height="60" alt="RateteDev" title="RateteDev"></a>
+<a href="https://github.com/jyhro"><img src="https://github.com/jyhro.png?size=120" width="60" height="60" alt="jyhro" title="jyhro"></a>
+<a href="https://github.com/fuu-6666"><img src="https://github.com/fuu-6666.png?size=120" width="60" height="60" alt="fuu-6666" title="fuu-6666"></a>
 
 ## Licenses
 
 - **Project code:** MIT. See [LICENSE](LICENSE). Copyright 2026 jammaru.
 - **PLaMo 3 Translate:** PLaMo Community License. The texts are in `licenses/PLaMo-Community-License-ja.txt` and `licenses/PLaMo-Community-License-en.txt`, and the same copies are packed into the extension. Personal and academic use needs no registration. Under Article 3, commercial use is allowed only with prior registration on PFN's form (<https://forms.gle/mTL8tBLrMYXKNZD56>) and income or sales for you or your affiliates of no more than 1 billion yen in the most recent fiscal year; otherwise commercial use needs a separate commercial licence from PFN. This repository's MIT licence covers Sakutto's own code, not the model weights.
-- **pdf.js (`pdfjs-dist`):** Apache-2.0. The packaged copy is pinned in `package.json`, its files and SHA-256 hashes are recorded in `public/vendor/pdfjs/pdfjs-build.json`, and its licence is packed with the licences of the CMaps, the standard font substitutes, and the WebAssembly image decoders and colour management (BSD-3-Clause, BSD-2-Clause, and MIT).
+- **pdf.js (`pdfjs-dist`):** Apache-2.0. The packaged copy is pinned in `package.json`, its files and SHA-256 hashes are recorded in `public/vendor/pdfjs/pdfjs-build.json`, and its licence is packed with the CMaps' and standard fonts' own licences.
+- **WarpOCR (`warpocr`):** MIT. The on-device OCR engine is [WarpOCR](https://github.com/jammaru/WarpOCR); see [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - **llama.cpp, wllama, the Emscripten runtime, the Dawn WebGPU library, and Svelte:** see [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - `scripts/bench/fixtures/kyoto.html` is a CC BY-SA 4.0 Wikipedia derivative. It is not covered by the MIT licence and is not part of the extension package.
 

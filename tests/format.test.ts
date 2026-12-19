@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID, getModel } from '@/engine/model/catalog';
+import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID, getModel } from '@sakutto/models/catalog';
 import { formatByteSize, formatByteSizeList } from '@/ui/format';
 
 describe('byte size labels', () => {

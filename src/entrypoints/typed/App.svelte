@@ -1,10 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { browser } from 'wxt/browser';
-  import { DEFAULT_MODEL_ID } from '@/engine/model/catalog';
+  import { DEFAULT_MODEL_ID } from '@sakutto/models/catalog';
   import { sharedFolderNeedsUserAction, type EngineStatus } from '@/shared/engine-status';
   import FolderPermissionRestore from '@/ui/FolderPermissionRestore.svelte';
-  import { isEngineError, isLocalServerError, isModelChangedError } from '@/engine/errors';
+  import {
+    isEngineError,
+    isLocalServerError,
+    isModelChangedError,
+  } from '@sakutto/core/engine/errors';
   import { hasBuiltInTranslatorUi } from '@/shared/browser';
   import { currentUiLanguage, t } from '@/shared/i18n';
   import {
@@ -18,7 +22,11 @@
     requestEngineStatus,
     requestModelDownload,
     requestModelInspect,
+    requestOpenStoredPdf,
   } from '@/shared/messages';
+  import { currentExtensionOrigin } from '@/engine/local-server/permissions';
+  import { deleteStoredPdf, storePdfBytes, sweepStoredPdfs } from '@/background/pdf-store';
+  import { classifyLocalPdfFile, looksLikePdfBytes, MAX_PDF_BYTES } from '@/shared/pdf';
   import { hasLicenseConsent } from '@/shared/agreement';
   import type { Settings } from '@/shared/settings';
   import { loadSettings, saveSettings, subscribeSettings } from '@/shared/storage';
@@ -35,6 +43,7 @@
     copyTranslation,
     isTranslateShortcut,
     normalizeTypedInput,
+    pdfTargetBlocked,
     planTypedTranslation,
     typedReadiness,
     type TypedReadiness,
@@ -59,6 +68,7 @@
     | 'localServerUnreachable'
     | 'localServerTimeout'
     | 'localServerModelMissing'
+    | 'localServerOllamaOrigins'
     | 'localServerFailed'
   >('typedFailed');
   let copied = $state(false);
@@ -66,6 +76,14 @@
   let downloadBusy = $state(false);
   let downloadFailed = $state(false);
   let abortController = $state<AbortController | null>(null);
+  let mode = $state<'text' | 'pdf'>('text');
+  let pdfBusy = $state(false);
+  let pdfError = $state<
+    'not-pdf' | 'too-large' | 'unreadable' | 'store-failed' | 'open-failed' | null
+  >(null);
+  let pdfOpened = $state(false);
+  let pdfDragActive = $state(false);
+  let pdfInput = $state<HTMLInputElement | null>(null);
 
   let targetLanguage = $derived<TargetLanguage>(settings?.targetLanguage ?? 'ja');
   let plan = $derived(planTypedTranslation(targetLanguage));
@@ -83,6 +101,13 @@
     engineStatus ? sharedFolderNeedsUserAction(engineStatus) : false,
   );
   let chromeOnlyTarget = $derived(hasBuiltInTranslatorUi() && isChromeOnlyLanguage(targetLanguage));
+  /**
+   * A Chrome-only target reaches the reader's own routing, which asks the built-in translator
+   * for it the same way a page does. Only a build with no built-in translator has nowhere to
+   * send the PDF, so block the handoff there; a language pack the browser still needs to
+   * install is reported by the translation path after the handoff.
+   */
+  let pdfChromeOnlyBlocked = $derived(pdfTargetBlocked(targetLanguage, hasBuiltInTranslatorUi()));
   let canTranslate = $derived(
     !translating && trimmed.length > 0 && !tooLong && !chromeOnlyTarget && readiness === 'ready',
   );
@@ -91,6 +116,14 @@
   /* `wider` marks every hard line break in the source box so pasted OCR breaks are
      visible before translating; the translation itself is formatted like `keep`. */
   let widerMode = $derived(settings?.plainTextLineBreaks === 'wider');
+  let pdfErrorText = $derived.by(() => {
+    if (pdfError === null) return '';
+    if (pdfError === 'not-pdf') return t('typedPdfNotPdf');
+    if (pdfError === 'too-large') return t('pdfTooLarge');
+    if (pdfError === 'unreadable') return t('pdfBroken');
+    if (pdfError === 'store-failed') return t('typedPdfStoreFailed');
+    return t('typedPdfOpenFailed');
+  });
 
   async function refreshEngine() {
     engineStatus = await requestEngineStatus();
@@ -165,12 +198,20 @@
     | 'localServerUnreachable'
     | 'localServerTimeout'
     | 'localServerModelMissing'
+    | 'localServerOllamaOrigins'
     | 'localServerFailed' {
     if (!isLocalServerError(error)) return 'typedFailed';
     if (error.code === 'server-unavailable') return 'localServerUnreachable';
     if (error.code === 'server-timeout') return 'localServerTimeout';
     if (error.code === 'server-model-missing') return 'localServerModelMissing';
+    if (error.code === 'server-ollama-origins') return 'localServerOllamaOrigins';
     return 'localServerFailed';
+  }
+
+  function resultErrorMessage(): string {
+    return resultErrorKey === 'localServerOllamaOrigins'
+      ? t(resultErrorKey, [currentExtensionOrigin()])
+      : t(resultErrorKey);
   }
 
   function clearBoth() {
@@ -261,6 +302,114 @@
     void changeTarget(plan.other);
   }
 
+  function switchMode(next: 'text' | 'pdf') {
+    mode = next;
+    pdfDragActive = false;
+  }
+
+  function openPdfPicker() {
+    if (pdfChromeOnlyBlocked) return;
+    pdfInput?.click();
+  }
+
+  function onPdfPicked(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) void handOffPdf(file);
+  }
+
+  function onPdfDragOver(event: DragEvent) {
+    event.preventDefault();
+    if (pdfBusy || pdfChromeOnlyBlocked) return;
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    pdfDragActive = true;
+  }
+
+  function onPdfDragLeave(event: DragEvent) {
+    const next = event.relatedTarget;
+    if (
+      next instanceof Node &&
+      event.currentTarget instanceof Node &&
+      event.currentTarget.contains(next)
+    ) {
+      return;
+    }
+    pdfDragActive = false;
+  }
+
+  function onPdfDrop(event: DragEvent) {
+    event.preventDefault();
+    pdfDragActive = false;
+    if (pdfBusy || pdfChromeOnlyBlocked) return;
+    const file = event.dataTransfer?.files?.[0];
+    if (file) void handOffPdf(file);
+  }
+
+  /**
+   * Stores a local PDF through the same OPFS pipeline the popup uses, then asks the
+   * background to open the reader on its id. The bytes never travel through a runtime
+   * message, so a document near `MAX_PDF_BYTES` is not limited by the message size.
+   */
+  async function handOffPdf(file: File) {
+    if (pdfBusy || pdfChromeOnlyBlocked) return;
+    pdfError = null;
+    pdfOpened = false;
+
+    const kind = classifyLocalPdfFile(file);
+    if (kind === 'too-large') {
+      pdfError = 'too-large';
+      return;
+    }
+    if (kind === 'not-pdf') {
+      pdfError = 'not-pdf';
+      return;
+    }
+
+    pdfBusy = true;
+    try {
+      let bytes: Uint8Array;
+      try {
+        bytes = new Uint8Array(await file.arrayBuffer());
+      } catch {
+        pdfError = 'unreadable';
+        return;
+      }
+      if (bytes.byteLength > MAX_PDF_BYTES) {
+        pdfError = 'too-large';
+        return;
+      }
+      if (!looksLikePdfBytes(bytes)) {
+        pdfError = 'unreadable';
+        return;
+      }
+
+      await sweepStoredPdfs();
+      const stored = await storePdfBytes(bytes, file.name);
+      if (!stored.ok) {
+        pdfError =
+          stored.reason === 'too-large'
+            ? 'too-large'
+            : stored.reason === 'store-failed'
+              ? 'store-failed'
+              : 'unreadable';
+        return;
+      }
+
+      const opened = await requestOpenStoredPdf(stored.id);
+      if (!opened.opened) {
+        await deleteStoredPdf(stored.id).catch(() => undefined);
+        pdfError = opened.reason === 'store-failed' ? 'store-failed' : 'open-failed';
+        return;
+      }
+      pdfOpened = true;
+    } catch {
+      pdfError = 'store-failed';
+    } finally {
+      pdfBusy = false;
+    }
+  }
+
   async function startDownload() {
     if (downloadBusy) return;
     downloadBusy = true;
@@ -318,13 +467,43 @@
 <main class="page">
   <header class="page-header">
     <img src="/icon/48.png" alt="" width="40" height="40" />
-    <div>
+    <div class="page-title">
       <h1>{t('extensionName')}</h1>
-      <p class="muted lead">{t('typedLead')}</p>
+      {#if mode === 'text'}
+        <p class="muted lead">{t('typedLead')}</p>
+      {/if}
     </div>
   </header>
 
-  <section class="workspace" aria-labelledby="typed-heading">
+  <div class="mode-switch" role="radiogroup" aria-label={t('typedModeLabel')}>
+    <label class:active={mode === 'text'}>
+      <input
+        type="radio"
+        name="typed-mode"
+        value="text"
+        checked={mode === 'text'}
+        onchange={() => switchMode('text')}
+      />
+      <span>{t('typedModeText')}</span>
+    </label>
+    <label class:active={mode === 'pdf'}>
+      <input
+        type="radio"
+        name="typed-mode"
+        value="pdf"
+        checked={mode === 'pdf'}
+        onchange={() => switchMode('pdf')}
+      />
+      <span>{t('pdfReaderTitle')}</span>
+    </label>
+  </div>
+
+  <section
+    id="typed-panel-text"
+    class="mode-panel workspace"
+    aria-labelledby="typed-heading"
+    hidden={mode !== 'text'}
+  >
     <h2 id="typed-heading" class="visually-hidden">{t('typedHeading')}</h2>
 
     <div class="direction">
@@ -416,7 +595,7 @@
         {:else if readiness === 'model-error'}
           <p class="error note" role="alert">{t('typedModelError')}</p>
         {:else if resultError}
-          <p class="error note" role="alert">{t(resultErrorKey)}</p>
+          <p class="error note" role="alert">{resultErrorMessage()}</p>
         {:else if result.trim().length > 0}
           <output class="result" lang={targetLanguage} aria-labelledby="typed-result-title">
             {result}
@@ -448,6 +627,80 @@
     </div>
   </section>
 
+  <section
+    id="typed-panel-pdf"
+    class="mode-panel"
+    aria-labelledby="typed-pdf-heading"
+    hidden={mode !== 'pdf'}
+  >
+    <div class="group pdf-card">
+      <div class="setting">
+        <div class="setting-text">
+          <span class="setting-label">{t('targetLanguageLabel')}</span>
+          <span class="setting-desc">{t('typedDirectionHint', [targetLabel])}</span>
+        </div>
+        <div class="setting-control">
+          <LanguageField value={targetLanguage} {uiLanguage} onChange={changeTarget} />
+        </div>
+      </div>
+
+      {#if pdfChromeOnlyBlocked}
+        <p class="error note" role="alert" data-sakutto="typed-pdf-chrome-only">
+          {t('typedPdfChromeOnlyUnavailable', [targetLabel])}
+        </p>
+      {/if}
+
+      <div class="setting stack">
+        <div class="setting-text">
+          <h2 id="typed-pdf-heading" class="setting-label">{t('typedPdfHeading')}</h2>
+          <span class="setting-desc">{t('typedPdfLead')}</span>
+        </div>
+
+        <div
+          class="pdf-drop"
+          class:active={pdfDragActive}
+          class:busy={pdfBusy}
+          class:blocked={pdfChromeOnlyBlocked}
+          role="group"
+          aria-label={t('typedPdfDrop')}
+          aria-busy={pdfBusy ? 'true' : 'false'}
+          ondragover={onPdfDragOver}
+          ondragleave={onPdfDragLeave}
+          ondrop={onPdfDrop}
+        >
+          <input
+            bind:this={pdfInput}
+            id="typed-pdf-file"
+            class="visually-hidden"
+            type="file"
+            accept="application/pdf,.pdf"
+            onchange={onPdfPicked}
+            disabled={pdfBusy || pdfChromeOnlyBlocked}
+          />
+          <p class="pdf-drop-hint">{t('typedPdfDrop')}</p>
+          <button
+            class="button"
+            type="button"
+            onclick={openPdfPicker}
+            disabled={pdfBusy || pdfChromeOnlyBlocked}
+          >
+            {t('pdfChooseFile')}
+          </button>
+        </div>
+
+        {#if pdfBusy}
+          <p class="status" role="status">{t('typedPdfReading')}</p>
+        {/if}
+        {#if pdfErrorText.length > 0}
+          <p class="error" role="alert" data-sakutto="typed-pdf-error">{pdfErrorText}</p>
+        {/if}
+        {#if pdfOpened}
+          <p class="status" role="status" data-sakutto="typed-pdf-opened">{t('typedPdfOpened')}</p>
+        {/if}
+      </div>
+    </div>
+  </section>
+
   {#if folderNeedsAction}
     <FolderPermissionRestore
       folder={engineStatus?.sharedFolder}
@@ -471,24 +724,37 @@
   .page {
     /* One hairline colour for the whole page: rules replace the boxes that used to carry
        the structure. */
-    --rule: color-mix(in srgb, var(--border) 30%, transparent);
+    --rule: var(--opt-separator);
+    /* The typed page is a two-pane workspace, not a settings form, so it gets a wider
+       canvas than the options column. The viewport margin keeps it off the window edge. */
+    --typed-text-line-height: 1.8;
+    --typed-text-padding-top: var(--space-2);
+    --typed-pane-min-height: clamp(320px, 42vh, 460px);
     display: grid;
-    gap: var(--space-5);
-    max-width: 1080px;
+    align-content: start;
+    gap: var(--space-4);
+    width: min(1200px, calc(100vw - 48px));
     margin: 0 auto;
-    padding: var(--space-6) var(--space-5) var(--space-4);
+    padding: var(--space-6) 0 var(--space-4);
   }
 
   .page-header {
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding-bottom: var(--space-4);
-    border-bottom: 1px solid var(--rule);
+    min-height: 56px;
+    padding: 0 var(--space-1);
   }
 
   .page-header img {
-    border-radius: var(--radius-sm);
+    flex: none;
+    border-radius: 6px;
+  }
+
+  .page-title {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
   }
 
   .lead {
@@ -507,8 +773,10 @@
   }
 
   h1 {
-    font-size: 16px;
-    font-weight: 700;
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: 0.25px;
+    line-height: 1.3;
   }
 
   h2 {
@@ -519,9 +787,65 @@
     text-transform: uppercase;
   }
 
-  .workspace {
+  .mode-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    width: min(320px, 100%);
+    padding: 3px;
+    border-radius: 9px;
+    background: var(--surface-muted);
+  }
+
+  .mode-switch label {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    padding: 4px 12px;
+    border-radius: 6px;
+    color: var(--opt-muted);
+    line-height: 1.25;
+    cursor: pointer;
+  }
+
+  .mode-switch label.active {
+    background: var(--opt-card-bg);
+    box-shadow:
+      0 0 0 1px var(--hairline),
+      0 1px 2px rgb(16 24 40 / 0.14);
+    color: var(--opt-text);
+    font-weight: 600;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .mode-switch label.active {
+      background: color-mix(in srgb, var(--text) 16%, var(--surface-muted));
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 24%, var(--surface-muted));
+    }
+  }
+
+  .mode-switch input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .mode-switch label:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .mode-panel {
     display: grid;
     gap: var(--space-4);
+  }
+
+  .mode-panel[hidden] {
+    display: none;
   }
 
   .direction {
@@ -529,6 +853,10 @@
     flex-wrap: wrap;
     align-items: end;
     gap: var(--space-2) var(--space-3);
+    padding: 12px 20px;
+    border-radius: var(--opt-card-radius);
+    background: var(--opt-card-bg);
+    box-shadow: var(--opt-card-shadow);
   }
 
   .direction :global(.field) {
@@ -560,19 +888,22 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 0;
+    overflow: hidden;
+    border-radius: var(--opt-card-radius);
+    background: var(--opt-card-bg);
+    box-shadow: var(--opt-card-shadow);
   }
 
-  /* The panes are two halves of one sheet: a single vertical rule between them, no card. */
+  /* The panes are two halves of one sheet: a single vertical rule between them. */
   .pane {
     display: grid;
     align-content: start;
     gap: var(--space-2);
     min-width: 0;
-    padding: var(--space-3) var(--space-4) var(--space-2) 0;
+    padding: var(--space-4) var(--space-5) var(--space-3);
   }
 
   .pane.output {
-    padding: var(--space-3) 0 var(--space-2) var(--space-4);
     border-left: 1px solid var(--rule);
   }
 
@@ -623,16 +954,22 @@
     position: relative;
   }
 
+  /* The break-mark mirror copies the textarea's box, so these two values are shared. */
+  .source-box :global(.break-mirror) {
+    padding-top: var(--typed-text-padding-top);
+    line-height: var(--typed-text-line-height);
+  }
+
   textarea {
     display: block;
     width: 100%;
-    min-height: 240px;
-    padding: 4px 0 0;
+    min-height: var(--typed-pane-min-height);
+    padding: var(--typed-text-padding-top) 0 0;
     border: 0;
     background: transparent;
     color: var(--text);
     font: inherit;
-    line-height: 1.75;
+    line-height: var(--typed-text-line-height);
     resize: vertical;
   }
 
@@ -649,19 +986,19 @@
 
   .result {
     display: block;
-    min-height: 240px;
-    padding: 4px 0 0;
+    min-height: var(--typed-pane-min-height);
+    padding: var(--typed-text-padding-top) 0 0;
     color: var(--text);
-    line-height: 1.75;
+    line-height: var(--typed-text-line-height);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
 
   .empty {
-    min-height: 240px;
-    padding: 4px 0 0;
+    min-height: var(--typed-pane-min-height);
+    padding: var(--typed-text-padding-top) 0 0;
     font-size: 12px;
-    line-height: 1.7;
+    line-height: var(--typed-text-line-height);
   }
 
   .note {
@@ -710,8 +1047,69 @@
     align-items: center;
     justify-content: flex-end;
     gap: var(--space-3);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--rule);
+    padding: 12px 20px;
+    border-radius: var(--opt-card-radius);
+    background: var(--opt-card-bg);
+    box-shadow: var(--opt-card-shadow);
+  }
+
+  .pdf-card h2 {
+    color: var(--opt-text);
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: normal;
+    line-height: 20px;
+    text-transform: none;
+  }
+
+  /* The setting row already names the target, so the field's own label is redundant. */
+  .pdf-card .setting-control :global(.field) {
+    gap: 0;
+  }
+
+  .pdf-card .setting-control :global(.field > span) {
+    display: none;
+  }
+
+  .pdf-card .button {
+    min-height: 36px;
+    padding: 0 16px;
+    border-radius: 100px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .pdf-drop {
+    display: grid;
+    align-content: center;
+    gap: var(--space-3);
+    justify-items: center;
+    min-height: clamp(200px, 28vh, 280px);
+    padding: var(--space-6);
+    border: 1px dashed var(--opt-control-border);
+    border-radius: var(--opt-card-radius);
+    background: color-mix(in srgb, var(--surface-muted) 55%, transparent);
+    text-align: center;
+    transition:
+      border-color 0.12s,
+      background-color 0.12s;
+  }
+
+  .pdf-drop.active {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, var(--opt-card-bg));
+  }
+
+  .pdf-drop.busy,
+  .pdf-drop.blocked {
+    opacity: 0.7;
+  }
+
+  .pdf-drop-hint {
+    margin: 0;
+    color: var(--opt-muted);
+    font-size: 13px;
+    line-height: 20px;
   }
 
   .run-status {
@@ -734,11 +1132,11 @@
     }
 
     .pane {
-      padding: var(--space-3) 0 var(--space-2);
+      padding: var(--space-4) var(--space-5) var(--space-3);
     }
 
     .pane.output {
-      padding: var(--space-4) 0 var(--space-2);
+      padding-top: var(--space-5);
       border-top: 1px solid var(--rule);
       border-left: 0;
     }
@@ -746,7 +1144,8 @@
 
   @media (max-width: 480px) {
     .page {
-      padding: var(--space-5) var(--space-4);
+      width: min(1200px, calc(100% - var(--space-5)));
+      padding: var(--space-5) 0 var(--space-4);
     }
 
     .run {

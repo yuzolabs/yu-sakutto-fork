@@ -19,13 +19,13 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { arg, has } from './host.ts';
-import { CONTEXT_TOKENS } from '../../src/engine/in-browser/backend.ts';
+import { CONTEXT_TOKENS } from '@sakutto/core/engine/in-browser/backend';
 import {
   buildTranslationPrompt,
   TRANSLATION_STOP_TOKENS,
   type PromptInput,
-} from '../../src/engine/prompt/pfml3.ts';
-import { completionTokenBudget, estimateTokens } from '../../src/engine/text/tokens.ts';
+} from '@sakutto/core/engine/prompt/pfml3';
+import { completionTokenBudget, estimateTokens } from '@sakutto/core/engine/text/tokens';
 
 interface SentenceFile {
   src: string;

@@ -192,4 +192,37 @@
     margin-top: 12px;
     color: #b42318;
   }
+
+  /* The shared tokens carry the dark palette the other extension pages use. */
+  @media (prefers-color-scheme: dark) {
+    :global(html),
+    :global(body),
+    .page {
+      background: var(--bg);
+    }
+
+    .page {
+      color: var(--text);
+    }
+
+    .card {
+      border-color: var(--hairline);
+      background: var(--surface);
+      box-shadow: 0 14px 40px rgb(0 0 0 / 40%);
+    }
+
+    .hint,
+    .done {
+      color: var(--muted);
+    }
+
+    .button {
+      background: var(--accent);
+      color: var(--accent-contrast);
+    }
+
+    .error {
+      color: var(--danger);
+    }
+  }
 </style>

@@ -132,3 +132,11 @@ a {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+.lucide-icon {
+  flex: none;
+}
+
+.icon-text {
+  text-box: trim-both cap alphabetic;
+}

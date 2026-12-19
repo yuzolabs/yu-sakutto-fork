@@ -1,5 +1,5 @@
 import { browser } from 'wxt/browser';
-import { DEFAULT_MODEL_ID, type ModelId } from '@/engine/model/catalog';
+import { DEFAULT_MODEL_ID, type ModelId } from '@sakutto/models/catalog';
 import { isRecord } from './object';
 
 const QUALITY_SAMPLE_KEY = 'qualitySample';

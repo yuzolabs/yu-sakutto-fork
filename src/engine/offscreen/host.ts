@@ -30,9 +30,12 @@ import {
 import { advanceModelStatus } from '@/shared/model-progress';
 import { loadSettings, saveSettings } from '@/shared/storage';
 import type { Formality, IdleMinutes, Settings, TierPreference } from '@/shared/settings';
-import { MemoryTranslationCacheStore, IndexedDbTranslationCacheStore } from '../cache/store';
-import { CachingEngine, type CacheAccept } from '../cache/caching-engine';
-import { TranslationCache } from '../cache/cache';
+import {
+  MemoryTranslationCacheStore,
+  IndexedDbTranslationCacheStore,
+} from '@sakutto/core/engine/cache/store';
+import { CachingEngine, type CacheAccept } from '@sakutto/core/engine/cache/caching-engine';
+import { TranslationCache } from '@sakutto/core/engine/cache/cache';
 import { prewarmRequest } from '../cache/prewarm';
 import { ChromeTranslatorEngine } from '../chrome/translator';
 import {
@@ -42,7 +45,7 @@ import {
   isAbortError,
   isEngineError,
   modelChangedError,
-} from '../errors';
+} from '@sakutto/core/engine/errors';
 import {
   GpuLossHistory,
   cpuFallback,
@@ -50,20 +53,27 @@ import {
   lighterSelection,
   selectionForTier,
   type BackendSelection,
-} from '../in-browser/backend';
-import { InBrowserEngine } from '../in-browser/engine';
+} from '@sakutto/core/engine/in-browser/backend';
+import { SakuttoTranslationEngine } from '@sakutto/core/engine/in-browser/engine';
 import { LazyInBrowserEngine } from '../in-browser/lazy-engine';
 import {
   WEBGPU_LOAD_MAX_MS,
+  clearCachedWebGpuProbe,
   createWllamaRuntime,
   lastWebGpuLoadLog,
+  webGpuAdapterFingerprint,
   type LlamaRuntime,
 } from '../in-browser/runtime';
 import { localServerConfigFromSettings, type LocalServerConfig } from '../local-server/client';
-import { LocalServerRuntime } from '../local-server/runtime';
+import { LocalServerRuntime } from '@sakutto/core/engine/local-server/runtime';
 import { PlamoSourceEngine } from '../local-server/source';
-import { JobScheduler } from '../queue/scheduler';
-import { DEFAULT_MODEL_ID, SELECTABLE_MODEL_IDS, getModel, type ModelId } from '../model/catalog';
+import { JobScheduler } from '@sakutto/core/engine/queue/scheduler';
+import {
+  DEFAULT_MODEL_ID,
+  SELECTABLE_MODEL_IDS,
+  getModel,
+  type ModelId,
+} from '@sakutto/models/catalog';
 import { normalizeSelectedModelId, resolveActiveModel } from '../model/selection';
 import {
   canDeleteBrowserCopy,
@@ -76,15 +86,15 @@ import { SharedFolderSession } from '../model/folder-session';
 import { OpfsModelFileStore } from '../model/file-store';
 import { ModelManager, type LoadedModel } from '../model/manager';
 import { clearStoredSharedFolder } from '../model/shared-folder';
-import type { DownloadProgress } from '../model/download';
+import type { DownloadProgress } from '@sakutto/models/download';
 import { QUALITY_PARAGRAPH } from '../model/suggestion';
-import { buildTranslationPrompt, cleanModelOutput } from '../prompt/pfml3';
-import { isBrokenTranslation } from '../text/degenerate';
+import { buildTranslationPrompt, cleanModelOutput } from '@sakutto/core/engine/prompt/pfml3';
+import { isBrokenTranslation } from '@sakutto/core/engine/text/degenerate';
 import { CpuRetryRuntimeSlot } from './retry-runtime';
 import { translationStaysInSourceLanguage } from '@/pdf/language';
 import { RoutingEngine, type PairSupport } from '../router';
 import type { OcrHost } from '../ocr/host';
-import type { GlossaryEntry } from '../types';
+import type { GlossaryEntry, TranslationChunk } from '@sakutto/core/engine/types';
 import {
   ENGINE_HOST_PORT,
   MODEL_STATUS_PROGRESS_ID,
@@ -127,6 +137,83 @@ const WEBGPU_LOAD_WATCHDOG_MS = WEBGPU_LOAD_MAX_MS + 30_000;
  * the copy entirely.
  */
 export const RETRY_RUNTIME_IDLE_MS = 60_000;
+/** Maximum time an intermediate text delta waits so nearby tokens share one IPC message. */
+export const TRANSLATION_CHUNK_COALESCE_MS = 16;
+
+interface PendingTextDelta {
+  text: string;
+  engine?: TranslationChunk['engine'];
+  timer: ReturnType<typeof setTimeout> | undefined;
+}
+
+/**
+ * Coalesces only stream continuation deltas. The first visible delta and every control-like
+ * chunk (final/error/restart) goes out immediately, preserving TTFT and chunk ordering.
+ */
+class TextDeltaCoalescer {
+  private readonly pending = new Map<string, PendingTextDelta>();
+  private readonly firstSent = new Set<string>();
+
+  constructor(
+    private readonly emit: (chunk: TranslationChunk) => void,
+    private readonly windowMs: number,
+  ) {}
+
+  send(chunk: TranslationChunk): void {
+    if (chunk.textDelta === undefined || chunk.restart === true) {
+      this.flush(chunk.id);
+      this.emit(chunk);
+      if (chunk.textDelta !== undefined) this.firstSent.add(chunk.id);
+      return;
+    }
+
+    if (!this.firstSent.has(chunk.id)) {
+      this.firstSent.add(chunk.id);
+      this.emit(chunk);
+      return;
+    }
+
+    const current = this.pending.get(chunk.id);
+    if (current && current.engine === chunk.engine) {
+      current.text += chunk.textDelta;
+      return;
+    }
+
+    this.flush(chunk.id);
+    const next: PendingTextDelta = {
+      text: chunk.textDelta,
+      engine: chunk.engine,
+      timer: undefined,
+    };
+    next.timer = setTimeout(() => {
+      if (this.pending.get(chunk.id) === next) this.flush(chunk.id);
+    }, this.windowMs);
+    this.pending.set(chunk.id, next);
+  }
+
+  flush(id: string): void {
+    const pending = this.pending.get(id);
+    if (!pending) return;
+    if (pending.timer !== undefined) clearTimeout(pending.timer);
+    this.pending.delete(id);
+    this.emit({
+      id,
+      textDelta: pending.text,
+      ...(pending.engine !== undefined ? { engine: pending.engine } : {}),
+    });
+  }
+
+  flushAll(): void {
+    for (const id of [...this.pending.keys()]) this.flush(id);
+  }
+
+  clear(): void {
+    for (const pending of this.pending.values()) {
+      if (pending.timer !== undefined) clearTimeout(pending.timer);
+    }
+    this.pending.clear();
+  }
+}
 
 interface RuntimePrefs {
   idleMinutes: IdleMinutes;
@@ -213,6 +300,82 @@ async function openCache(): Promise<TranslationCache> {
     return new TranslationCache(await IndexedDbTranslationCacheStore.open());
   } catch {
     return new TranslationCache(new MemoryTranslationCacheStore());
+  }
+}
+
+const WARMUP_VERIFIED_KEY = 'sakutto:warmup-verified-v2';
+/** Re-verify warm-up output periodically so driver updates cannot stay stale indefinitely. */
+export const WARMUP_VERIFIED_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+interface WarmupVerifiedRecord {
+  key: string;
+  savedAt: number;
+}
+
+function warmupKey(modelId: ModelId, backend: string, adapterKey: string): string {
+  const version = browser.runtime?.getManifest?.().version ?? 'v1';
+  const adapter = backend === 'webgpu' ? adapterKey : '';
+  return `${modelId}|${backend}|${version}|${adapter}`;
+}
+
+function parseWarmupRecords(raw: string | null): WarmupVerifiedRecord[] {
+  if (!raw) return [];
+  const parsed = JSON.parse(raw) as unknown;
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter(
+    (entry): entry is WarmupVerifiedRecord =>
+      typeof entry === 'object' &&
+      entry !== null &&
+      typeof (entry as WarmupVerifiedRecord).key === 'string' &&
+      typeof (entry as WarmupVerifiedRecord).savedAt === 'number' &&
+      Number.isFinite((entry as WarmupVerifiedRecord).savedAt),
+  );
+}
+
+export function isWarmupVerified(
+  modelId: ModelId,
+  backend: string,
+  adapterKey = backend === 'webgpu' ? webGpuAdapterFingerprint() : '',
+  now = Date.now(),
+): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    const key = warmupKey(modelId, backend, adapterKey);
+    const records = parseWarmupRecords(localStorage.getItem(WARMUP_VERIFIED_KEY));
+    return records.some(
+      (entry) =>
+        entry.key === key && now >= entry.savedAt && now - entry.savedAt < WARMUP_VERIFIED_TTL_MS,
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function markWarmupVerified(
+  modelId: ModelId,
+  backend: string,
+  adapterKey = backend === 'webgpu' ? webGpuAdapterFingerprint() : '',
+  now = Date.now(),
+): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const key = warmupKey(modelId, backend, adapterKey);
+    const records = parseWarmupRecords(localStorage.getItem(WARMUP_VERIFIED_KEY)).filter(
+      (entry) =>
+        entry.key !== key && now >= entry.savedAt && now - entry.savedAt < WARMUP_VERIFIED_TTL_MS,
+    );
+    records.push({ key, savedAt: now });
+    localStorage.setItem(WARMUP_VERIFIED_KEY, JSON.stringify(records.slice(-8)));
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+export function clearWarmupVerified(): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(WARMUP_VERIFIED_KEY);
+  } catch {
+    // Ignore storage errors.
   }
 }
 
@@ -378,6 +541,7 @@ export async function loadWithFallback(
 export class EngineHost {
   private readonly idleReleaseMs: number;
   private readonly openServices: () => Promise<EngineServices>;
+  private readonly customServices: boolean;
   private servicesTask: Promise<EngineServices> | null = null;
   private readonly requests = new Map<string, HostRequest>();
   private readonly downloads = new Map<ModelId, ActiveDownload>();
@@ -423,6 +587,7 @@ export class EngineHost {
 
   constructor(options: EngineHostOptions = {}) {
     this.idleReleaseMs = options.idleReleaseMs ?? IDLE_RELEASE_MS;
+    this.customServices = options.createServices !== undefined;
     this.openServices = options.createServices ?? (() => this.createServices());
 
     if (browser.storage?.onChanged) {
@@ -513,7 +678,12 @@ export class EngineHost {
   }
 
   private async createServices(): Promise<EngineServices> {
-    const capabilities = await probeCapabilities();
+    const [capabilities, stored, store, cache] = await Promise.all([
+      probeCapabilities(),
+      browser.storage?.local ? loadSettings().catch(() => null) : Promise.resolve(null),
+      OpfsModelFileStore.open(),
+      openCache(),
+    ]);
     this.gpuDiagnostic = mergeGpuDiagnostic(lastGpuDiagnostic(), null);
     const gpuProbeTimedOut =
       capabilities.webgpu === 'unavailable' && /timed out/i.test(this.gpuDiagnostic?.error ?? '');
@@ -523,7 +693,6 @@ export class EngineHost {
       fastBatches: capabilities.gpuFastBatches === true,
       sharedMemory: capabilities.crossOriginIsolated,
     };
-    const stored = browser.storage?.local ? await loadSettings().catch(() => null) : null;
     // Chrome's offscreen document has no chrome.storage. The service worker pushes
     // engineSource, the selected model, and the idle/prewarm snapshot. A record read
     // here only exists where storage is actually available (Firefox's engine frame).
@@ -542,7 +711,6 @@ export class EngineHost {
     const firstProbeCanRetry = !isHardWebGpuFailure(lastWebGpuAdapterInfo());
     const autoOrGpu = tier === 'auto' || tier === 'g';
     let probeResetForLoad = false;
-    const store = await OpfsModelFileStore.open();
     const manager = new ModelManager({
       store,
       createRuntime: createWllamaRuntime,
@@ -554,7 +722,6 @@ export class EngineHost {
     } catch {
       manager.setStores(store);
     }
-    const cache = await openCache();
     const chrome = new ChromeTranslatorEngine();
     const load = async (signal: AbortSignal): Promise<LoadedModel> => {
       if (
@@ -633,6 +800,8 @@ export class EngineHost {
       reason: 'lost' | 'degenerate' = 'lost',
       error?: unknown,
     ): Promise<void> => {
+      clearCachedWebGpuProbe();
+      clearWarmupVerified();
       if (reason === 'degenerate') {
         const next = cpuFallback(selectionState.current);
         if (next && next !== selectionState.current) {
@@ -679,7 +848,9 @@ export class EngineHost {
     });
     const localRuntime = new LocalServerRuntime(() => this.localConfig);
     this.localScheduler = new JobScheduler(localRuntime.parallel, 'pool');
-    const localEngine = new InBrowserEngine(localRuntime, { scheduler: this.localScheduler });
+    const localEngine = new SakuttoTranslationEngine(localRuntime, {
+      scheduler: this.localScheduler,
+    });
     const plamo = new PlamoSourceEngine(lazy, localEngine, () => this.engineSource);
 
     // A translation that still reads as the source must not become the cached answer for
@@ -959,14 +1130,32 @@ export class EngineHost {
       if (controller.signal.aborted) return;
 
       const options = deserializeTranslateOptions(request.options, controller.signal);
+      const coalescer = new TextDeltaCoalescer((chunk) => {
+        if (!controller.signal.aborted) {
+          this.post(port, { type: 'chunk', requestId: request.requestId, chunk });
+        }
+      }, TRANSLATION_CHUNK_COALESCE_MS);
 
-      for await (const chunk of services.router.translate(request.segments, options)) {
+      try {
+        for await (const chunk of services.router.translate(request.segments, options)) {
+          if (controller.signal.aborted) return;
+          coalescer.send(chunk);
+        }
+
         if (controller.signal.aborted) return;
-        this.post(port, { type: 'chunk', requestId: request.requestId, chunk });
+        coalescer.flushAll();
+        this.post(port, { type: 'done', requestId: request.requestId });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        coalescer.flushAll();
+        this.post(port, {
+          type: 'error',
+          requestId: request.requestId,
+          error: errorPayload(error),
+        });
+      } finally {
+        coalescer.clear();
       }
-
-      if (controller.signal.aborted) return;
-      this.post(port, { type: 'done', requestId: request.requestId });
     } catch (error) {
       if (controller.signal.aborted) return;
       this.post(port, {
@@ -1006,20 +1195,29 @@ export class EngineHost {
         loaded = await services.load(controller.signal);
       }
       if (controller.signal.aborted) return;
-      try {
-        await warmup(loaded.runtime, 'ja', controller.signal);
-      } catch (error) {
-        if (controller.signal.aborted) throw error;
-        if (!isDegenerateWarmup(error)) {
-          // The short warm-up is optional when it is not a collapsed kernel.
-        } else if (!services.leaveWebGpu) {
-          throw error;
-        } else {
-          services.lazy.reset();
-          await services.leaveWebGpu('degenerate');
-          if (controller.signal.aborted) throw error;
-          loaded = await services.load(controller.signal);
+      const skipWarmup =
+        !this.customServices && isWarmupVerified(this.activeModelId, loaded.runtime.backend);
+      if (!skipWarmup) {
+        try {
           await warmup(loaded.runtime, 'ja', controller.signal);
+          if (!this.customServices) markWarmupVerified(this.activeModelId, loaded.runtime.backend);
+        } catch (error) {
+          if (controller.signal.aborted) throw error;
+          if (!isDegenerateWarmup(error)) {
+            // The short warm-up is optional when it is not a collapsed kernel.
+          } else if (!services.leaveWebGpu) {
+            throw error;
+          } else {
+            clearWarmupVerified();
+            clearCachedWebGpuProbe();
+            services.lazy.reset();
+            await services.leaveWebGpu('degenerate');
+            if (controller.signal.aborted) throw error;
+            loaded = await services.load(controller.signal);
+            await warmup(loaded.runtime, 'ja', controller.signal);
+            if (!this.customServices)
+              markWarmupVerified(this.activeModelId, loaded.runtime.backend);
+          }
         }
       }
       if (controller.signal.aborted) return;

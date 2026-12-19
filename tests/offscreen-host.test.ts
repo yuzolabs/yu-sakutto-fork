@@ -1,20 +1,25 @@
 import { describe, expect, it, vi } from 'vitest';
 import { browser } from 'wxt/browser';
-import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID, type ModelId } from '@/engine/model/catalog';
-import type { DownloadProgress } from '@/engine/model/download';
-import type { BackendSelection } from '@/engine/in-browser/backend';
-import { CachingEngine } from '@/engine/cache/caching-engine';
-import { TranslationCache } from '@/engine/cache/cache';
-import { buildTranslationCacheKey } from '@/engine/cache/key';
-import { MemoryTranslationCacheStore } from '@/engine/cache/store';
-import { EngineError } from '@/engine/errors';
-import { selectBackend } from '@/engine/in-browser/backend';
+import { DEFAULT_MODEL_ID, HIGH_QUALITY_MODEL_ID, type ModelId } from '@sakutto/models/catalog';
+import type { DownloadProgress } from '@sakutto/models/download';
+import type { BackendSelection } from '@sakutto/core/engine/in-browser/backend';
+import { CachingEngine } from '@sakutto/core/engine/cache/caching-engine';
+import { TranslationCache } from '@sakutto/core/engine/cache/cache';
+import { buildTranslationCacheKey } from '@sakutto/core/engine/cache/key';
+import { MemoryTranslationCacheStore } from '@sakutto/core/engine/cache/store';
+import { EngineError } from '@sakutto/core/engine/errors';
+import { selectBackend } from '@sakutto/core/engine/in-browser/backend';
 import {
   EngineHost,
   RETRY_RUNTIME_IDLE_MS,
+  TRANSLATION_CHUNK_COALESCE_MS,
+  WARMUP_VERIFIED_TTL_MS,
   canReuseLoadedRuntimeForRetry,
+  clearWarmupVerified,
   gpuFallbackReasonForError,
+  isWarmupVerified,
   loadWithFallback,
+  markWarmupVerified,
   modelStatusForSharedFolder,
   sharedFolderAllowsModelLoad,
   warmup,
@@ -25,7 +30,12 @@ import type { SharedFolderStatus } from '@/engine/model/folder-status';
 import type { ModelStatus } from '@/shared/engine-status';
 import { normalizeSettings } from '@/shared/settings';
 import * as storage from '@/shared/storage';
-import type { IdentifiedEngine, TranslateOptions, TranslateSegment } from '@/engine/types';
+import type {
+  IdentifiedEngine,
+  TranslateOptions,
+  TranslateSegment,
+  TranslationChunk,
+} from '@sakutto/core/engine/types';
 import { serializeTranslateOptions } from '@/engine/offscreen/protocol';
 import { encodeOcrImage } from '@/engine/ocr/codec';
 import { FakeRuntime } from './support/fakes';
@@ -470,6 +480,169 @@ describe('EngineHost', () => {
     expect(port.messagesOfType('chunk')).toHaveLength(1);
     expect(port.messagesOfType('done')).toHaveLength(0);
     expect(port.messagesOfType('error')).toHaveLength(0);
+  });
+
+  it('sends the first delta immediately, coalesces continuation deltas for 16ms, and preserves the text', async () => {
+    vi.useFakeTimers();
+    try {
+      const { services } = createServices();
+      const release = deferred<void>();
+      services.router.translate = async function* () {
+        yield { id: 'a', textDelta: 'こ', engine: 'plamo' as const };
+        yield { id: 'a', textDelta: 'ん', engine: 'plamo' as const };
+        yield { id: 'a', textDelta: 'に', engine: 'plamo' as const };
+        await release.promise;
+        yield { id: 'a', final: 'こんに', engine: 'plamo' as const };
+      } as never;
+
+      const host = createHost(services);
+      const port = new FakePort();
+      host.handlePort(port.port);
+      port.emit({
+        type: 'translate',
+        requestId: 'coalesce-timer',
+        segments: [{ id: 'a', text: 'Hello.' }],
+        options: serializeTranslateOptions(options()),
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(port.messagesOfType('chunk')).toEqual([
+        {
+          type: 'chunk',
+          requestId: 'coalesce-timer',
+          chunk: { id: 'a', textDelta: 'こ', engine: 'plamo' },
+        },
+      ]);
+
+      await vi.advanceTimersByTimeAsync(TRANSLATION_CHUNK_COALESCE_MS - 1);
+      expect(port.messagesOfType('chunk')).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(port.messagesOfType('chunk')).toHaveLength(2);
+      expect((port.messagesOfType('chunk')[1] as { chunk: { textDelta?: string } }).chunk).toEqual({
+        id: 'a',
+        textDelta: 'んに',
+        engine: 'plamo',
+      });
+
+      release.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      const chunks = port.messagesOfType('chunk') as Array<{ chunk: TranslationChunk }>;
+      expect(chunks.map(({ chunk }) => chunk)).toEqual([
+        { id: 'a', textDelta: 'こ', engine: 'plamo' },
+        { id: 'a', textDelta: 'んに', engine: 'plamo' },
+        { id: 'a', final: 'こんに', engine: 'plamo' },
+      ]);
+      expect(
+        chunks
+          .map(({ chunk }) => chunk.textDelta)
+          .filter((delta): delta is string => delta !== undefined)
+          .join(''),
+      ).toBe('こんに');
+      expect(port.messagesOfType('done')).toEqual([{ type: 'done', requestId: 'coalesce-timer' }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('flushes pending deltas immediately before final and restart chunks instead of waiting 16ms', async () => {
+    vi.useFakeTimers();
+    try {
+      const { services } = createServices();
+      const releaseFinal = deferred<void>();
+      const releaseRestart = deferred<void>();
+      services.router.translate = async function* () {
+        yield { id: 'a', textDelta: 'こ', engine: 'plamo' as const };
+        yield { id: 'a', textDelta: 'ん', engine: 'plamo' as const };
+        await releaseFinal.promise;
+        yield { id: 'a', final: 'こん', engine: 'plamo' as const };
+        yield { id: 'b', textDelta: 'x', engine: 'plamo' as const };
+        yield { id: 'b', textDelta: 'y', engine: 'plamo' as const };
+        await releaseRestart.promise;
+        yield { id: 'b', textDelta: 'z', restart: true, engine: 'plamo' as const };
+      } as never;
+
+      const host = createHost(services);
+      const port = new FakePort();
+      host.handlePort(port.port);
+      port.emit({
+        type: 'translate',
+        requestId: 'coalesce-flush',
+        segments: [
+          { id: 'a', text: 'Hello.' },
+          { id: 'b', text: 'Restart.' },
+        ],
+        options: serializeTranslateOptions(options()),
+      });
+      await vi.advanceTimersByTimeAsync(1);
+
+      releaseFinal.resolve();
+      await vi.advanceTimersByTimeAsync(1);
+      const early = port.messagesOfType('chunk') as Array<{ chunk: TranslationChunk }>;
+      expect(early.map(({ chunk }) => chunk)).toEqual([
+        { id: 'a', textDelta: 'こ', engine: 'plamo' },
+        { id: 'a', textDelta: 'ん', engine: 'plamo' },
+        { id: 'a', final: 'こん', engine: 'plamo' },
+        { id: 'b', textDelta: 'x', engine: 'plamo' },
+      ]);
+
+      releaseRestart.resolve();
+      await vi.advanceTimersByTimeAsync(1);
+      const chunks = port.messagesOfType('chunk') as Array<{ chunk: TranslationChunk }>;
+      expect(chunks.map(({ chunk }) => chunk)).toEqual([
+        { id: 'a', textDelta: 'こ', engine: 'plamo' },
+        { id: 'a', textDelta: 'ん', engine: 'plamo' },
+        { id: 'a', final: 'こん', engine: 'plamo' },
+        { id: 'b', textDelta: 'x', engine: 'plamo' },
+        { id: 'b', textDelta: 'y', engine: 'plamo' },
+        { id: 'b', textDelta: 'z', restart: true, engine: 'plamo' },
+      ]);
+      expect(port.messagesOfType('done')).toEqual([{ type: 'done', requestId: 'coalesce-flush' }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('flushes pending deltas immediately before an engine error instead of waiting 16ms', async () => {
+    vi.useFakeTimers();
+    try {
+      const { services } = createServices();
+      const release = deferred<void>();
+      services.router.translate = async function* () {
+        yield { id: 'a', textDelta: 'こ', engine: 'plamo' as const };
+        yield { id: 'a', textDelta: 'ん', engine: 'plamo' as const };
+        await release.promise;
+        throw new Error('engine failed');
+      } as never;
+
+      const host = createHost(services);
+      const port = new FakePort();
+      host.handlePort(port.port);
+      port.emit({
+        type: 'translate',
+        requestId: 'coalesce-error',
+        segments: [{ id: 'a', text: 'Hello.' }],
+        options: serializeTranslateOptions(options()),
+      });
+      await vi.advanceTimersByTimeAsync(1);
+
+      release.resolve();
+      await vi.advanceTimersByTimeAsync(1);
+      const chunks = port.messagesOfType('chunk') as Array<{ chunk: TranslationChunk }>;
+      expect(chunks.map(({ chunk }) => chunk)).toEqual([
+        { id: 'a', textDelta: 'こ', engine: 'plamo' },
+        { id: 'a', textDelta: 'ん', engine: 'plamo' },
+      ]);
+      expect(port.messagesOfType('error')).toEqual([
+        {
+          type: 'error',
+          requestId: 'coalesce-error',
+          error: { code: 'unknown', message: 'engine failed' },
+        },
+      ]);
+      expect(port.messagesOfType('done')).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps the model loaded while a request is in flight', async () => {
@@ -1537,7 +1710,7 @@ describe('model load on the GPU tier', () => {
     const result = await loadWithFallback(ensureLoaded, gpu, new AbortController().signal);
 
     expect(result.loaded).toBe(loaded);
-    expect(result.selection).toMatchObject({ backend: 'cpu-wasm', nParallel: 1, nCtx: 2048 });
+    expect(result.selection).toMatchObject({ backend: 'cpu-wasm', nParallel: 4, nCtx: 4096 });
     expect(ensureLoaded).toHaveBeenCalledTimes(2);
   });
 
@@ -1553,10 +1726,10 @@ describe('model load on the GPU tier', () => {
       webgpuTimeoutMs: 20,
     });
 
-    expect(result.selection).toMatchObject({ backend: 'cpu-wasm', nParallel: 1 });
+    expect(result.selection).toMatchObject({ backend: 'cpu-wasm', nParallel: 4 });
     expect(tried).toEqual([
       ['webgpu', 4],
-      ['cpu-wasm', 1],
+      ['cpu-wasm', 4],
     ]);
   });
 
@@ -1575,7 +1748,7 @@ describe('model load on the GPU tier', () => {
 
     expect(tried).toEqual([
       ['webgpu', 16],
-      ['cpu-wasm', 1],
+      ['cpu-wasm', 4],
     ]);
   });
 
@@ -1592,7 +1765,7 @@ describe('model load on the GPU tier', () => {
       ['webgpu', 16],
       ['webgpu', 4],
       ['webgpu', 1],
-      ['cpu-wasm', 1],
+      ['cpu-wasm', 4],
     ]);
   });
 
@@ -1635,7 +1808,7 @@ describe('model load on the GPU tier', () => {
 
     expect(tried).toEqual([
       ['webgpu', 4],
-      ['cpu-wasm', 1],
+      ['cpu-wasm', 4],
     ]);
   });
 
@@ -1656,7 +1829,7 @@ describe('model load on the GPU tier', () => {
       ['webgpu', 16],
       ['webgpu', 4],
       ['webgpu', 1],
-      ['cpu-wasm', 1],
+      ['cpu-wasm', 4],
     ]);
   });
 
@@ -1675,7 +1848,7 @@ describe('model load on the GPU tier', () => {
 
     expect(tried).toEqual([
       ['webgpu', 16],
-      ['cpu-wasm', 1],
+      ['cpu-wasm', 4],
     ]);
   });
 
@@ -1694,7 +1867,7 @@ describe('model load on the GPU tier', () => {
 
     expect(tried).toEqual([
       ['webgpu', 16],
-      ['cpu-wasm', 1],
+      ['cpu-wasm', 4],
     ]);
   });
 
@@ -1828,6 +2001,48 @@ describe('CPU retry runtime', () => {
       expect(reset).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it('scopes warmup verification by adapter fingerprint and expires after TTL', () => {
+    const store = new Map<string, string>();
+    const prevStorage = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          store.set(key, value);
+        },
+        removeItem: (key: string) => {
+          store.delete(key);
+        },
+      },
+    });
+    try {
+      clearWarmupVerified();
+      const baseMs = 1_700_000_000_000;
+      markWarmupVerified(DEFAULT_MODEL_ID, 'webgpu', 'nvidia|ada|rtx4090', baseMs);
+      expect(
+        isWarmupVerified(DEFAULT_MODEL_ID, 'webgpu', 'nvidia|ada|rtx4090', baseMs + 1000),
+      ).toBe(true);
+      expect(isWarmupVerified(DEFAULT_MODEL_ID, 'webgpu', 'amd|rdna3|rx7900', baseMs + 1000)).toBe(
+        false,
+      );
+      expect(
+        isWarmupVerified(
+          DEFAULT_MODEL_ID,
+          'webgpu',
+          'nvidia|ada|rtx4090',
+          baseMs + WARMUP_VERIFIED_TTL_MS + 1,
+        ),
+      ).toBe(false);
+    } finally {
+      clearWarmupVerified();
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: prevStorage,
+      });
     }
   });
 });

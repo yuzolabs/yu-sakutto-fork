@@ -64,10 +64,26 @@ export function revealTrackCues(track: TextTrack): TextTrackMode {
 }
 
 export function pickPrimaryVideo(doc: Document): HTMLVideoElement | null {
-  const named = doc.querySelector<HTMLVideoElement>(
-    '#movie_player video.html5-main-video, #movie_player video, .html5-main-video, video',
-  );
-  if (named) return named;
+  const isShorts = (doc.defaultView?.location?.pathname ?? '').startsWith('/shorts/');
+  const selectors = isShorts
+    ? [
+        '#shorts-player video.html5-main-video',
+        '#shorts-player video',
+        '#movie_player video.html5-main-video',
+        '#movie_player video',
+        '.html5-main-video',
+      ]
+    : [
+        '#movie_player video.html5-main-video',
+        '#movie_player video',
+        '#shorts-player video.html5-main-video',
+        '#shorts-player video',
+        '.html5-main-video',
+      ];
+  for (const selector of selectors) {
+    const matched = doc.querySelector<HTMLVideoElement>(selector);
+    if (matched) return matched;
+  }
   const videos = [...doc.querySelectorAll('video')];
   if (videos.length === 0) return null;
   return videos.reduce((best, video) => {

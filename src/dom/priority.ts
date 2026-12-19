@@ -1,4 +1,4 @@
-import { hasSentenceTerminator } from '@/engine/text/sentences';
+import { hasSentenceTerminator } from '@sakutto/core/engine/text/sentences';
 import { shouldPreserveNewlines } from './x-post';
 
 export type VisibilityBand = 'visible' | 'near' | 'far';
@@ -164,9 +164,10 @@ export function bandForRect(
 }
 
 /**
- * Lower values run first. Selection is 0. Article prose in every band stays
- * ahead of navigation, infoboxes and reference lists, so a tall Wikipedia
- * sidebar cannot take the model before the next paragraph.
+ * Lower values run first. Selection is 0. Within each visibility band, article prose
+ * runs before navigation/infobox chrome, while visible chrome still completes ahead
+ * of off-screen near/far prose so the viewport becomes readable without waiting for
+ * the rest of a long page.
  */
 export function translationPriority(
   band: VisibilityBand | 'selection',
@@ -175,10 +176,10 @@ export function translationPriority(
 ): number {
   if (band === 'selection' || kind === 'selection') return 0;
 
-  const bandRank = band === 'visible' ? 0 : band === 'near' ? 1 : 2;
-  const kindBase = kind === 'prose' ? 10 : 50;
+  const bandBase = band === 'visible' ? 10 : band === 'near' ? 34 : 58;
+  const kindOffset = kind === 'prose' ? 0 : 12;
   const order = Math.min(Math.max(index, 0), 2000) * 0.004;
-  return Math.max(-100, Math.min(100, Number((kindBase + bandRank * 12 + order).toFixed(2))));
+  return Math.max(-100, Math.min(100, Number((bandBase + kindOffset + order).toFixed(2))));
 }
 
 /**
@@ -209,6 +210,8 @@ export function lookaheadScreens(
  * reached the model, so it can still be cancelled or overtaken by a selection.
  */
 export const TRANSLATION_CONCURRENCY = 2;
+/** Page requests kept in flight on parallel CPU tiers (4 slots + 4 queued). */
+export const CPU_PARALLEL_CONCURRENCY = 8;
 /** Enough requests in flight on the GPU tier to fill a wave and have the next one waiting. */
 export const GPU_TRANSLATION_CONCURRENCY = 32;
 /**
@@ -232,5 +235,7 @@ export function translationConcurrencyFor(
       ? LOCAL_SERVER_TRANSLATION_CONCURRENCY
       : localServerPageConcurrency(parallel);
   }
-  return tier === 'g' ? GPU_TRANSLATION_CONCURRENCY : TRANSLATION_CONCURRENCY;
+  if (tier === 'g') return GPU_TRANSLATION_CONCURRENCY;
+  if (tier === 'c8' || tier === 'c4') return CPU_PARALLEL_CONCURRENCY;
+  return TRANSLATION_CONCURRENCY;
 }

@@ -1,4 +1,4 @@
-import type { OcrTier } from '@/engine/ocr/catalog';
+import type { OcrTier } from '@sakutto/models/ocr-catalog';
 
 interface OcrRecognition {
   tier: OcrTier;

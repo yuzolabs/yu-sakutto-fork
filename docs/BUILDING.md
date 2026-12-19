@@ -1019,6 +1019,68 @@ build is left out: it returned in 85 ms because the model had not been released.
 - A vocabulary of another model, such as the 2B model, other than the random ones above.
 - Any of the above with this fork's `0001`–`0019`.
 
+## A token that is not whole UTF-8
+
+This fork excludes upstream's patch `0018` (invalid UTF-8 handling in result JSON) because it duplicates this fork's `0017-get-result-safe-utf8.patch`, which already covers `get_result` in `cpp/wllama-context.h`.
+
+## Shared prompt prefixes in unified KV
+
+`0023-webgpu-shared-prefix-kv.patch` changes `llama.cpp/tools/server/server-context.cpp`. (From upstream Sakutto where it is `0019`; renamed to `0023` here because `0019` is `0019-plamo-tokenizer-table-build.patch`.)
+
+Multi-slot translation sends the same PFML3 header in every request. Patch 0005 turns the
+server prompt cache off because restoring it reads KV cells back from WebGPU, so without this
+patch every slot evaluated that header again.
+
+### What the patch changes
+
+- When a completion slot starts without reusable state, it scans the other active completion
+  slots for the longest common token prefix that is already present in the unified KV cache.
+  Multimodal prompts, decision tasks, aLoRA invocations, shared child prompts, empty donors,
+  and donor memory whose positions do not start at zero are excluded.
+- The longest match of at least four tokens is shared with `seq_cp`. In a unified KV cache the
+  source and destination sequences use the same stream, so this updates cell metadata only:
+  there is no GPU-to-CPU readback, no KV data copy, and no extra VRAM.
+- The copied length is capped one token before the end of the new prompt, so every slot still
+  evaluates at least one token and produces its own prompt logits.
+
+### Measurements (2026-12-07)
+
+T4 WebGPU, the real 0.8B model, sixteen slots, three samples per fixture. Median full-page
+time fell by 5.7% on `long-article` (6625 ms to 6250 ms), 12.4% on `many-cards` (3225 ms to
+2825 ms), 10.5% on `model-card-sidebar` (2625 ms to 2350 ms), and 8.5% on `mixed-ui`
+(2050 ms to 1875 ms). The other four fixtures ranged from 2.8% faster to 0.5% slower. All
+eight fixtures translated every block with consistent output. Pages with a user context or a
+glossary share a longer prefix and benefit more.
+
+### What was not measured
+
+- Firefox, the CPU tier, non-NVIDIA GPUs, and output equality beyond the fixture comparison
+  above. The mechanism does not change the tokens or the attention arithmetic.
+
+## Quantized mat-vec batch order
+
+`0024-webgpu-mmvq-batch-order.patch` changes `llama.cpp/ggml/src/ggml-webgpu/wgsl-shaders/mul_mat_vec.wgsl`.
+
+A wide quantized matrix product runs as batches of four output columns. Each batch reads the same
+weights. The workgroups were ordered by batch first, so one batch could stream much of a matrix
+before the next batch started. The patch orders them by output row first, so the batches that read
+the same weight range run close together and can reuse it through the GPU cache. Each workgroup
+computes the same output as before; only the dispatch order changes.
+
+### Measurements (2026-12-13)
+
+Tesla T4 WebGPU, Chromium, the real 0.8B model, tier `g`, three samples per fixture. Median
+full-page time fell by 5.4% on `long-article` (5600 ms to 5300 ms), 7.0% on `table-and-links`
+(7100 ms to 6604 ms), 4.3% on `mixed-ui` (1725 ms to 1650 ms), and 3.7% on `many-cards`
+(2675 ms to 2575 ms). The first visible text time was unchanged. Every block was translated in
+those runs. A direct sixteen-stream probe rose from 236 to 248 output tokens/s with the same
+output text.
+
+### What was not measured
+
+- Firefox, the CPU tier, non-NVIDIA GPUs, and the compat build. The order depends on GPU cache
+  behavior, so the size of the effect can differ by adapter.
+
 ## Compatibility builds
 
 `needCompat()` (missing JSPI or memory64) selects the compat files automatically. The compat build

@@ -1,5 +1,5 @@
-import { STALE_PART_MAX_AGE_MS } from './copy';
-import { getModel, isModelId, type ModelId } from './catalog';
+import { STALE_PART_MAX_AGE_MS } from '@sakutto/models/copy';
+import { getModel, isModelId, type ModelId } from '@sakutto/models/catalog';
 import {
   OpfsModelFileStore,
   type ModelFileStat,

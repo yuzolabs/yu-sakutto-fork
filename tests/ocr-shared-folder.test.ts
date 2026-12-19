@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AssetManager } from '@/engine/model/asset-manager';
-import type { AssetBundle } from '@/engine/model/asset';
+import { AssetManager } from '@sakutto/models/asset-manager';
+import type { AssetBundle } from '@sakutto/models/asset';
 import { OpfsModelFileStore } from '@/engine/model/file-store';
-import { sha256Hex } from '@/engine/model/sha256';
+import { sha256Hex } from '@sakutto/core/engine/model/sha256';
 import {
   SharedFolderAssetStore,
   mapAssetPathToSharedName,

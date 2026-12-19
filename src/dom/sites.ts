@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
-import type { GlossaryEntry } from '@/engine/types';
-import { normalizeGlossary } from '@/shared/glossary';
+import type { GlossaryEntry } from '@sakutto/core/engine/types';
+import { normalizeGlossary } from '@sakutto/core/shared/glossary';
 import { isTargetLanguage, type TargetLanguage } from '@/shared/languages';
 import { isRecord } from '@/shared/object';
 import {
@@ -87,17 +87,39 @@ export function stripSiteTargetLanguages(
   return next;
 }
 
-export async function loadSiteRules(): Promise<Record<string, SiteRule>> {
-  const stored = await browser.storage.local.get([SITE_RULES_KEY, SITE_TARGET_MIGRATION_KEY]);
-  const rules = normalizeSiteRules(stored[SITE_RULES_KEY]);
-  if (stored[SITE_TARGET_MIGRATION_KEY] === SITE_TARGET_MIGRATION) return rules;
+interface StoredSiteRules {
+  rules: Record<string, SiteRule>;
+  migrated: boolean;
+}
 
-  const stripped = stripSiteTargetLanguages(rules);
+async function readSiteRulesFromStorage(): Promise<StoredSiteRules> {
+  const stored = await browser.storage.local.get([SITE_RULES_KEY, SITE_TARGET_MIGRATION_KEY]);
+  return {
+    rules: normalizeSiteRules(stored[SITE_RULES_KEY]),
+    migrated: stored[SITE_TARGET_MIGRATION_KEY] === SITE_TARGET_MIGRATION,
+  };
+}
+
+/** Migrates a fresh read. Queued writes use this so the migration write stays serialized. */
+async function loadSiteRulesUnlocked(): Promise<Record<string, SiteRule>> {
+  const stored = await readSiteRulesFromStorage();
+  if (stored.migrated) return stored.rules;
+
+  const stripped = stripSiteTargetLanguages(stored.rules);
   await browser.storage.local.set({
     [SITE_RULES_KEY]: stripped,
     [SITE_TARGET_MIGRATION_KEY]: SITE_TARGET_MIGRATION,
   });
   return stripped;
+}
+
+export async function loadSiteRules(): Promise<Record<string, SiteRule>> {
+  const stored = await readSiteRulesFromStorage();
+  if (stored.migrated) return stored.rules;
+
+  // Re-read inside the queue so a delete that landed after the read above cannot be
+  // written back by the migration.
+  return enqueueSiteWrite(loadSiteRulesUnlocked);
 }
 
 export async function loadSiteRule(host: string): Promise<SiteRule> {
@@ -123,7 +145,7 @@ export function saveSiteRule(rule: SiteRule): Promise<SiteRule> {
  */
 export function deleteSiteRule(host: string): Promise<void> {
   return enqueueSiteWrite(async () => {
-    const rules = await loadSiteRules();
+    const rules = await loadSiteRulesUnlocked();
     const normalizedHost = host.trim().toLowerCase();
     if (!Object.hasOwn(rules, normalizedHost)) return;
     delete rules[normalizedHost];
@@ -140,7 +162,8 @@ export function patchSiteRule(
   patch: (current: SiteRule) => SiteRule,
 ): Promise<SiteRule> {
   return enqueueSiteWrite(async () => {
-    const current = await loadSiteRule(host);
+    const rules = await loadSiteRulesUnlocked();
+    const current: SiteRule = rules[host] ?? { host, auto: 'ask' };
     return saveSiteRuleUnlocked(patch({ ...current, host }));
   });
 }
@@ -152,7 +175,7 @@ function enqueueSiteWrite<T>(work: () => Promise<T>): Promise<T> {
 }
 
 async function saveSiteRuleUnlocked(rule: SiteRule): Promise<SiteRule> {
-  const rules = await loadSiteRules();
+  const rules = await loadSiteRulesUnlocked();
   const next = normalizeSiteRule(rule.host, rule);
   if (!next) return rule;
   rules[next.host] = next;
