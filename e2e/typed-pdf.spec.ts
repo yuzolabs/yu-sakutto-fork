@@ -2,11 +2,19 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { loadExtension } from './extension';
+import { loadExtension, type LoadedExtension } from './extension';
 import { plantLicenseConsent } from './folder-model-helpers';
 import { resetExtensionStorage } from './page';
 
 const PDF_SOURCE = resolve('bench/pdf/paper.pdf');
+
+function waitForPdfReader({ context, extensionId }: LoadedExtension) {
+  const prefix = `chrome-extension://${extensionId}/reader.html?id=`;
+  return context.waitForEvent('page', {
+    predicate: (page) => page.url().startsWith(prefix),
+    timeout: 15_000,
+  });
+}
 
 test.describe('typed page local PDF handoff', () => {
   test('switches to PDF mode and opens a picked file in the reader', async () => {
@@ -26,10 +34,10 @@ test.describe('typed page local PDF handoff', () => {
       await expect(page.locator('textarea')).toBeHidden();
       await expect(page.getByRole('heading', { name: 'Translate a PDF' })).toBeVisible();
 
-      const readerPromise = extension.context.waitForEvent('page');
+      const readerPromise = waitForPdfReader(extension);
       await page.locator('#typed-pdf-file').setInputFiles(PDF_SOURCE);
       const reader = await readerPromise;
-      await reader.waitForURL(/\/reader\.html\?id=/u, { timeout: 15_000 });
+      await reader.waitForLoadState('load', { timeout: 15_000 });
       const id = new URL(reader.url()).searchParams.get('id') ?? '';
       expect(id).toMatch(/^[0-9a-f-]{36}$/iu);
 
@@ -100,10 +108,10 @@ test.describe('typed page local PDF handoff', () => {
       await plantLicenseConsent(page);
       await page.getByRole('radio', { name: 'PDF', exact: true }).check();
 
-      const readerPromise = extension.context.waitForEvent('page');
+      const readerPromise = waitForPdfReader(extension);
       await page.locator('#typed-pdf-file').setInputFiles(broken);
       const reader = await readerPromise;
-      await reader.waitForURL(/\/reader\.html\?id=/u, { timeout: 15_000 });
+      await reader.waitForLoadState('load', { timeout: 15_000 });
       await expect(reader.locator('#pages')).toHaveAttribute('data-phase', 'broken');
       await expect(
         reader.getByText(
@@ -140,10 +148,10 @@ test.describe('typed page local PDF handoff', () => {
       await expect(page.getByRole('button', { name: 'Choose a PDF file' })).toBeEnabled();
       await expect(page.locator('#typed-pdf-file')).toBeEnabled();
 
-      const readerPromise = extension.context.waitForEvent('page');
+      const readerPromise = waitForPdfReader(extension);
       await page.locator('#typed-pdf-file').setInputFiles(PDF_SOURCE);
       const reader = await readerPromise;
-      await reader.waitForURL(/\/reader\.html\?id=/u, { timeout: 15_000 });
+      await reader.waitForLoadState('load', { timeout: 15_000 });
       const id = new URL(reader.url()).searchParams.get('id') ?? '';
       expect(id).toMatch(/^[0-9a-f-]{36}$/iu);
       await expect(page.locator('[data-sakutto="typed-pdf-opened"]')).toBeVisible();
