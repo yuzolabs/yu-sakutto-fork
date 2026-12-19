@@ -867,7 +867,7 @@
   });
 </script>
 
-<main class="popup">
+<main class="popup" class:stopped={xBodyMode && view?.stopped}>
   {#snippet externalIcon()}
     <svg
       class="ext-icon"
@@ -1314,6 +1314,11 @@
     gap: 10px;
     width: 340px;
     padding: var(--space-4);
+  }
+
+  .popup.stopped {
+    gap: var(--space-2);
+    padding: var(--space-3);
   }
 
   .popup > :global(*),

@@ -424,6 +424,13 @@ test.describe('X post translation', () => {
         .locator('main.popup')
         .evaluate((main) => main.getBoundingClientRect().height);
       expect(height).toBeLessThanOrEqual(600);
+      const wideFontHeight = await popup.locator('main.popup').evaluate((main) => {
+        main.style.setProperty('--font-sans', '"DejaVu Sans", sans-serif');
+        const measured = main.getBoundingClientRect().height;
+        main.style.removeProperty('--font-sans');
+        return measured;
+      });
+      expect(wideFontHeight).toBeLessThanOrEqual(600);
 
       await resume.click();
       await expect.poll(async () => (await pageState(extension.worker, page)).active).toBe(true);
