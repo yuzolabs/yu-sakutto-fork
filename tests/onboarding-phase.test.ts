@@ -154,6 +154,18 @@ describe('shouldPollOnboardingProgress', () => {
     ).toBe(false);
   });
 
+  it('skips polling while a download start request is still in flight', () => {
+    expect(
+      shouldPollOnboardingProgress({
+        phase: 'downloading',
+        now: 10_000,
+        lastProgressAt: 10_000 - ONBOARDING_PROGRESS_STALE_MS,
+        inFlight: false,
+        starting: true,
+      }),
+    ).toBe(false);
+  });
+
   it('backs off exponentially after repeated poll failures up to the cap', () => {
     expect(onboardingPollDelayMs(0)).toBe(ONBOARDING_PROGRESS_STALE_MS);
     expect(onboardingPollDelayMs(1)).toBe(ONBOARDING_PROGRESS_STALE_MS * 2);

@@ -27,10 +27,28 @@ export class ModelDownloads {
     return true;
   }
 
-  attach(modelId: ModelId): Promise<ModelStatus | null> {
+  async attach(modelId: ModelId): Promise<ModelStatus | null> {
     const existing = this.downloads.get(modelId);
     if (existing?.initialPending && existing.attachOnly) return existing.initial;
-    if (existing) return this.client.modelStatus(modelId);
+    if (existing) {
+      const status = await this.client.modelStatus(modelId);
+      if (
+        !existing.attachOnly &&
+        this.isCurrent(modelId, existing) &&
+        (status.state === 'absent' || status.state === 'partial')
+      ) {
+        const base = existing.lastStatus ?? status;
+        const total = base.total || getModel(modelId).size;
+        return {
+          id: modelId,
+          state: 'downloading',
+          received: base.received,
+          total,
+          progress: total > 0 ? Math.min(1, base.received / total) : base.progress,
+        };
+      }
+      return status;
+    }
     return this.getOrStart(modelId, { attachOnly: true }).initial;
   }
 

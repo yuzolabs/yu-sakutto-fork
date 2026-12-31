@@ -23,10 +23,11 @@ export function shouldPollOnboardingProgress(input: {
   now: number;
   lastProgressAt: number;
   inFlight: boolean;
+  starting?: boolean;
   failures?: number;
   staleMs?: number;
 }): boolean {
-  if (input.phase !== 'downloading' || input.inFlight) return false;
+  if (input.phase !== 'downloading' || input.inFlight || input.starting) return false;
   const threshold = input.staleMs ?? onboardingPollDelayMs(input.failures ?? 0);
   return input.now - input.lastProgressAt >= threshold;
 }
