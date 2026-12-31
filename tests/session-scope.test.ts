@@ -82,9 +82,12 @@ const scope: SessionScope = {
 
 const sessions: PageSession[] = [];
 
-function start(withScope: SessionScope | null = scope): PageSession {
+function start(
+  withScope: SessionScope | null = scope,
+  pageEngine: PageEngine = engine,
+): PageSession {
   const session = new PageSession(document, {
-    engine,
+    engine: pageEngine,
     labels,
     preferences: preferences(),
     scheduleFrame: (callback) => callback(),
@@ -568,5 +571,118 @@ describe('blocks the page adds to after they were translated', () => {
     expect(document.querySelector('[data-scope]')?.textContent).toContain(
       'New text the page wrote in English.',
     );
+  });
+
+  it('reuses a finished scoped translation when a virtual list mounts a fresh copy', async () => {
+    const source = 'A reply translated before it scrolled out of the virtual list.';
+    document.documentElement.lang = 'ja';
+    document.body.innerHTML = `<div data-scope lang="en">${source}</div>`;
+    const session = start();
+    await session.translate();
+    await settle(session);
+    expect(sentText()).toEqual([source]);
+
+    document.querySelector('[data-scope]')?.remove();
+    await settle(session);
+
+    document.body.insertAdjacentHTML('beforeend', `<div data-scope lang="en">${source}</div>`);
+    await settle(session);
+
+    expect(document.querySelector('[data-scope]')?.textContent).toBe(`訳:${source}`);
+    expect(sentText()).toEqual([source]);
+  });
+
+  it('asks the engine again for a fresh block whose source changed while away', async () => {
+    document.documentElement.lang = 'ja';
+    document.body.innerHTML = '<div data-scope lang="en">Original English reply text.</div>';
+    const session = start();
+    await session.translate();
+    await settle(session);
+
+    document.querySelector('[data-scope]')?.remove();
+    await settle(session);
+
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div data-scope lang="en">Edited English reply text.</div>',
+    );
+    await settle(session);
+
+    expect(sentText()).toEqual(['Original English reply text.', 'Edited English reply text.']);
+    expect(document.querySelector('[data-scope]')?.textContent).toBe(
+      '訳:Edited English reply text.',
+    );
+  });
+
+  it('forgets finished results kept for remounts when translations are restored', async () => {
+    const source = 'A scoped reply translated before the reader restored the page.';
+    document.documentElement.lang = 'ja';
+    document.body.innerHTML = `<div data-scope lang="en">${source}</div>`;
+    const session = start();
+    await session.translate();
+    await settle(session);
+
+    document.querySelector('[data-scope]')?.remove();
+    await settle(session);
+    session.restore();
+
+    document.body.insertAdjacentHTML('beforeend', `<div data-scope lang="en">${source}</div>`);
+    await session.translate();
+    await settle(session);
+
+    expect(sentText()).toEqual([source, source]);
+    expect(document.querySelector('[data-scope]')?.textContent).toBe(`訳:${source}`);
+  });
+
+  it('reuses the stored wire result so inline placeholders expand once on remount', async () => {
+    const markup =
+      'Read <a href="https://example.com/report">the full report</a> before replying today.';
+    document.documentElement.lang = 'ja';
+    document.body.innerHTML = `<div data-scope lang="en">${markup}</div>`;
+    const session = start();
+    await session.translate();
+    await settle(session);
+    expect(translated.length).toBe(1);
+
+    document.querySelector('[data-scope]')?.remove();
+    await settle(session);
+
+    document.body.insertAdjacentHTML('beforeend', `<div data-scope lang="en">${markup}</div>`);
+    await settle(session);
+
+    const block = document.querySelector('[data-scope]');
+    expect(block?.textContent).toBe('訳:Read the full report before replying today.');
+    expect(block?.querySelector('a')?.getAttribute('href')).toBe('https://example.com/report');
+    expect(translated.length).toBe(1);
+  });
+
+  it('keys stored results by the wire text when peeled tags differ', async () => {
+    const calls: string[] = [];
+    const tagDroppingEngine: PageEngine = {
+      async *translate(segments) {
+        for (const segment of segments) {
+          calls.push(segment.text);
+          yield { id: segment.id, final: `訳:${segment.text}`, engine: 'plamo' as const };
+        }
+      },
+    };
+    document.documentElement.lang = 'ja';
+    document.body.innerHTML = '<div data-scope lang="en"><sup>[1]</sup> Note text here.</div>';
+    const session = start(scope, tagDroppingEngine);
+    await session.translate();
+    await settle(session);
+
+    document.querySelector('[data-scope]')?.remove();
+    await settle(session);
+
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div data-scope lang="en"><code>[1]</code> Note text here.</div>',
+    );
+    await settle(session);
+
+    const block = document.querySelector('[data-scope]');
+    expect(calls).toHaveLength(2);
+    expect(block?.textContent?.match(/\[1\]/gu)).toHaveLength(1);
   });
 });

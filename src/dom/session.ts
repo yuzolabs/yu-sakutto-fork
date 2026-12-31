@@ -206,6 +206,8 @@ export const PAGE_SHORTCUT_DEDUP_MS = 200;
  */
 export const MAX_REBUILT_REPAINTS = 5;
 
+const MAX_STORED_COALESCED_RESULTS = 256;
+
 /**
  * True when the reader is typing in a field, where an unassigned Option+letter must type
  * rather than run a page command. Chrome-assigned commands still arrive through onCommand.
@@ -429,6 +431,18 @@ interface Live {
   /** True when the page repeatedly overwrote our translation with the source text. */
   reverted?: boolean;
 }
+
+type CoalescedResult = Pick<
+  Live,
+  | 'partOutput'
+  | 'partFinal'
+  | 'partError'
+  | 'engine'
+  | 'firstPieceAt'
+  | 'lastPieceAt'
+  | 'traceRequestedAt'
+  | 'traceTokenAt'
+>;
 
 interface InflightBatch {
   controller: AbortController;
@@ -677,6 +691,8 @@ export class PageSession {
   /** Duplicate blocks waiting for a queued leader. Running duplicates live in InflightBatch. */
   private readonly coalesceQueuedFollowers = new Map<Live, Set<Live>>();
   private readonly coalesceLeaderOf = new Map<Live, Live>();
+  /** Finished scoped wire results by dedupe key, outliving the DOM block that produced them. */
+  private readonly storedCoalesced = new Map<string, CoalescedResult>();
   private selection: Live | null = null;
   /** True while the selection popover is the thing the user is looking at. */
   private selectionShown = false;
@@ -2233,6 +2249,7 @@ export class PageSession {
       item.flatten,
       shouldPreserveNewlines(item.model.block),
       item.source,
+      wireOf(item)?.text ?? '',
     ]);
   }
 
@@ -2313,6 +2330,7 @@ export class PageSession {
     this.coalesceLeaders.clear();
     this.coalesceQueuedFollowers.clear();
     this.coalesceLeaderOf.clear();
+    this.storedCoalesced.clear();
   }
 
   /**
@@ -2330,6 +2348,15 @@ export class PageSession {
       leader = undefined;
     }
     if (!leader) {
+      const stored = this.storedCoalesced.get(key);
+      if (!this.userPaused && stored && this.adoptCoalescedResult(item, stored, key)) {
+        if (item.state === 'done' && this.coalesceKey(item) === key) {
+          this.coalesceLeaders.set(key, item);
+          this.storedCoalesced.delete(key);
+          this.storedCoalesced.set(key, stored);
+        }
+        return true;
+      }
       this.coalesceLeaders.set(key, item);
       this.coalesceKeys.set(item, key);
       return false;
@@ -2727,7 +2754,7 @@ export class PageSession {
    * expands the shared wire output through its own placeholder codec, so protected slots
    * are restored for the DOM node they belong to.
    */
-  private copyCoalescedProgress(item: Live, leader: Live): void {
+  private copyCoalescedProgress(item: Live, leader: CoalescedResult): void {
     const output = leader.partOutput ?? [];
     const count = output.length;
     const wire = wireOf(item);
@@ -2761,15 +2788,51 @@ export class PageSession {
   /** Gives a later duplicate the finished answer of the same input without another IPC. */
   private adoptFinishedCoalesced(item: Live, leader: Live, key: string): boolean {
     if (!this.reusableCoalescedResult(leader)) return false;
+    return this.adoptCoalescedResult(item, leader, key);
+  }
+
+  private storeCoalescedResult(item: Live): void {
+    if (
+      item.role !== 'page' ||
+      !item.model ||
+      item.partError.some(Boolean) ||
+      !this.reusableCoalescedResult(item)
+    ) {
+      return;
+    }
+    const key = this.coalesceKeys.get(item);
+    if (!key || !item.partOutput) return;
+    this.storedCoalesced.delete(key);
+    this.storedCoalesced.set(key, {
+      partOutput: [...item.partOutput],
+      partFinal: [...item.partFinal],
+      partError: [...item.partError],
+      engine: item.engine,
+      firstPieceAt: item.firstPieceAt,
+      lastPieceAt: item.lastPieceAt,
+      ...(item.traceRequestedAt !== undefined ? { traceRequestedAt: item.traceRequestedAt } : {}),
+      ...(item.traceTokenAt !== undefined ? { traceTokenAt: item.traceTokenAt } : {}),
+    });
+    while (this.storedCoalesced.size > MAX_STORED_COALESCED_RESULTS) {
+      const oldest = this.storedCoalesced.keys().next().value;
+      if (oldest === undefined) break;
+      this.storedCoalesced.delete(oldest);
+    }
+  }
+
+  private adoptCoalescedResult(item: Live, result: CoalescedResult, key: string): boolean {
+    if (!result.partOutput) return false;
     const pieces = expandSource(item);
-    if (pieces.length !== leader.partFinal.length) return false;
+    if (pieces.length !== result.partFinal.length) return false;
     this.prepareAttempt(item, pieces);
-    this.copyCoalescedProgress(item, leader);
+    this.copyCoalescedProgress(item, result);
     this.complete(item);
     // A broken-placeholder final requeues a flattened attempt inside complete(). That
     // attempt is already scheduled under its new key, so this adoption is handled either
     // way and the caller must not enqueue the block a second time.
-    if (item.state === 'done') this.coalesceKeys.set(item, key);
+    if (item.state === 'done' && this.coalesceKey(item) === key) {
+      this.coalesceKeys.set(item, key);
+    }
     return true;
   }
 
@@ -3212,6 +3275,7 @@ export class PageSession {
     }
     item.translation = markup;
     item.state = 'done';
+    if (this.scope !== null) this.storeCoalescedResult(item);
     if (item.translation.trim().length > 0) this.paint(item, false);
     else if (item.selectionBlockInputs && item === this.selection && this.selectionShown) {
       this.revealSelection();

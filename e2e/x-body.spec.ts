@@ -300,6 +300,75 @@ test.describe('X post translation', () => {
     }
   });
 
+  test('translates the foreign primary post on the new status detail markup', async () => {
+    const extension = await loadExtension('ja');
+    try {
+      const detailHtml = `<!doctype html><html lang="ja"><head><title>X</title></head><body>
+        <main><ul data-virtualized><li data-index="0"><div><div data-navigation-stop>
+          <article><div><div><div><div>
+            <div lang="en" dir="auto" class="whitespace-pre-wrap"><span>Detail post written in English.</span></div>
+          </div></div></div></div>
+          <a aria-current="page" href="/writer/status/123">Permalink</a>
+          </article>
+        </div></div></li></ul></main>
+      </body></html>`;
+      await mockX(extension.context, undefined, detailHtml);
+      await resetExtensionStorage(extension.worker, {
+        targetLanguage: 'ja',
+        translateXBody: true,
+      });
+      const page = await extension.context.newPage();
+      await page.goto('https://x.com/writer/status/123');
+
+      await expect(page.locator('main article div[dir="auto"].whitespace-pre-wrap')).toHaveText(
+        `${MARK}Detail post written in English.`,
+      );
+    } finally {
+      await extension.close();
+    }
+  });
+
+  test('restores a remounted virtual reply without another engine request', async () => {
+    const extension = await loadExtension('ja');
+    try {
+      const replyInner =
+        '<article role="none"><div><div lang="en" dir="auto" class="whitespace-pre-wrap">[laugh]</div></div></article>';
+      const detailHtml = `<!doctype html><html lang="ja"><head><title>X</title></head><body>
+        <main><ul data-virtualized>
+          <li data-index="0"><div role="article" data-href="/writer/status/201">${replyInner}</div></li>
+          <li data-index="1"><div role="article" data-href="/writer/status/202">${replyInner.replace('[laugh]', '[applause]')}</div></li>
+        </ul></main>
+      </body></html>`;
+      await mockX(extension.context, undefined, detailHtml);
+      await resetExtensionStorage(extension.worker, {
+        targetLanguage: 'ja',
+        translateXBody: true,
+      });
+      const page = await extension.context.newPage();
+      await page.goto('https://x.com/writer/status/201');
+
+      await expect(page.locator('html')).toHaveAttribute('data-bench-sound-tag-translations', '2');
+      await expect(page.locator('li[data-index="0"] .whitespace-pre-wrap')).toHaveText(
+        `${MARK}[laugh]`,
+      );
+
+      await page.locator('li[data-index="0"] > div[role="article"]').evaluate((node) => {
+        node.remove();
+      });
+      await page.waitForTimeout(300);
+      await page.locator('li[data-index="0"]').evaluate((li, html) => {
+        li.insertAdjacentHTML('beforeend', html);
+      }, `<div role="article" data-href="/writer/status/201">${replyInner}</div>`);
+
+      await expect(page.locator('li[data-index="0"] .whitespace-pre-wrap')).toHaveText(
+        `${MARK}[laugh]`,
+      );
+      await expect(page.locator('html')).toHaveAttribute('data-bench-sound-tag-translations', '2');
+    } finally {
+      await extension.close();
+    }
+  });
+
   test('presses once per item and stops and resumes from the page command', async () => {
     const extension = await loadExtension('ja');
     try {
