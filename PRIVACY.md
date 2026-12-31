@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 2026-12-11
+Last updated: 2026-12-26
 
 Sakutto is an unofficial extension for Chrome and Firefox that translates web pages on your device. This page describes what the extension does with data in plain terms. It describes the kinds of data involved and who can see them, not the internals of the implementation.
 
@@ -23,7 +23,7 @@ When you ask it to translate a page, a selection, or text you type on its own ty
 
 That text is used only to produce a translation. By default that happens on your device. If you choose a local server in Settings, the same text is sent only to the address you set.
 
-For a scanned PDF page with no usable text layer, Sakutto renders that page and recognizes its text on your device with PP-OCRv6. Pages with a usable text layer do not run OCR. When you choose Translate image from an image's context menu, Sakutto reads the image pixels on your device. It first tries the image's existing canvas data or an anonymous CORS read; if those fail, it captures the visible tab using the one-time activeTab grant from that click and crops the image area. No image-origin host permission is requested, and OCR pixels and recognized text are not uploaded.
+For a scanned PDF page with no usable text layer, Sakutto renders that page and recognizes its text on your device with PP-OCRv6. Pages with a usable text layer do not run OCR. When you choose Translate image from an image's context menu, Sakutto reads the image pixels on your device. It first tries the image's existing canvas data or an anonymous CORS read; if those fail, it captures the visible tab using the one-time activeTab grant from that click and crops the image area. When you translate a screen area (from the popup, the right-click menu or a shortcut you assigned), Sakutto captures the visible tab, keeps only the rectangle you dragged, and processes it on your device in the same way. No image-origin host permission is requested, and OCR pixels and recognized text are not uploaded.
 
 When you open a PDF in the extension's reader, the extension reads the PDF file, not the page text: Chrome draws a PDF in its own viewer, which no extension can read. The file is fetched once from the address the tab already shows, with the cookies that tab already has, stored inside the extension on your device, and deleted when the reader tab closes. Reloading the reader tab is a close-and-open of that page, so the original PDF tab (or a file you pick) is needed again. If a tab cannot report that it closed, a leftover copy is removed within a day. It is not uploaded anywhere.
 
@@ -73,7 +73,7 @@ The extension tries not to translate text you are typing into a form field, and 
 
 ## Permissions
 
-The extension is not given access to every site when you install it. The release package asks for no install-time host access. Image translation adds no host permission: its captureVisibleTab fallback uses only the activeTab grant from the image context-menu click. A one-time translation of the current tab uses the access the browser grants for that action. Access to any particular site is optional, and is requested only when you turn that site on for automatic translation, when you turn on video caption translation (YouTube and X), when you add a custom caption site, when you enable the Gmail/Outlook message banner from the popup or Settings, or when you turn on X post translation (x.com only). With X post translation on, Sakutto only clicks X's own "Show original" control in your own tab, calls no X API, changes no X account setting, and writes nothing to X's page storage; the text is translated on your device (or by a local server if you set one). When the all-sites choice is on, its single grant already covers those sites and no further prompt appears. There is also one all-sites choice, off by default: turning it on grants optional access to http/https pages so the selection button and the shortcuts are on the page from page load, with no per-site step. You can revoke it with the same control or from the browser's extension permission settings. This choice only lets the extension run its content script on pages; it does not upload page text, which still stays on your device as everywhere else in this policy. Access to a local server is also optional. It is requested when you turn that engine on or change a loopback address, and for a remote address only after you confirm the warning checkbox.
+The extension is not given access to every site when you install it. The release package asks for no install-time host access. Image translation adds no host permission: its captureVisibleTab use relies only on the activeTab grant from the action you took (the context-menu click, the popup, or a shortcut). A one-time translation of the current tab uses the access the browser grants for that action. Access to any particular site is optional, and is requested only when you turn that site on for automatic translation, when you turn on video caption translation (YouTube and X), when you add a custom caption site, when you enable the Gmail/Outlook message banner from the popup or Settings, or when you turn on X post translation (x.com only). With X post translation on, Sakutto only clicks X's own "Show original" control in your own tab, calls no X API, changes no X account setting, and writes nothing to X's page storage; the text is translated on your device (or by a local server if you set one). When the all-sites choice is on, its single grant already covers those sites and no further prompt appears. There is also one all-sites choice, off by default: turning it on grants optional access to http/https pages so the selection button and the shortcuts are on the page from page load, with no per-site step. You can revoke it with the same control or from the browser's extension permission settings. This choice only lets the extension run its content script on pages; it does not upload page text, which still stays on your device as everywhere else in this policy. Access to a local server is also optional. It is requested when you turn that engine on or change a loopback address, and for a remote address only after you confirm the warning checkbox.
 
 ## Limited Use
 
@@ -85,7 +85,7 @@ Questions about this policy can be opened as an issue at https://github.com/yuzo
 
 # プライバシーポリシー
 
-最終更新: 2026-12-11
+最終更新: 2026-12-26
 
 Sakutto は、端末の中でウェブページを翻訳する、Chrome と Firefox 向けの非公式の拡張機能です。このページでは、拡張機能がデータをどう扱うかを平易に説明します。扱うデータの種類と、それを誰が見られるかに絞って書き、実装の細部には立ち入りません。
 
@@ -108,7 +108,7 @@ Sakutto は非公式の拡張機能です。Preferred Networks, Inc. の製品�
 
 その文字は、訳文を作るためだけに使います。既定では端末の中で処理します。設定でローカルサーバーを選んだときは、同じ文字を設定したアドレスにだけ送ります。
 
-スキャンしたPDFで利用できるテキスト層がないページは、そのページを描画して PP-OCRv6 で端末内文字認識を行います。利用できるテキスト層があるページでは OCR を実行しません。画像の右クリックメニューで「画像を翻訳」を選んだときも、画像のピクセルを端末内で読みます。最初に既存の canvas データまたは匿名 CORS での読み取りを試し、失敗した場合はそのクリックによる一度だけの activeTab 許可で表示中のタブをキャプチャし、画像の領域だけを切り出します。画像配信元のホスト権限は追加せず、OCR のピクセルと認識した文字をアップロードすることもありません。
+スキャンしたPDFで利用できるテキスト層がないページは、そのページを描画して PP-OCRv6 で端末内文字認識を行います。利用できるテキスト層があるページでは OCR を実行しません。画像の右クリックメニューで「画像を翻訳」を選んだときも、画像のピクセルを端末内で読みます。最初に既存の canvas データまたは匿名 CORS での読み取りを試し、失敗した場合はそのクリックによる一度だけの activeTab 許可で表示中のタブをキャプチャし、画像の領域だけを切り出します。画面の範囲を翻訳する場合（ポップアップ、右クリックメニュー、自分で割り当てたショートカット）は、表示中のタブをキャプチャしてドラッグした範囲だけを残し、同じように端末内で処理します。画像配信元のホスト権限は追加せず、OCR のピクセルと認識した文字をアップロードすることもありません。
 
 PDF を拡張機能のリーダーで開いたときは、ページの文字ではなく PDF ファイルそのものを読みます。Chrome は PDF を専用のビューアで描くため、拡張機能からは本文を読めないからです。ファイルは、そのタブがすでに表示しているアドレスから一度だけ、そのタブがすでに持っている Cookie 付きで取得し、端末の拡張機能の中に保存し、リーダーのタブを閉じたときに削除します。リーダーを再読み込みするとそのコピーは消えるので、元の PDF のタブ（またはファイルの選択）から開き直します。タブが閉じたことを伝えられなかった残りは、1日以内に消します。どこかへ送ることはありません。
 
@@ -158,7 +158,7 @@ PDF を開くときは、その PDF のタブがすでに表示しているサ�
 
 ## 権限
 
-インストールした時点で、すべてのサイトへのアクセスが与えられるわけではありません。リリース版ではインストール時のホストアクセスを要求しません。画像翻訳でもホスト権限は追加せず、captureVisibleTab による予備の取得では、画像の右クリックメニューを選んだときの activeTab 許可だけを使います。今開いているタブの一回だけの翻訳には、その操作に対してブラウザが与えるアクセスを使います。特定のサイトへのアクセスは任意で、そのサイトの自動翻訳をオンにしたとき、動画字幕翻訳をオンにしたとき（YouTube と X）、独自の字幕サイトを追加したとき、Gmail / Outlook のメッセージバナーをポップアップか設定から有効にしたとき、または X本文翻訳をオンにしたとき（x.com のみ）に要求します。X本文翻訳がオンのとき、Sakutto はお使いのタブ内で X 自身の「原文を表示」を押すだけで、X の API を呼ばず、X のアカウント設定を変えず、X のページストレージにも何も書き込まず、本文は端末内で翻訳します（ローカルサーバーを設定している場合はそのサーバーで翻訳します）。すべてのサイトの選択がオンのときは、その1回の許可でこれらのサイトもまかなわれ、追加の確認は表示されません。すべてのサイトを選ぶ任意の設定もあり、既定ではオフです。これをオンにすると http/https ページへの任意のアクセスが一度だけ許可され、選択翻訳のボタンとショートカットがページの読み込み時から使えるようになります。サイトごとの操作は不要です。同じ設定をオフにするか、ブラウザーの拡張機能の権限設定から取り消せます。この設定がするのは拡張機能の content script をページで動かすことだけです。ページの本文がどこかに送られることはなく、このポリシーの他の部分と同じく、ローカルサーバーを設定しない限り翻訳は端末の中で行われます。ローカルサーバーへのアクセスも任意です。そのエンジンをオンにしたときやループバックのアドレスを変えたときに要求し、この端末ではない URL では警告のチェックを確認したあとで要求します。
+インストールした時点で、すべてのサイトへのアクセスが与えられるわけではありません。リリース版ではインストール時のホストアクセスを要求しません。画像翻訳でもホスト権限は追加せず、captureVisibleTab による取得では、利用者の操作（右クリックメニュー、ポップアップ、ショートカット）による activeTab 許可だけを使います。今開いているタブの一回だけの翻訳には、その操作に対してブラウザが与えるアクセスを使います。特定のサイトへのアクセスは任意で、そのサイトの自動翻訳をオンにしたとき、動画字幕翻訳をオンにしたとき（YouTube と X）、独自の字幕サイトを追加したとき、Gmail / Outlook のメッセージバナーをポップアップか設定から有効にしたとき、または X本文翻訳をオンにしたとき（x.com のみ）に要求します。X本文翻訳がオンのとき、Sakutto はお使いのタブ内で X 自身の「原文を表示」を押すだけで、X の API を呼ばず、X のアカウント設定を変えず、X のページストレージにも何も書き込まず、本文は端末内で翻訳します（ローカルサーバーを設定している場合はそのサーバーで翻訳します）。すべてのサイトの選択がオンのときは、その1回の許可でこれらのサイトもまかなわれ、追加の確認は表示されません。すべてのサイトを選ぶ任意の設定もあり、既定ではオフです。これをオンにすると http/https ページへの任意のアクセスが一度だけ許可され、選択翻訳のボタンとショートカットがページの読み込み時から使えるようになります。サイトごとの操作は不要です。同じ設定をオフにするか、ブラウザーの拡張機能の権限設定から取り消せます。この設定がするのは拡張機能の content script をページで動かすことだけです。ページの本文がどこかに送られることはなく、このポリシーの他の部分と同じく、ローカルサーバーを設定しない限り翻訳は端末の中で行われます。ローカルサーバーへのアクセスも任意です。そのエンジンをオンにしたときやループバックのアドレスを変えたときに要求し、この端末ではない URL では警告のチェックを確認したあとで要求します。
 
 ## 限定的な利用
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { browser } from 'wxt/browser';
   import { DEFAULT_MODEL_ID } from '@sakutto/models/catalog';
   import { sharedFolderNeedsUserAction, type EngineStatus } from '@/shared/engine-status';
@@ -38,6 +38,7 @@
   } from '@/shared/plain-text-line-breaks';
   import {
     MAX_TYPED_CHARS,
+    TYPED_AUTO_DELAY_MS,
     applyTypedChunk,
     canCopyTypedResult,
     copyTranslation,
@@ -86,8 +87,12 @@
   let pdfInput = $state<HTMLInputElement | null>(null);
 
   let targetLanguage = $derived<TargetLanguage>(settings?.targetLanguage ?? 'ja');
-  let plan = $derived(planTypedTranslation(targetLanguage));
   let trimmed = $derived(normalizeTypedInput(sourceText));
+  /* A target chosen for the text now in the box; it stops the automatic direction. */
+  let pickedTarget = $state<TargetLanguage | null>(null);
+  let plan = $derived(planTypedTranslation(targetLanguage, trimmed, pickedTarget));
+  let textTarget = $derived(plan.targetLanguage);
+  let composing = $state(false);
   let tooLong = $derived(trimmed.length > MAX_TYPED_CHARS);
   let readiness = $derived<TypedReadiness>(
     typedReadiness({
@@ -100,7 +105,7 @@
   let folderNeedsAction = $derived(
     engineStatus ? sharedFolderNeedsUserAction(engineStatus) : false,
   );
-  let chromeOnlyTarget = $derived(hasBuiltInTranslatorUi() && isChromeOnlyLanguage(targetLanguage));
+  let chromeOnlyTarget = $derived(hasBuiltInTranslatorUi() && isChromeOnlyLanguage(textTarget));
   /**
    * A Chrome-only target reaches the reader's own routing, which asks the built-in translator
    * for it the same way a page does. Only a build with no built-in translator has nowhere to
@@ -112,6 +117,16 @@
     !translating && trimmed.length > 0 && !tooLong && !chromeOnlyTarget && readiness === 'ready',
   );
   let targetLabel = $derived(displayTargetLanguage(targetLanguage, uiLanguage));
+  let textTargetLabel = $derived(displayTargetLanguage(textTarget, uiLanguage));
+  /* Everything that changes what the engine would answer. */
+  let requestKey = $derived(
+    JSON.stringify([trimmed, textTarget, settings?.form, settings?.glossary]),
+  );
+  let autoRunnable = $derived(
+    !composing && trimmed.length > 0 && !tooLong && !chromeOnlyTarget && readiness === 'ready',
+  );
+  let requestedKey: string | null = null;
+  let resultTarget: TargetLanguage | null = null;
   let hasAnything = $derived(sourceText.length > 0 || result.length > 0);
   /* `wider` marks every hard line break in the source box so pasted OCR breaks are
      visible before translating; the translation itself is formatted like `keep`. */
@@ -151,6 +166,11 @@
       return;
     }
     resetResult();
+  }
+
+  function pickTextTarget(language: TargetLanguage) {
+    pickedTarget = trimmed.length > 0 ? language : null;
+    void changeTarget(language);
   }
 
   function applyResult(raw: string) {
@@ -219,6 +239,7 @@
     abortController = null;
     translating = false;
     sourceText = '';
+    pickedTarget = null;
     resetResult();
   }
 
@@ -228,6 +249,8 @@
     const controller = new AbortController();
     abortController = controller;
     translating = true;
+    requestedKey = requestKey;
+    resultTarget = textTarget;
     resetResult();
     const mode = settings?.plainTextLineBreaks ?? 'none';
     const { engineText, breakMap } = plainTextTranslationInput(trimmed, mode);
@@ -236,7 +259,7 @@
     try {
       const segments = [{ id: 'typed', text: engineText }];
       for await (const chunk of typedEngine.translate(segments, {
-        tgt: targetLanguage,
+        tgt: textTarget,
         form: settings?.form ?? 'polite',
         priority: 0,
         signal: controller.signal,
@@ -268,6 +291,27 @@
     translating = false;
   }
 
+  // A changed request supersedes the one in flight.
+  $effect(() => {
+    void requestKey;
+    untrack(() => {
+      stop();
+      requestedKey = null;
+      if (trimmed.length === 0) pickedTarget = null;
+      if (trimmed.length === 0 || textTarget !== resultTarget) resetResult();
+    });
+  });
+
+  // Translates once typing pauses. A change in readiness alone never aborts or repeats.
+  $effect(() => {
+    const key = requestKey;
+    if (!autoRunnable) return;
+    const timer = setTimeout(() => {
+      if (key !== requestedKey) void translateTyped();
+    }, TYPED_AUTO_DELAY_MS);
+    return () => clearTimeout(timer);
+  });
+
   function onSourceKeydown(event: KeyboardEvent) {
     if (!isTranslateShortcut(event)) return;
     if (!canTranslate) return;
@@ -291,15 +335,18 @@
   /**
    * Turns the comparison around: what was translated becomes the text to translate, and
    * the target flips to the other half of the pair. Without this the swap only moved a
-   * label, and the reader had to select the result and paste it back by hand.
+   * label, and the reader had to select the result and paste it back by hand. The saved
+   * target, which pages use too, is left alone.
    */
   function swap() {
     if (!plan.other) return;
     const carried = result.trim();
     stop();
     resetResult();
+    const next = plan.other;
     if (carried.length > 0) sourceText = carried;
-    void changeTarget(plan.other);
+    pickedTarget = normalizeTypedInput(sourceText).length > 0 ? next : null;
+    if (pickedTarget === null) void changeTarget(next);
   }
 
   function switchMode(next: 'text' | 'pdf') {
@@ -507,7 +554,7 @@
     <h2 id="typed-heading" class="visually-hidden">{t('typedHeading')}</h2>
 
     <div class="direction">
-      <LanguageField value={targetLanguage} {uiLanguage} onChange={changeTarget} />
+      <LanguageField value={textTarget} {uiLanguage} onChange={pickTextTarget} />
       <button
         class="swap"
         type="button"
@@ -517,7 +564,7 @@
       >
         ⇄
       </button>
-      <p class="muted hint">{t('typedDirectionHint', [targetLabel])}</p>
+      <p class="muted hint">{t('typedDirectionHint', [textTargetLabel])}</p>
     </div>
 
     <div class="compare">
@@ -537,6 +584,8 @@
             aria-describedby="typed-counter"
             spellcheck="false"
             placeholder={t('typedPlaceholder')}
+            oncompositionstart={() => (composing = true)}
+            oncompositionend={() => (composing = false)}
             onkeydown={onSourceKeydown}></textarea>
           <SourceBreakMarks text={sourceText} enabled={widerMode} source={sourceEl} />
         </div>
@@ -560,7 +609,7 @@
       >
         <div class="pane-head">
           <h2 id="typed-result-title">{t('typedResultHeading')}</h2>
-          <span class="pane-note">{targetLabel}</span>
+          <span class="pane-note">{textTargetLabel}</span>
           <button
             class="pane-action"
             type="button"
@@ -572,7 +621,7 @@
         </div>
 
         {#if chromeOnlyTarget}
-          <p class="muted note" role="status">{t('typedChromeOnlyTarget', [targetLabel])}</p>
+          <p class="muted note" role="status">{t('typedChromeOnlyTarget', [textTargetLabel])}</p>
         {:else if readiness === 'no-consent'}
           <div class="gate">
             <p>{t('typedNeedsConsent')}</p>
@@ -597,7 +646,7 @@
         {:else if resultError}
           <p class="error note" role="alert">{resultErrorMessage()}</p>
         {:else if result.trim().length > 0}
-          <output class="result" lang={targetLanguage} aria-labelledby="typed-result-title">
+          <output class="result" lang={textTarget} aria-labelledby="typed-result-title">
             {result}
           </output>
         {:else}

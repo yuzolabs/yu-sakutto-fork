@@ -50,7 +50,8 @@ export function resolveExportFontUrl(extensionUrl: (path: string) => string): st
 /** The subset of the pdf.js module this extension uses. */
 export interface PdfjsModule {
   getDocument: (source: { data: Uint8Array } & Record<string, unknown>) => {
-    promise: Promise<import('pdfjs-dist').PDFDocumentProxy>;
+    promise: Promise<import('./extract').PdfDocument>;
+    destroy: () => Promise<void>;
   };
   GlobalWorkerOptions: { workerSrc: string };
   /** The operator codes, used to find a page's drawing areas. */

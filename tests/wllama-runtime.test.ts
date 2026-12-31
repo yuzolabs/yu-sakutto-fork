@@ -1,3 +1,4 @@
+import { getEventListeners } from 'node:events';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { selectBackend } from '@sakutto/core/engine/in-browser/backend';
 import {
@@ -11,7 +12,8 @@ import {
 } from '@/engine/in-browser/runtime';
 import { loadWllamaRuntime } from '@sakutto/runtime-wllama/runtime';
 import { createWllama } from '@/engine/wllama';
-import type { WllamaLogger } from '@sakutto/runtime-wllama/module';
+import type { Wllama, WllamaLogger } from '@sakutto/runtime-wllama/module';
+import { deferred, flushTasks } from './support/ports';
 
 const native = vi.hoisted(() => ({
   log: [] as string[],
@@ -261,6 +263,97 @@ describe('wllama runtime load', () => {
     await expect(createWllamaRuntime(new Blob(), gpu)).resolves.toMatchObject({
       backend: 'webgpu',
     });
+  });
+});
+
+describe('runtime completion lifetime', () => {
+  const request = () => ({
+    prompt: 'Hello',
+    maxTokens: 8,
+    signal: new AbortController().signal,
+    onToken: vi.fn(),
+  });
+
+  it('releases the device-loss listener when each completion finishes', async () => {
+    const complete = vi.fn<Wllama['createCompletion']>(async () => undefined);
+    const runtime = await loadWllamaRuntime(new Blob(), gpu, async () => ({
+      createCompletion: complete,
+      isModelLoaded: () => true,
+      loadModel: async () => undefined,
+      exit: async () => undefined,
+    }));
+    const listen = vi.spyOn(AbortSignal.prototype, 'addEventListener');
+    try {
+      const pending = deferred<void>();
+      complete.mockImplementationOnce(() => pending.promise);
+      const first = runtime.complete(request());
+      await flushTasks();
+      const loss = listen.mock.contexts[0];
+      if (!(loss instanceof AbortSignal)) throw new Error('expected a device-loss listener');
+      expect(getEventListeners(loss, 'abort')).toHaveLength(1);
+      for (let i = 0; i < 64; i++) await runtime.complete(request());
+      expect(getEventListeners(loss, 'abort')).toHaveLength(1);
+      complete.mockRejectedValueOnce(new Error('request too long'));
+      await expect(runtime.complete(request())).rejects.toMatchObject({
+        code: 'model-load-failed',
+      });
+      expect(getEventListeners(loss, 'abort')).toHaveLength(1);
+      pending.resolve();
+      await first;
+      expect(getEventListeners(loss, 'abort')).toHaveLength(0);
+    } finally {
+      listen.mockRestore();
+    }
+  });
+
+  it('rejects active and queued calls after GPU loss without re-entering a dead worker', async () => {
+    const pending = deferred<void>();
+    const crash = deferred<void>();
+    const complete = vi.fn<Wllama['createCompletion']>(() => pending.promise);
+    complete.mockImplementationOnce(() => crash.promise);
+    const runtime = await loadWllamaRuntime(new Blob(), { ...gpu, nParallel: 2 }, async () => ({
+      createCompletion: complete,
+      isModelLoaded: () => true,
+      loadModel: async () => undefined,
+      exit: async () => undefined,
+    }));
+    const calls = Array.from({ length: 3 }, () => runtime.complete(request()));
+    const results = Promise.allSettled(calls);
+    await flushTasks();
+    expect(complete).toHaveBeenCalledTimes(2);
+    crash.reject(new WebAssembly.RuntimeError('device lost'));
+    for (const result of await results) {
+      expect(result).toMatchObject({ status: 'rejected', reason: { code: 'gpu-lost' } });
+    }
+    await expect(runtime.complete(request())).rejects.toMatchObject({ code: 'gpu-lost' });
+    expect(complete).toHaveBeenCalledTimes(2);
+    pending.resolve();
+  });
+
+  it('reports GPU loss to other callers even when the request detecting it was cancelled', async () => {
+    const crash = deferred<void>();
+    const complete = vi.fn<Wllama['createCompletion']>(() => new Promise(() => undefined));
+    complete.mockImplementationOnce(() => crash.promise);
+    const runtime = await loadWllamaRuntime(new Blob(), { ...gpu, nParallel: 2 }, async () => ({
+      createCompletion: complete,
+      isModelLoaded: () => true,
+      loadModel: async () => undefined,
+      exit: async () => undefined,
+    }));
+    const cancel = new AbortController();
+    const cancelled = expect(
+      runtime.complete({ ...request(), signal: cancel.signal }),
+    ).rejects.toMatchObject({ code: 'aborted' });
+    const concurrent = expect(runtime.complete(request())).rejects.toMatchObject({
+      code: 'gpu-lost',
+    });
+    await flushTasks();
+    expect(complete).toHaveBeenCalledTimes(2);
+    cancel.abort();
+    crash.reject(new WebAssembly.RuntimeError('device lost'));
+    await Promise.all([cancelled, concurrent]);
+    await expect(runtime.complete(request())).rejects.toMatchObject({ code: 'gpu-lost' });
+    expect(complete).toHaveBeenCalledTimes(2);
   });
 });
 

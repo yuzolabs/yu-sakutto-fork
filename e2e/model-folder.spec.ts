@@ -449,10 +449,12 @@ test.describe('shared model folder', () => {
           const { chrome } = globalThis as unknown as {
             chrome: { runtime: { sendMessage: (message: unknown) => Promise<unknown> } };
           };
-          await chrome.runtime.sendMessage({
-            type: 'model:progress',
-            status: { id, state: 'absent', received: 0, total: 0, progress: 0 },
-          });
+          await chrome.runtime
+            .sendMessage({
+              type: 'model:progress',
+              status: { id, state: 'absent', received: 0, total: 0, progress: 0 },
+            })
+            .catch(() => undefined);
         }, DEFAULT_MODEL_ID),
       );
       await page.evaluate(() => {
@@ -462,10 +464,27 @@ test.describe('shared model folder', () => {
         };
         const send = chrome.runtime.sendMessage.bind(chrome.runtime);
         let snapshot: Promise<void> | undefined;
+        let startupAttach: Promise<unknown> | undefined;
+        let startupCheck: Promise<void> | undefined;
+        let downloadsReleased = false;
         chrome.runtime.sendMessage = async (message) => {
+          if (message.type === 'model:attach' && !downloadsReleased) {
+            const attached = send(message);
+            startupAttach = attached;
+            return attached;
+          }
           if (message.type === 'model:download' || message.type === 'ocr:download') {
             snapshot ??= deliverFolderSnapshot();
             await snapshot;
+            startupCheck ??= (async () => {
+              document.dispatchEvent(new Event('visibilitychange'));
+              if (startupAttach) {
+                await startupAttach;
+                await new Promise((resolve) => setTimeout(resolve, 0));
+              }
+            })();
+            await startupCheck;
+            downloadsReleased = true;
           }
           return send(message);
         };

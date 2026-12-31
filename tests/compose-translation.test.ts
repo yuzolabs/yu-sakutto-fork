@@ -49,6 +49,12 @@ describe('compose translation direction', () => {
     expect(plan.targetLanguage).toBe('en');
   });
 
+  it('reads a Japanese draft full of product names as Japanese', () => {
+    const plan = planComposeTranslation('Docker ComposeでNginxとPostgreSQLを起動', 'ja');
+    expect(plan.targetLanguage).toBe('en');
+    expect(plan.sourceLanguage).toBe('ja');
+  });
+
   it('inverts the auto choice when the reader swaps', () => {
     const auto = planComposeTranslation('こんにちは', 'ja', false);
     const swapped = planComposeTranslation('こんにちは', 'ja', true);

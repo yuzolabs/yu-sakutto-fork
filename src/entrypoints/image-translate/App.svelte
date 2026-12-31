@@ -21,6 +21,8 @@
     resize: t('selectionResizeHandle'),
     ocrMissing: t('ocrDownloadRequired'),
     ocrDownloadFailed: t('ocrDownloadFailed'),
+    needsConsent: t('typedNeedsConsent'),
+    openSetup: t('composeOpenSetup'),
   };
 
   let controller: ImageTranslationController | null = null;

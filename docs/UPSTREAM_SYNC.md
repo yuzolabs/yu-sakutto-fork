@@ -54,7 +54,7 @@ upstream（`jammaru/sakutto`）の変更をこのフォーク（`yuzolabs/yu-sak
 **一般原則**: upstream の運用に属するもの（ドメイン・Web サイト、アナリティクス・トラッキング、コミュニティサーバー、資金支援・スポンサー、ストア掲載・ストア公開ツール、アカウント固有の ID）は追加しません。同種の新規項目が見つかった場合は削除し、このリストに追記してください。
 
 1. **upstream の公式 Web サイト**
-   - **内容・upstream での場所**: `site/` ディレクトリ（upstream のドメイン `sakutto.jammaru.com` 向け Astro サイト。`site/cloudflare.config.ts` で Cloudflare へデプロイ、`site/src/layouts/SakuttoLayout.astro` で upstream の Google Analytics タグ `G-MXWPCHXW89` を読み込み、upstream の Discord へリンクし、`site/content/PRIVACY.md` で問い合わせ先を `jammaru/sakutto` にしている）、同サイトのみをビルドする `.github/workflows/site.yml`、および `.prettierignore` と `eslint.config.mjs` 内の `site/**` 指定。
+   - **内容・upstream での場所**: `site/` ディレクトリ（upstream のドメイン `sakutto.jammaru.com` 向け Astro サイト。`site/cloudflare.config.ts` で Cloudflare へデプロイ、`site/src/layouts/SakuttoLayout.astro` で upstream の Google Analytics タグ `G-MXWPCHXW89` を読み込み、upstream の Discord へリンクし、`site/content/PRIVACY.md` で問い合わせ先を `jammaru/sakutto` にしている）、同サイトのみをビルドする `.github/workflows/site.yml`、`.github/dependabot.yml` の `/site` 設定、`scripts/ci-changed.ts` と `.github/workflows/ci.yml` の `site-only` 判定、および `.prettierignore` と `eslint.config.mjs` 内の `site/**` 指定。
    - **フォーク側の方針**: Web サイトを持ちません。
 2. **upstream のアナリティクス・トラッキング ID**
    - **内容・upstream での場所**: Google Analytics / `gtag.js` / `googletagmanager.com` などのトラッキングコードや ID 全般。

@@ -14,6 +14,10 @@ import {
 } from '@/pdf/session';
 import { translationEchoesSource } from '@/pdf/language';
 import { joinPageReference, referenceHead, referenceTail } from '@/pdf/reference-page-break';
+import { RoutingEngine } from '@/engine/router';
+import { JobScheduler } from '@sakutto/core/engine/queue/scheduler';
+import { SakuttoTranslationEngine } from '@sakutto/core/engine/in-browser/engine';
+import { FakeRuntime } from './support/fakes';
 import { abortError } from '@sakutto/core/engine/errors';
 import {
   MAX_PRIORITY,
@@ -1329,6 +1333,167 @@ describe('PdfSession stream handling', () => {
     expect(calls).toBe(2);
     expect(session.pageBlocks(0)[0]?.translation).toBe('訳');
     expect(session.progress().failed).toBe(0);
+  });
+
+  it('dispatches a jumped-to page next without abandoning the running block or the document', async () => {
+    const release = Promise.withResolvers<void>();
+    const requests: { text: string; priority: number; eager: boolean; signal: AbortSignal }[] = [];
+    const engine = engineOf(async function* (segments, options) {
+      const { text, id } = segments[0]!;
+      requests.push({
+        text,
+        priority: options.priority,
+        eager: options.eager === true,
+        signal: options.signal,
+      });
+      if (requests.length === 1) await release.promise;
+      yield { id, final: '訳文です。' };
+    });
+    const session = sessionOf(engine, { concurrency: 1 });
+    const first = 'The first paragraph is still being translated.';
+    const next = 'The next paragraph waits on the same page.';
+    const middle = 'This page should come before the last background page.';
+    const jumped = 'This is the paragraph that the reader jumped to.';
+    session.addPage(0, { ...layoutOf(first), blocks: [block(first), block(next)] });
+    session.addPage(3, layoutOf(middle));
+    session.addPage(23, layoutOf(jumped));
+    session.focusPage(23);
+    expect(requests.map(({ text }) => text)).toEqual([first]);
+    release.resolve();
+    await waitFor(() => session.progress().pending === 0);
+    expect(requests.map(({ text }) => text)).toEqual([first, jumped, next, middle]);
+    expect(requests.every(({ signal }) => !signal.aborted)).toBe(true);
+    expect(requests[1]).toMatchObject({ eager: true, priority: pdfRequestPriority(0, 'prose') });
+    expect(requests[2]?.priority).toBeGreaterThan(requests[1]!.priority);
+    expect(session.progress()).toMatchObject({ done: 4, failed: 0 });
+  });
+
+  it('prioritizes a later focused page at the next free slot without interrupting a running translation', async () => {
+    const release = Promise.withResolvers<void>();
+    const scheduler = new JobScheduler(1);
+    const runtime = new FakeRuntime(() => '翻訳された文章です。');
+    const complete = runtime.complete.bind(runtime);
+    const prompts: string[] = [];
+    let interrupted = false;
+    runtime.complete = async (request) => {
+      prompts.push(request.prompt);
+      if (prompts.length === 1) {
+        await release.promise;
+        interrupted = request.signal.aborted;
+      }
+      return complete(request);
+    };
+    const engine = new RoutingEngine({
+      plamo: new SakuttoTranslationEngine(runtime, { scheduler }),
+      plamoSupports: () => true,
+      chrome: null,
+      chromeSupport: async () => 'unavailable',
+    });
+    const session = sessionOf(engine, { concurrency: 3, pageLookahead: 1 });
+    try {
+      session.addPage(1, layoutOf('The original paragraph is still running.'));
+      await waitFor(() => prompts.length === 1);
+      session.addPage(2, layoutOf('The background paragraph is waiting.'));
+      session.focusPage(11);
+      session.addPage(11, layoutOf('The reader jumped to this paragraph.'));
+      await waitFor(() => scheduler.pendingCount === 2);
+      release.resolve();
+      await waitFor(() => session.progress().pending === 0);
+      expect(interrupted).toBe(false);
+      expect(prompts).toHaveLength(3);
+      expect(prompts[1]).toContain('The reader jumped');
+      expect(session.progress()).toMatchObject({ done: 3, failed: 0 });
+    } finally {
+      release.resolve();
+      session.dispose();
+    }
+  });
+
+  it('fills the free slot in page order while a long first-page block is still decoding', async () => {
+    const release = Promise.withResolvers<void>();
+    const started: string[] = [];
+    let active = 0;
+    let peak = 0;
+    const engine = engineOf(async function* (segments) {
+      const { text, id } = segments[0]!;
+      started.push(text);
+      peak = Math.max(peak, ++active);
+      try {
+        if (started.length === 1) await release.promise;
+        yield { id, final: '訳文です。' };
+      } finally {
+        active -= 1;
+      }
+    });
+    const session = sessionOf(engine, { concurrency: 2, pageLookahead: 2 });
+    const slow = 'The first page has a very long paragraph.';
+    const title = 'The short title on this page.';
+    const second = 'This paragraph is on the next page.';
+    const third = 'The final paragraph on the third page.';
+    try {
+      session.addPage(0, { ...layoutOf(slow), blocks: [block(slow), block(title)] });
+      session.addPage(2, layoutOf(third));
+      session.addPage(1, layoutOf(second));
+      await waitFor(() => session.pageBlocks(2)[0]?.state === 'done');
+      expect(started).toEqual([slow, title, second, third]);
+      expect(session.pageBlocks(0)[0]?.state).toBe('running');
+      expect(peak).toBe(2);
+    } finally {
+      release.resolve();
+    }
+    await waitFor(() => session.progress().done === 4);
+  });
+
+  it('keeps the retry budget and cache bypass when a focus change preempts a retry', async () => {
+    const retry = Promise.withResolvers<void>();
+    const bypass: boolean[] = [];
+    const engine = engineOf(async function* (segments, options) {
+      const { text, id } = segments[0]!;
+      if (text.includes('destination')) {
+        yield { id, final: '訳文です。' };
+        return;
+      }
+      bypass.push(options.bypassCache === true);
+      if (bypass.length === 2) {
+        await retry.promise;
+        throw abortError();
+      }
+      yield { id, final: text, error: true };
+    });
+    const session = sessionOf(engine);
+    session.addPage(0, layoutOf('The source text cannot be translated.'));
+    await waitFor(() => bypass.length === 2);
+    session.focusPage(23);
+    session.addPage(23, layoutOf('The destination is the current page.'));
+    retry.resolve();
+    await waitFor(() => session.progress().pending === 0);
+    // The interrupted retry is resumed, not reset to an initial request.
+    expect(bypass).toEqual([false, true, true, true]);
+    expect(session.progress()).toMatchObject({ done: 1, failed: 1 });
+    expect(session.sweepIncompleteBlocks()).toBe(0);
+  });
+
+  it('does not retry an obsolete request after OCR replaces a running page', async () => {
+    const release = Promise.withResolvers<void>();
+    const started: string[] = [];
+    const engine = engineOf(async function* (segments) {
+      const { text, id } = segments[0]!;
+      started.push(text);
+      if (started.length === 1) {
+        await release.promise;
+        throw abortError();
+      }
+      yield { id, final: '訳文です。' };
+    });
+    const session = sessionOf(engine);
+    const old = 'The native text is being translated.';
+    const hybrid = 'The recognized text has replaced the native page.';
+    session.addPage(0, { ...layoutOf(old), blocks: [block(old), block('The old footer.')] });
+    session.replacePage(0, layoutOf(hybrid));
+    release.resolve();
+    await waitFor(() => session.progress().done === 1);
+    expect(started).toEqual([old, hybrid]);
+    expect(session.pageBlocks(0)[0]?.block.text).toBe(hybrid);
   });
 
   it('fills unused parallel slots from a bounded following-page window', async () => {

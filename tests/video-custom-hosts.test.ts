@@ -47,4 +47,16 @@ describe('custom caption hosts', () => {
     ).toEqual(['example.com', '*.ok.dev']);
     expect(normalizeCaptionCustomHosts('example.com')).toEqual([]);
   });
+
+  it('rejects wildcarded URLs and URLs carrying credentials', () => {
+    expect(parseCaptionCustomHost('*.https://example.com')).toBeNull();
+    expect(parseCaptionCustomHost('https://user:pass@example.com')).toBeNull();
+    expect(parseCaptionCustomHost('https://token@example.com')).toBeNull();
+  });
+
+  it('matches uppercase WWW hosts and mixed-case entries consistently', () => {
+    expect(hostMatchesCaptionCustom('WWW.Example.com', ['example.com'])).toBe(true);
+    expect(hostMatchesCaptionCustom('videos.example.com', ['*.Example.COM'])).toBe(true);
+    expect(hostMatchesCaptionCustom('example.com', ['Example.COM'])).toBe(true);
+  });
 });

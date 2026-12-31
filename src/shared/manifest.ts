@@ -6,7 +6,9 @@ import {
 import {
   suggestedKeyFor,
   PDF_COMMAND,
+  REGION_COMMAND,
   type PdfCommand,
+  type RegionCommand,
   type ShortcutCommand,
 } from './shortcuts.ts';
 
@@ -48,12 +50,13 @@ const COMMAND_MESSAGES = {
   'translate-selection': '__MSG_commandSelection__',
   'translate-compose': '__MSG_commandCompose__',
   'translate-pdf': '__MSG_commandPdf__',
+  'translate-region': '__MSG_commandRegion__',
 } as const;
 
 export function commandSuggestions(
   browser: ExtensionBrowser,
 ): Record<
-  ShortcutCommand | PdfCommand,
+  ShortcutCommand | PdfCommand | RegionCommand,
   { suggested_key?: { default: string; mac?: string | undefined }; description: string }
 > {
   return {
@@ -82,6 +85,9 @@ export function commandSuggestions(
     // who wants to bind one.
     [PDF_COMMAND]: {
       description: COMMAND_MESSAGES['translate-pdf'],
+    },
+    [REGION_COMMAND]: {
+      description: COMMAND_MESSAGES['translate-region'],
     },
   };
 }

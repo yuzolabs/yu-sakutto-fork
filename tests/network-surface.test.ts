@@ -178,9 +178,19 @@ describe('network surface', () => {
       'src/background/pdf-detect.ts',
       'src/background/pdf-store.ts',
       'src/captions/timedtext.ts',
+      // The local-server client's `fetchImpl`, pinned below.
+      'src/engine/local-server/client.ts',
       // Only to read the packaged export font, through `browser.runtime.getURL`.
       'src/entrypoints/reader/App.svelte',
     ]);
+  });
+
+  it('only refuses redirects in the extension local-server fetch wrapper', () => {
+    const wrapper = files.find((file) => file.path === 'src/engine/local-server/client.ts');
+    if (!wrapper) throw new Error('local-server client.ts was not found');
+    expect(
+      [...wrapper.code.matchAll(/\bfetch\w*\s*\(([^;]*?)\);/gu)].map((match) => match[1]),
+    ).toEqual(["input, { ...init, redirect: 'error' }"]);
   });
 
   /**

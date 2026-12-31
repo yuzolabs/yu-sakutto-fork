@@ -40,18 +40,24 @@ beforeEach(() => {
 });
 
 describe('context menu install', () => {
-  it('serializes concurrent installs into one removeAll and five creates', async () => {
+  it('serializes concurrent installs into one removeAll and six creates', async () => {
     await Promise.all([flushContextMenuInstall(), flushContextMenuInstall()]);
 
     expect(state.removeAll).toHaveBeenCalledTimes(1);
-    expect(state.create).toHaveBeenCalledTimes(5);
+    expect(state.create).toHaveBeenCalledTimes(6);
     expect(state.create.mock.calls.map((call) => (call[0] as { id: string }).id)).toEqual([
       'translate-page',
       'translate-selection',
       'translate-compose',
       'translate-image',
+      'translate-region',
       'translate-pdf',
     ]);
+    expect(state.create.mock.calls[4]?.[0]).toMatchObject({
+      id: 'translate-region',
+      title: 'contextTranslateRegion',
+      contexts: ['page'],
+    });
   });
 
   it('clears lastError through create callbacks', async () => {

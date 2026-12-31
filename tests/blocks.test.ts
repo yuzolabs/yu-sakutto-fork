@@ -4,6 +4,7 @@ import {
   collectShadowRoots,
   countTranslatableBlocks,
   isProsePre,
+  isReadOnlySlateEditor,
   isTranslationExcluded,
   isTypedTextSelection,
   listTranslatableBlocks,
@@ -88,6 +89,70 @@ describe('translatable blocks', () => {
     expect(listTranslatableBlocks(document).map((block) => block.textContent?.trim())).toEqual([
       '짧은 연습 문장입니다.',
     ]);
+  });
+
+  it('allows a read-only Slate/Plate editor root while keeping every other exclusion', () => {
+    document.body.innerHTML = `
+      <div id="plate" translate="no" data-readonly="true" data-slate-editor="true" data-slate-node="value" contenteditable="false">
+        <div role="paragraph"><span data-slate-node="text"><span data-slate-leaf="true"><span data-slate-string="true">Article body copy.</span></span></span></div>
+        <div role="paragraph">Keep <span id="inner-locked" translate="no">Brand</span> as is.</div>
+        <div role="paragraph"><code id="inner-code" translate="no">npm test</code></div>
+        <pre id="inner-pre">const x = 1;</pre>
+      </div>
+      <div id="slate-readonly" translate="no" data-slate-editor="true" data-slate-node="value" contenteditable="false">
+        <div role="paragraph">Vanilla read-only Slate copy.</div>
+      </div>
+      <div id="editable" translate="no" data-slate-editor="true" data-slate-node="value" contenteditable="true">
+        <div role="paragraph">Draft copy.</div>
+      </div>
+      <div id="no-contenteditable" translate="no" data-slate-editor="true" data-slate-node="value">
+        <div role="paragraph">Missing contenteditable.</div>
+      </div>
+      <div id="not-readonly" translate="no" data-readonly="false" data-slate-editor="true" data-slate-node="value" contenteditable="false">
+        <div role="paragraph">Explicitly editable.</div>
+      </div>
+      <div id="textbox" translate="no" role="textbox" data-slate-editor="true" data-slate-node="value" contenteditable="false">
+        <div role="paragraph">Textbox role.</div>
+      </div>
+      <div id="notranslate" translate="no" class="notranslate" data-readonly="true" data-slate-editor="true" data-slate-node="value" contenteditable="false">
+        <div role="paragraph">Explicitly notranslate.</div>
+      </div>
+      <div translate="no">
+        <div id="ancestor-locked" translate="no" data-readonly="true" data-slate-editor="true" data-slate-node="value" contenteditable="false">
+          <div role="paragraph">Locked by ancestor.</div>
+        </div>
+      </div>
+      <div id="plain-locked" translate="no"><p>Plain translate no.</p></div>
+      <div class="message"><div class="text"><pre id="locked-pre" translate="no">Locked prose pre.</pre></div></div>
+    `;
+
+    expect(isReadOnlySlateEditor(document.querySelector('#plate')!)).toBe(true);
+    expect(isTranslationExcluded(document.querySelector('#plate')!)).toBe(false);
+    expect(isReadOnlySlateEditor(document.querySelector('#slate-readonly')!)).toBe(true);
+    expect(isTranslationExcluded(document.querySelector('#slate-readonly')!)).toBe(false);
+
+    for (const id of ['editable', 'no-contenteditable', 'not-readonly', 'plain-locked']) {
+      const element = document.querySelector(`#${id}`)!;
+      expect(isReadOnlySlateEditor(element)).toBe(false);
+      expect(isTranslationExcluded(element)).toBe(true);
+    }
+    for (const id of [
+      'textbox',
+      'notranslate',
+      'ancestor-locked',
+      'inner-locked',
+      'inner-code',
+      'inner-pre',
+      'locked-pre',
+    ]) {
+      expect(isTranslationExcluded(document.querySelector(`#${id}`)!)).toBe(true);
+    }
+
+    expect(
+      listTranslatableBlocks(document).map((block) =>
+        (block.textContent ?? '').replace(/\s+/gu, ' ').trim(),
+      ),
+    ).toEqual(['Article body copy.', 'Keep Brand as is.', 'Vanilla read-only Slate copy.']);
   });
 
   it('skips hidden, URL-only and symbol-only blocks', () => {

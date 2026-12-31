@@ -11,7 +11,7 @@ index 4248078..4933442 100644
  
  set(MTMD_VIDEO OFF CACHE BOOL "" FORCE)
  
-@@ -59,18 +61,25 @@ if (WLLAMA_COMPAT)
+@@ -59,18 +61,26 @@ if (WLLAMA_COMPAT)
          -sASYNCIFY_ADD=['wllama_start','wllama_action']
      )
  else()
@@ -32,13 +32,27 @@ index 4248078..4933442 100644
  endif()
  
 +if (WLLAMA_RELAXED_SIMD)
-+    list(APPEND WLLAMA_COMPILE_OPTIONS -mrelaxed-simd)
++    # Whether relaxed_madd rounds once or twice depends on the CPU, so keep it out of float code.
++    list(APPEND WLLAMA_COMPILE_OPTIONS -mrelaxed-simd -ffp-contract=off)
 +    list(APPEND WLLAMA_LINK_OPTIONS -mrelaxed-simd)
 +endif()
 +
  add_compile_options(${WLLAMA_COMPILE_OPTIONS})
  add_link_options(${WLLAMA_LINK_OPTIONS})
  
+diff --git a/scripts/docker-compose.yml b/scripts/docker-compose.yml
+index fcae0b2..5bae430 100644
+--- a/scripts/docker-compose.yml
++++ b/scripts/docker-compose.yml
+@@ -59,7 +59,7 @@ services:
+           CMAKE_EXTRA_FLAGS="-DWLLAMA_TEST_BACKEND=ON";
+         fi
+ 
+-        emcmake cmake .. -DEMSCRIPTEN_SYSTEM_PROCESSOR=wasm32 -DGGML_WEBGPU=ON -DGGML_WEBGPU_JSPI=ON -DEMDAWNWEBGPU_DIR="$${EMDAWNWEBGPU_DIR}" $${CMAKE_EXTRA_FLAGS}
++        emcmake cmake .. -DEMSCRIPTEN_SYSTEM_PROCESSOR=wasm32 -DWLLAMA_RELAXED_SIMD=ON -DGGML_WEBGPU=ON -DGGML_WEBGPU_JSPI=ON -DEMDAWNWEBGPU_DIR="$${EMDAWNWEBGPU_DIR}" $${CMAKE_EXTRA_FLAGS}
+         emmake make wllama -j$$(nproc)
+ 
+         # go back to root
 diff --git a/llama.cpp/ggml/src/ggml-cpu/arch/wasm/quants.c b/llama.cpp/ggml/src/ggml-cpu/arch/wasm/quants.c
 index 0a7119b..f272808 100644
 --- a/llama.cpp/ggml/src/ggml-cpu/arch/wasm/quants.c
@@ -487,86 +501,6 @@ index 0a7119b..f272808 100644
  
              // Accumulate with scale factors
              int32_t sl = wasm_i32x4_extract_lane(sum_low, 0) + wasm_i32x4_extract_lane(sum_low, 1) +
-@@ -1204,7 +1342,78 @@ void ggml_vec_dot_q6_K_q8_K(int n, float * GGML_RESTRICT s, size_t bs, const voi
- 
-     const int nb = n / QK_K;
- 
--#if defined __wasm_simd128__
-+#if defined(__wasm_relaxed_simd__)
-+    const v128_t m4 = wasm_i8x16_splat(0x0F);
-+    const v128_t m2 = wasm_i8x16_splat(0x03);
-+    const v128_t zero = wasm_i32x4_splat(0);
-+
-+    float sumf = 0;
-+
-+    for (int i = 0; i < nb; ++i) {
-+        const float d = GGML_CPU_FP16_TO_FP32(x[i].d) * y[i].d;
-+        const uint8_t * GGML_RESTRICT ql = x[i].ql;
-+        const uint8_t * GGML_RESTRICT qh = x[i].qh;
-+        const int8_t  * GGML_RESTRICT q8 = y[i].qs;
-+
-+        const v128_t vsc = wasm_v128_load(x[i].scales);
-+        const v128_t vsc_l = wasm_i16x8_extend_low_i8x16(vsc);
-+        const v128_t vsc_h = wasm_i16x8_extend_high_i8x16(vsc);
-+        const v128_t vmins = wasm_i32x4_add(
-+            wasm_i32x4_dot_i16x8(wasm_v128_load(y[i].bsums), vsc_l),
-+            wasm_i32x4_dot_i16x8(wasm_v128_load(y[i].bsums + 8), vsc_h));
-+
-+        v128_t acc = zero;
-+        v128_t acc2 = zero;
-+        for (int j = 0; j < QK_K/128; ++j) {
-+            const v128_t ql0 = wasm_v128_load(ql);
-+            const v128_t ql1 = wasm_v128_load(ql + 16);
-+            const v128_t ql2 = wasm_v128_load(ql + 32);
-+            const v128_t ql3 = wasm_v128_load(ql + 48);
-+            const v128_t qh0 = wasm_v128_load(qh);
-+            const v128_t qh1 = wasm_v128_load(qh + 16);
-+            ql += 64;
-+            qh += 32;
-+
-+            const v128_t q6_0 = wasm_v128_or(wasm_v128_and(ql0, m4), wasm_i16x8_shl(wasm_v128_and(qh0, m2), 4));
-+            const v128_t q6_1 = wasm_v128_or(wasm_v128_and(ql1, m4), wasm_i16x8_shl(wasm_v128_and(qh1, m2), 4));
-+            const v128_t q6_2 = wasm_v128_or(wasm_v128_and(ql2, m4), wasm_i16x8_shl(wasm_v128_and(qh0, wasm_i8x16_splat(0x0C)), 2));
-+            const v128_t q6_3 = wasm_v128_or(wasm_v128_and(ql3, m4), wasm_i16x8_shl(wasm_v128_and(qh1, wasm_i8x16_splat(0x0C)), 2));
-+            const v128_t q6_4 = wasm_v128_or(wasm_v128_and(wasm_u16x8_shr(ql0, 4), m4), wasm_v128_and(qh0, wasm_i8x16_splat(0x30)));
-+            const v128_t q6_5 = wasm_v128_or(wasm_v128_and(wasm_u16x8_shr(ql1, 4), m4), wasm_v128_and(qh1, wasm_i8x16_splat(0x30)));
-+            const v128_t q6_6 = wasm_v128_or(wasm_v128_and(wasm_u16x8_shr(ql2, 4), m4), wasm_u16x8_shr(wasm_v128_and(qh0, wasm_i8x16_splat((int8_t)0xC0)), 2));
-+            const v128_t q6_7 = wasm_v128_or(wasm_v128_and(wasm_u16x8_shr(ql3, 4), m4), wasm_u16x8_shr(wasm_v128_and(qh1, wasm_i8x16_splat((int8_t)0xC0)), 2));
-+
-+            const v128_t p0 = wasm_i32x4_relaxed_dot_i8x16_i7x16_add(wasm_v128_load(q8 +   0), q6_0, zero);
-+            const v128_t p1 = wasm_i32x4_relaxed_dot_i8x16_i7x16_add(wasm_v128_load(q8 +  16), q6_1, zero);
-+            const v128_t p2 = wasm_i32x4_relaxed_dot_i8x16_i7x16_add(wasm_v128_load(q8 +  32), q6_2, zero);
-+            const v128_t p3 = wasm_i32x4_relaxed_dot_i8x16_i7x16_add(wasm_v128_load(q8 +  48), q6_3, zero);
-+            const v128_t p4 = wasm_i32x4_relaxed_dot_i8x16_i7x16_add(wasm_v128_load(q8 +  64), q6_4, zero);
-+            const v128_t p5 = wasm_i32x4_relaxed_dot_i8x16_i7x16_add(wasm_v128_load(q8 +  80), q6_5, zero);
-+            const v128_t p6 = wasm_i32x4_relaxed_dot_i8x16_i7x16_add(wasm_v128_load(q8 +  96), q6_6, zero);
-+            const v128_t p7 = wasm_i32x4_relaxed_dot_i8x16_i7x16_add(wasm_v128_load(q8 + 112), q6_7, zero);
-+            q8 += 128;
-+
-+            const v128_t s32a = wasm_i32x4_extend_low_i16x8(j == 0 ? vsc_l : vsc_h);
-+            const v128_t s32b = wasm_i32x4_extend_high_i16x8(j == 0 ? vsc_l : vsc_h);
-+            acc  = wasm_i32x4_add(acc,  wasm_i32x4_mul(p0, wasm_i32x4_shuffle(s32a, s32a, 0, 0, 0, 0)));
-+            acc2 = wasm_i32x4_add(acc2, wasm_i32x4_mul(p1, wasm_i32x4_shuffle(s32a, s32a, 1, 1, 1, 1)));
-+            acc  = wasm_i32x4_add(acc,  wasm_i32x4_mul(p2, wasm_i32x4_shuffle(s32a, s32a, 2, 2, 2, 2)));
-+            acc2 = wasm_i32x4_add(acc2, wasm_i32x4_mul(p3, wasm_i32x4_shuffle(s32a, s32a, 3, 3, 3, 3)));
-+            acc  = wasm_i32x4_add(acc,  wasm_i32x4_mul(p4, wasm_i32x4_shuffle(s32b, s32b, 0, 0, 0, 0)));
-+            acc2 = wasm_i32x4_add(acc2, wasm_i32x4_mul(p5, wasm_i32x4_shuffle(s32b, s32b, 1, 1, 1, 1)));
-+            acc  = wasm_i32x4_add(acc,  wasm_i32x4_mul(p6, wasm_i32x4_shuffle(s32b, s32b, 2, 2, 2, 2)));
-+            acc2 = wasm_i32x4_add(acc2, wasm_i32x4_mul(p7, wasm_i32x4_shuffle(s32b, s32b, 3, 3, 3, 3)));
-+        }
-+
-+        acc = wasm_i32x4_sub(wasm_i32x4_add(acc, acc2), wasm_i32x4_shl(vmins, 5));
-+        const int32_t isum = wasm_i32x4_extract_lane(acc, 0) + wasm_i32x4_extract_lane(acc, 1) +
-+                             wasm_i32x4_extract_lane(acc, 2) + wasm_i32x4_extract_lane(acc, 3);
-+        sumf += d * isum;
-+    }
-+
-+    *s = sumf;
-+
-+#elif defined __wasm_simd128__
-     int8_t aux8[QK_K] __attribute__((aligned(16)));
-     int32_t aux32[8] __attribute__((aligned(16))) = {0};
-     float sums[8] __attribute__((aligned(16))) = {0};
 diff --git a/llama.cpp/ggml/src/ggml-cpu/llamafile/sgemm.cpp b/llama.cpp/ggml/src/ggml-cpu/llamafile/sgemm.cpp
 index d28840a..7196cad 100644
 --- a/llama.cpp/ggml/src/ggml-cpu/llamafile/sgemm.cpp

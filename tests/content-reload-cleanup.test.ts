@@ -394,12 +394,18 @@ describe('content script teardown and cleanup across extension reloads (F-029)',
     p.setAttribute('data-sakutto-pending', '1');
     p.setAttribute('data-sakutto-id', 's1');
     p.setAttribute('data-sakutto-engine', 'plamo');
+    p.setAttribute('lang', 'ja');
+    p.setAttribute('data-sakutto-source-lang', 'ko');
+    p.setAttribute('data-sakutto-target-lang', 'ja');
     const line = document.createElement('sakutto-line');
     line.textContent = '古い対訳';
     p.append(line);
 
     purgeForeignPageArtifacts(document, 'fresh-new-token');
 
+    expect(p.lang).toBe('ja');
+    expect(p.hasAttribute('data-sakutto-source-lang')).toBe(false);
+    expect(p.hasAttribute('data-sakutto-target-lang')).toBe(false);
     expect(sakuttoUiHostCounts()).toEqual({});
     expect(document.querySelectorAll('sakutto-line')).toHaveLength(0);
     expect(document.documentElement.lang).toBe('en');

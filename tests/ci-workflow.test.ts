@@ -27,6 +27,42 @@ describe('CI workflow guardrails', () => {
     }
   });
 
+  it('grants actions: write per job, never to the whole workflow', () => {
+    const ci = workflowSource('ci.yml');
+    expect(ci.split(/^jobs:\n/m)[0]).not.toContain('actions: write');
+    for (const id of ['changes', 'checks', 'pinned-wllama']) {
+      expect(workflowJob(ci, id)).not.toContain('actions: write');
+    }
+    for (const id of [
+      'checks-static',
+      'checks-unit',
+      'e2e',
+      'caption-quality',
+      'wllama',
+      'package',
+    ]) {
+      expect(workflowJob(ci, id)).toContain('actions: write');
+    }
+  });
+
+  it('pins third-party actions to a commit outside the release workflow', () => {
+    const release = ['release.yml'];
+    const actionsDir = new URL('../.github/actions/', import.meta.url);
+    const sources = [
+      ...readdirSync(workflowsDir)
+        .filter((file) => file.endsWith('.yml') && !release.includes(file))
+        .map(workflowSource),
+      ...readdirSync(actionsDir).map((name) =>
+        normalizeEol(readFileSync(new URL(`${name}/action.yml`, actionsDir), 'utf8')),
+      ),
+    ];
+    const used = sources.flatMap((source) =>
+      [...source.matchAll(/uses: (?!\.\/)(.+)$/gmu)].map((match) => match[1]),
+    );
+    expect(used.length).toBeGreaterThan(0);
+    for (const action of used) expect(action).toMatch(/@[0-9a-f]{40} # v\d+\.\d+\.\d+$/u);
+  });
+
   it('does not cancel in-progress compiles on main', () => {
     const ci = workflowSource('ci.yml');
     expect(ci).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}");
@@ -46,6 +82,51 @@ describe('CI workflow guardrails', () => {
     expect(ci).toContain('skip-wllama: true');
     expect(ci).toContain('name: wllama-dist');
     expect(ci).toContain('target: [chrome, firefox]');
+  });
+
+  it('retains Firefox ZIP verification, web-ext lint, and unpacked reproducibility check without redundant zips', () => {
+    const ci = workflowSource('ci.yml');
+    const action = normalizeEol(
+      readFileSync(
+        new URL('../.github/actions/package-extension/action.yml', import.meta.url),
+        'utf8',
+      ),
+    );
+    const wxtConfig = normalizeEol(
+      readFileSync(new URL('../wxt.config.ts', import.meta.url), 'utf8'),
+    );
+    expect(wxtConfig).toContain('zipSources: false');
+    expect(workflowJob(ci, 'package')).not.toContain('rebuild-unpacked:');
+    expect(action).not.toContain('rebuild-unpacked:');
+    expect(action).not.toContain('source:firefox');
+    expect(action).toContain('run: pnpm zip:firefox');
+    expect(action).toContain('run: pnpm lint:firefox');
+    expect(action).toContain('cp -a .output/firefox-mv3 /tmp/firefox-mv3-first');
+    expect(action).toContain('pnpm build:firefox');
+    expect(action).toContain(
+      'node scripts/compare-extension-builds.ts /tmp/firefox-mv3-first .output/firefox-mv3',
+    );
+    expect(action).toContain("steps.playwright-cache.outputs.cache-hit != 'true'");
+  });
+
+  it('runs the caption quality specs in their own job without duplicating them in the shards', () => {
+    const ci = workflowSource('ci.yml');
+    const excludes = workflowJob(ci, 'e2e').match(/--grep-invert '([^']+)'/u)?.[1];
+    expect(excludes).toBeDefined();
+    const pattern = new RegExp(excludes ?? '', 'u');
+    const { scripts } = JSON.parse(
+      readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+    ) as { scripts: Record<string, string> };
+    const files = readdirSync(new URL('../e2e/', import.meta.url))
+      .filter((file) => file.endsWith('.spec.ts'))
+      .filter((file) => pattern.test(`${file} example test title`));
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.map((file) => `e2e/${file}`).sort()).toEqual(
+      (scripts['caption:quality']?.match(/e2e\/[^ ]+\.spec\.ts/gu) ?? []).sort(),
+    );
+    expect(workflowJob(ci, 'caption-quality')).toContain(
+      "if: ${{ github.event_name != 'pull_request' || needs.changes.outputs.code == 'true' }}",
+    );
   });
 
   it('keeps quality jobs on every PR', () => {
@@ -74,7 +155,8 @@ describe('CI workflow guardrails', () => {
 
     const unitJob = workflowJob(ci, 'checks-unit');
     expect(unitJob).toContain('fetch-depth: 0');
-    expect(unitJob).toContain('pnpm test\n');
+    expect(unitJob).toContain('shard: [1, 2]');
+    expect(unitJob).toContain('pnpm test --shard=${{ matrix.shard }}/2');
     expect(unitJob).toContain('pnpm bench:pdf:layout');
     expect(unitJob).toContain('pnpm bench:equality --check');
     expect(unitJob).not.toContain('pnpm test:e2e');
@@ -88,8 +170,8 @@ describe('CI workflow guardrails', () => {
     expect(pinnedJob).not.toContain('needs: changes');
 
     const e2eJob = workflowJob(ci, 'e2e');
-    expect(e2eJob).toContain('shard: [1, 2, 3, 4]');
-    expect(e2eJob).toContain('pnpm test:e2e --shard=${{ matrix.shard }}/4');
+    expect(e2eJob).toContain('shard: [1, 2, 3, 4, 5, 6]');
+    expect(e2eJob).toContain('pnpm test:e2e --shard=${{ matrix.shard }}/6');
     expect(e2eJob).toContain(
       "if: ${{ github.event_name != 'pull_request' || needs.changes.outputs.code == 'true' }}",
     );
@@ -101,7 +183,7 @@ describe('CI workflow guardrails', () => {
 
     for (const id of ['checks-static', 'checks-unit', 'e2e', 'caption-quality']) {
       const job = workflowJob(ci, id);
-      expect(job).toContain('pnpm/action-setup@v6');
+      expect(job).toMatch(/pnpm\/action-setup@[0-9a-f]{40} # v6\./u);
       expect(job).toContain('cache: pnpm');
       expect(job).toContain('pnpm install --frozen-lockfile');
     }

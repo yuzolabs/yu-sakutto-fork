@@ -110,6 +110,34 @@ test.describe('toolbar popup', () => {
     }
   });
 
+  test('announces a pause instead of reporting that the page is busy translating', async () => {
+    const extension = await loadExtension('en-US');
+    try {
+      await resetExtensionStorage(extension.worker);
+      await installOfficialModel(extension);
+      const page = await extension.context.newPage();
+      await page.goto(`${FIXTURE_ORIGIN}/article.html`);
+      await page.locator('html').evaluate((root) => {
+        root.setAttribute('data-bench-pace', '{"ttfbMs":3000,"msPerChar":0,"deltas":0}');
+      });
+      await waitForContentSession(extension.worker, page);
+      const popup = await openPopupFor(extension, page);
+
+      await popup.getByRole('button', { name: 'Translate this page' }).click();
+      const restore = popup.getByRole('button', { name: 'Restore the original' });
+      const progress = popup.locator('.spoken[aria-live="polite"]');
+      await expect(restore).toHaveAttribute('aria-busy', 'true');
+      await expect(progress).toHaveText(/^Translating \d+ \/ \d+$/u);
+
+      await popup.getByRole('button', { name: 'Pause translation' }).click();
+      await expect(popup.getByRole('button', { name: 'Resume translation' })).toBeVisible();
+      await expect(restore).toHaveAttribute('aria-busy', 'false');
+      await expect(progress).toHaveText(/^Translation paused \d+ \/ \d+$/u);
+    } finally {
+      await extension.close();
+    }
+  });
+
   test('the shortcut list opens in place and hands the focus back', async () => {
     const extension = await loadExtension('en-US');
     try {

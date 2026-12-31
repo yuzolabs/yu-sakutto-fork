@@ -348,6 +348,25 @@ export async function loadModelWithTimeout<T>(
   }
 }
 
+/**
+ * Only running completions and tokenizations listen for a runtime stop. Racing a single
+ * never-settled promise retains a reaction for every completed piece until the runtime unloads.
+ */
+async function watchRuntimeStop<T>(work: Promise<T>, stop: AbortSignal): Promise<T> {
+  let onStop: () => void;
+  const pending = new Promise<T>((resolve, reject) => {
+    onStop = () => reject(stop.reason);
+    if (stop.aborted) onStop();
+    else stop.addEventListener('abort', onStop, { once: true });
+    void work.then(resolve, reject);
+  });
+  try {
+    return await pending;
+  } finally {
+    stop.removeEventListener('abort', onStop!);
+  }
+}
+
 export async function loadWllamaRuntime(
   file: Blob,
   selection: BackendSelection,
@@ -463,18 +482,13 @@ export async function loadWllamaRuntime(
   // reloading terminates the worker, and a call still waiting on it would never settle. Calls
   // made after that fail at once instead of starting on a worker that has already failed.
   let stopCause: { error: unknown } | null = null;
-  let rejectStopped: (error: unknown) => void = () => undefined;
-  const stopReported = new Promise<never>((_resolve, reject) => {
-    rejectStopped = reject;
-  });
-  stopReported.catch(() => undefined);
+  const stop = new AbortController();
   const noteStop = (error: unknown): void => {
     if (stopCause) return;
     if (selection.backend === 'webgpu' && isGpuDeviceLoss(error)) clearCachedWebGpuProbe();
     stopCause = { error };
-    rejectStopped(error);
+    stop.abort(error);
   };
-  /** A disposed runtime ends its calls as aborted; a stopped one names why it stopped. */
   const stoppedError = (error: unknown): EngineError =>
     isAbortError(error) ? abortError() : runtimeStopError(selection.backend, error);
 
@@ -483,7 +497,7 @@ export async function loadWllamaRuntime(
         if (stopCause) throw stoppedError(stopCause.error);
         let ids: number[] | number;
         try {
-          ids = await Promise.race([stopReported, wllama.tokenize!(text)]);
+          ids = await watchRuntimeStop(wllama.tokenize!(text), stop.signal);
         } catch (error) {
           if (isRuntimeDead(error)) noteStop(error);
           else if (!isAbortError(error)) throw error;
@@ -512,27 +526,25 @@ export async function loadWllamaRuntime(
         try {
           let emitted = 0;
           let finishReason: string | null = null;
-          await Promise.race([
-            stopReported,
-            wllama.createCompletion({
-              prompt: request.prompt,
-              abortSignal: request.signal,
-              max_tokens: request.maxTokens,
-              temperature: 0,
-              // A finished request that asks for no reuse gives back its cells (patch 0005); cells
-              // left by idle slots would widen every attention step of the requests still running.
-              cache_prompt: selection.nParallel === 1,
-              stop: [...TRANSLATION_STOP_TOKENS],
-              stream: true,
-              onData: (chunk) => {
-                const choice = chunk.choices?.[0];
-                const reason = choice?.finish_reason;
-                if (typeof reason === 'string' && reason.length > 0) finishReason = reason;
-                if (choice?.text) emitted += 1;
-                forwardCompletionToken(request.signal, choice?.text, request.onToken);
-              },
-            }),
-          ]);
+          const completion = wllama.createCompletion({
+            prompt: request.prompt,
+            abortSignal: request.signal,
+            max_tokens: request.maxTokens,
+            temperature: 0,
+            // A finished request that asks for no reuse gives back its cells (patch 0005); cells
+            // left by idle slots would widen every attention step of the requests still running.
+            cache_prompt: selection.nParallel === 1,
+            stop: [...TRANSLATION_STOP_TOKENS],
+            stream: true,
+            onData: (chunk) => {
+              const choice = chunk.choices?.[0];
+              const reason = choice?.finish_reason;
+              if (typeof reason === 'string' && reason.length > 0) finishReason = reason;
+              if (choice?.text) emitted += 1;
+              forwardCompletionToken(request.signal, choice?.text, request.onToken);
+            },
+          });
+          await watchRuntimeStop(completion, stop.signal);
           if (request.signal.aborted) throw abortError();
           hitMaxTokens =
             finishReason === 'length' || (finishReason !== 'stop' && emitted >= request.maxTokens);

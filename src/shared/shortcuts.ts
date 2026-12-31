@@ -39,6 +39,14 @@ export const PDF_COMMAND = 'translate-pdf';
 export type PdfCommand = typeof PDF_COMMAND;
 
 /**
+ * Starts the drag selection for screen-region OCR. Like the PDF command it has no suggested
+ * key and stays out of `SHORTCUT_COMMANDS`; the reader binds one in the browser's editor.
+ */
+export const REGION_COMMAND = 'translate-region';
+
+export type RegionCommand = typeof REGION_COMMAND;
+
+/**
  * Chrome accepts at most four commands with a `suggested_key`; a fifth makes it refuse the
  * whole extension. `tests/manifest.test.ts` counts them so this cannot come back.
  */

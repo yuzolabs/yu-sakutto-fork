@@ -33,6 +33,9 @@ export default defineConfig({
   modules: ['@wxt-dev/module-svelte'],
   imports: false,
   manifestVersion: 3,
+  zip: {
+    zipSources: false,
+  },
   vite: () => ({
     // Vite picks the order of the injected <link rel="stylesheet"> tags per HTML entry from a
     // cache shared across entries and filled by whichever entry finishes transforming first,

@@ -213,8 +213,11 @@ built-in translator at all.
 
 ## CI
 
-`.github/workflows/ci.yml` runs the mock bench inside the existing `pnpm test:e2e` job
-(`e2e/bench.spec.ts`). It downloads no model and asserts that:
+`.github/workflows/ci.yml` runs the mock bench inside the existing `pnpm test:e2e` jobs
+(`e2e/bench.spec.ts`). The 1,200-block fixture is a separate test so it can run concurrently
+with the other fixtures; both use the same mock pace, reveal mode, and page recorder. The
+standalone benchmark commands still run the requested fixtures sequentially. CI downloads no
+model and asserts that:
 
 - every fixture loads and the unpacked extension translates it,
 - the record matches the `schema: 1` shape,

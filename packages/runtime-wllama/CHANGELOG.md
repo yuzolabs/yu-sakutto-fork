@@ -1,5 +1,12 @@
 # @sakutto/runtime-wllama
 
+## 1.15.2
+
+### Patch Changes
+
+- 97d70e8: Release device-loss listeners after each completion instead of retaining one pending reaction per translation for the lifetime of the runtime. Skip device-loss handling on CPU and keep queued work off a failed GPU worker.
+- @sakutto/core@1.15.2
+
 ## 1.15.1
 
 ### Patch Changes

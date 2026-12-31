@@ -249,6 +249,26 @@ describe('scoped page session', () => {
     expect(session.state().total).toBe(0);
   });
 
+  it('restores the original lang after repainting a rebuilt block inside mutation handling', async () => {
+    document.documentElement.lang = 'ja';
+    document.body.innerHTML = '<div data-scope lang="en"><span>Original English text.</span></div>';
+    const session = start();
+    await session.translate();
+    await settle(session);
+    const root = document.querySelector('[data-scope]') as HTMLElement;
+    expect(root.lang).toBe('ja');
+
+    // A framework replaces the child node with the same English source, triggering a repaint
+    // inside onMutations without touching `lang`.
+    root.innerHTML = '<span>Original English text.</span>';
+    await settle(session);
+    expect(root.textContent).toBe('訳:Original English text.');
+    expect(root.lang).toBe('ja');
+
+    session.restore();
+    expect(root.lang).toBe('en');
+  });
+
   it('puts a scoped translation back before switching to the whole page', async () => {
     document.body.innerHTML = `
       <p>Sidebar copy outside the scope.</p>

@@ -57,7 +57,7 @@ import {
 } from '@/shared/plain-text-line-breaks';
 import { canonicalPageLanguage, isAlreadyTargetLanguage, languageOf } from './detect';
 import { FrameWindowListener } from './frame-windows';
-import { SELECTION_REPLACE_ATTR, replaceRangeText } from './selection-replace';
+import { replaceRangeText, replaceSelectionBlocks, selectionBlocks } from './selection-replace';
 import {
   collectDocuments,
   collectShadowRoots,
@@ -66,6 +66,7 @@ import {
   isAriaHiddenLeaf,
   isBlockElement,
   isFrozenInline,
+  isIndependentParagraph,
   isOwnUi,
   isScreenReaderOnly,
   isSubSuperscript,
@@ -73,8 +74,10 @@ import {
   isTypedTextSelection,
   newRepeatedRowCache,
   resetRepeatedRowCache,
+  SELECTION_REPLACE_ATTR,
   type RepeatedRowCache,
 } from './blocks';
+import { noteLanguageMutation, restoreBlockLanguage, setBlockLanguage } from './block-lang';
 import {
   caretAtViewportPoint,
   caretInFocusedElement,
@@ -139,7 +142,7 @@ import {
 } from './segment';
 import { REVEAL_STREAM_AFTER_MS, Revealer, type RevealKind } from './reveal';
 import type { SiteAuto, SiteRule } from './sites';
-import { shouldPreserveNewlines } from './x-post';
+import { isXPostText, shouldPreserveNewlines } from './x-post';
 
 /** The engine packs by the same rule, so a request the page packs is not split up again. */
 const PACK_TOKEN_LIMIT = DEFAULT_BATCHING.maxBatchTokens;
@@ -317,10 +320,17 @@ export interface PageViewState {
   skipped: number;
   /** `page` for a whole-page run, otherwise the name of the scope the session is limited to. */
   scope: string;
+  paused: boolean;
 }
 
 type LiveState = 'idle' | 'deferred' | 'queued' | 'running' | 'done';
 type LiveRole = 'page' | 'selection';
+
+interface SelectionBlockInput {
+  source: string;
+  pieces: string[];
+  breakMap: PlainTextBreakMap | null;
+}
 
 interface Live {
   id: string;
@@ -404,6 +414,8 @@ interface Live {
   /** Selection only: normalized source, its model input, and the break map. */
   plainSource?: string;
   plainBreakMap?: PlainTextBreakMap;
+  selectionBlockInputs?: SelectionBlockInput[];
+  selectionBlockTranslations?: string[];
   /** Page only: line-by-line X bodies. One entry per request piece, in part order. */
   linePieces?: { lineBreak: string }[];
   /** The request form of `source`, kept with the source it was made from. */
@@ -461,6 +473,8 @@ export interface BlockPerfEntry {
 
 type PageSelection = PageSelectionSnapshot & { range: Range | null };
 
+const selectionRangeText = new WeakMap<Range, string>();
+
 /** Capture a document selection now; later awaits must not depend on it still existing. */
 export function capturePageSelection(
   doc: Document,
@@ -506,10 +520,12 @@ function readPageSelection(doc: Document, isOwnUi: (node: Node) => boolean): Pag
       continue;
     }
     if (rangeTouchesSelectionReplace(current, range)) continue;
+    const snapshot = selection.rangeCount === 1 ? range.cloneRange() : null;
+    if (snapshot) selectionRangeText.set(snapshot, snapshot.toString());
     return {
       text,
       rect: selectionViewportRect(range, current, doc),
-      range: selection.rangeCount === 1 ? range.cloneRange() : null,
+      range: snapshot,
     };
   }
   return null;
@@ -517,6 +533,9 @@ function readPageSelection(doc: Document, isOwnUi: (node: Node) => boolean): Pag
 
 /** The frozen range still covers the text the translation was requested for. */
 function matchesSelectionSource(range: Range, source: string): boolean {
+  // Selection.toString() can insert paragraph breaks that Range.toString() does not.
+  const original = selectionRangeText.get(range);
+  if (original !== undefined) return range.toString() === original;
   const normalize = (text: string): string => text.replace(/\s+/gu, ' ').trim();
   return normalize(range.toString()) === normalize(source);
 }
@@ -607,6 +626,8 @@ export class PageSession {
     this.onKeyDown(event);
   });
   private grantPending = false;
+  /** A primed paragraph already has a job; keep far batches back until the scan catches up. */
+  private primedParagraph: Element | null = null;
   private eagerOnce = true;
   /** The first visible heading of a run has already been given its immediate solo request. */
   private visibleHeadingStarted = false;
@@ -637,7 +658,10 @@ export class PageSession {
   private detectedLanguage: string | null = null;
   private disposed = false;
   private active = false;
+  /** Tab hidden — stop scheduling until visible again. */
   private paused = false;
+  /** Reader-requested pause mid-translation. */
+  private userPaused = false;
   private pendingScans = 0;
   private initialScanComplete = false;
   private scanChain: Promise<void> = Promise.resolve();
@@ -835,6 +859,8 @@ export class PageSession {
       onAlways: () => {
         void this.rememberAlways();
       },
+      onPause: () => this.pauseTranslation(),
+      onResume: () => this.resumeTranslation(),
     });
 
     this.onVisibility = () => {
@@ -1156,11 +1182,12 @@ export class PageSession {
       lastSegmentsPerSecond: this.active ? this.heldRates.segmentsPerSecond : null,
       skipped: this.active ? this.skippedProse() : 0,
       scope: this.scopeName(),
+      paused: this.userPaused,
     };
   }
 
   async handle(
-    command: 'toggle' | 'restore' | 'bilingual' | 'selection' | 'compose',
+    command: 'toggle' | 'restore' | 'bilingual' | 'selection' | 'compose' | 'pause' | 'resume',
   ): Promise<void> {
     if (command === 'toggle' || command === 'bilingual' || command === 'selection') {
       const now = Date.now();
@@ -1189,6 +1216,55 @@ export class PageSession {
       case 'compose':
         // Handled by ComposeController in the content script, which owns the focused field.
         return;
+      case 'pause':
+        this.pauseTranslation();
+        return;
+      case 'resume':
+        this.resumeTranslation();
+        return;
+    }
+  }
+
+  pauseTranslation(): void {
+    if (
+      !this.active ||
+      this.userPaused ||
+      !this.trackedPages().some((item) => item.state === 'queued' || item.state === 'running')
+    ) {
+      return;
+    }
+    this.invalidatePaints();
+    this.userPaused = true;
+    this.overlay.hideStatus();
+    if (this.scanTimer !== null) {
+      clearTimeout(this.scanTimer);
+      this.scanTimer = null;
+    }
+    this.abortBatches((batch) => batch.owners.some((item) => item.role === 'page'), true);
+    this.noteProgressDirty();
+    this.publishState();
+    this.resolveIdle();
+  }
+
+  resumeTranslation(): void {
+    if (!this.active || !this.userPaused) return;
+    this.reconcilePausedMutations();
+    this.userPaused = false;
+    this.overlay.showStatus(this.labels.translating ?? this.labels.selectionPending);
+    this.requeueIdlePageWork();
+    void this.scanThenPump();
+    this.publishState();
+  }
+
+  private requeueIdlePageWork(): void {
+    for (const item of this.live.values()) {
+      if (item.role !== 'page' || item.state !== 'idle') continue;
+      if (item.translation.length > 0) {
+        item.state = 'done';
+        continue;
+      }
+      if (item.model?.block.isConnected === false) continue;
+      this.enqueue(item, true);
     }
   }
 
@@ -1249,7 +1325,9 @@ export class PageSession {
   }
 
   restore(): void {
+    if (this.userPaused) this.reconcilePausedMutations();
     this.revertSelectionReplacement();
+    this.userPaused = false;
     this.active = false;
     this.cancelScheduledStatePublish();
     this.cancelScheduledPerfWrite();
@@ -1334,15 +1412,36 @@ export class PageSession {
     // the same snapshot can be mapped back onto translated sentence boundaries.
     const source = plainTextSelectionSource(text, mode);
     if (source.length === 0) return;
+    const blocks =
+      this.prefs.selectionReplace && !this.active && range && matchesSelectionSource(range, source)
+        ? selectionBlocks(this.doc, range)
+        : [];
+    const blockInputs =
+      blocks.length > 1
+        ? blocks.map(({ source }) => {
+            const { engineText, breakMap } = plainTextTranslationInput(
+              plainTextSelectionSource(source, mode),
+              mode,
+            );
+            const pieces = chunkPlainTextForTranslation(engineText);
+            return { source, pieces: pieces.length > 1 ? pieces : [engineText], breakMap };
+          })
+        : undefined;
     this.navigating = false;
     this.hideHoverOriginal();
     const anchor = rect ?? new DOMRect(16, 16, 0, 0);
     const current = this.selection;
     if (
       current?.plainSource === source &&
+      current.selectionBlockInputs?.length === blockInputs?.length &&
+      (blockInputs?.every(
+        (block, index) => block.source === current.selectionBlockInputs?.[index]?.source,
+      ) ??
+        true) &&
       (current.state === 'queued' || current.state === 'running' || current.state === 'done')
     ) {
       current.rect = anchor;
+      current.range = range ?? null;
       if (reveal) this.revealSelection();
       return;
     }
@@ -1350,12 +1449,14 @@ export class PageSession {
     this.queue.remove((item) => item.role === 'selection' && item.state !== 'running');
     const { engineText, breakMap } = plainTextTranslationInput(source, mode);
     const next = this.createSelection(source, engineText, breakMap, anchor, range ?? null);
+    if (blockInputs) next.selectionBlockInputs = blockInputs;
     this.supersedeSelection(next);
     this.revertSelectionReplacement();
     if (reveal) {
       this.selectionShown = true;
       this.overlay.hideSelectionIcon();
-      this.overlay.showSelection(anchor, '', null, true, this.prefs.targetLanguage);
+      if (blockInputs) this.overlay.hideSelection();
+      else this.overlay.showSelection(anchor, '', null, true, this.prefs.targetLanguage);
     } else if (this.selectionShown) {
       this.selectionShown = false;
       this.overlay.hideSelection();
@@ -1477,6 +1578,7 @@ export class PageSession {
     if (!item?.rect) return;
     this.selectionShown = true;
     this.overlay.hideSelectionIcon();
+    if (item.selectionBlockInputs && item.state !== 'done') return;
     const ready =
       item.state === 'done' ? item.translation : partialText(item, this.prefs.targetLanguage);
     const text = stripPlaceholderTokensNotInSource(ready, item.source);
@@ -1515,8 +1617,20 @@ export class PageSession {
     // Translated blocks already own their DOM; the popup keeps the span out of them.
     if (this.active) return false;
     const range = item.range;
-    if (!range || !matchesSelectionSource(range, item.source)) return false;
-    const undo = replaceRangeText(this.doc, range, text);
+    if (!range || !matchesSelectionSource(range, item.plainSource ?? item.source)) return false;
+    const translations = item.selectionBlockTranslations;
+    let undo: (() => void) | null;
+    if (translations) {
+      const blocks = selectionBlocks(this.doc, range);
+      if (
+        blocks.some((block, index) => block.source !== item.selectionBlockInputs?.[index]?.source)
+      ) {
+        return false;
+      }
+      undo = replaceSelectionBlocks(this.doc, blocks, translations);
+    } else {
+      undo = replaceRangeText(this.doc, range, text);
+    }
     if (!undo) return false;
     this.selectionRestore = undo;
     this.selectionShown = false;
@@ -1676,7 +1790,13 @@ export class PageSession {
 
   private requestScan(): Promise<void> {
     this.pendingScans += 1;
-    const run = this.scanChain.then(() => this.scanRoot());
+    const run = this.scanChain.then(async () => {
+      try {
+        await this.scanRoot();
+      } finally {
+        this.primedParagraph = null;
+      }
+    });
     this.scanChain = run.then(
       () => undefined,
       () => undefined,
@@ -1700,10 +1820,61 @@ export class PageSession {
     });
   }
 
+  /**
+   * A deep link can start hundreds of paragraphs down. Hit-test the reading column
+   * once, before building earlier segments. The hit is only a hint: keep every normal
+   * exclusion, language, batching and cancellation check, and never guess the previous
+   * paragraph for context-sensitive requests. A miss simply uses document order.
+   */
+  private primeScrolledParagraph(): void {
+    const view = this.doc.defaultView;
+    if (
+      this.scope ||
+      !view ||
+      view.scrollY < view.innerHeight ||
+      this.prefs.context ||
+      this.liveByBlock.size !== 0 ||
+      !this.eagerOnce ||
+      this.paused
+    )
+      return;
+
+    let paragraph: Element | null;
+    try {
+      paragraph = this.findScrolledParagraph(view);
+    } catch {
+      // A hit test is optional. A page can shadow DOM methods with named elements.
+      return;
+    }
+    if (!paragraph) return;
+    this.addBlock(paragraph, 0);
+    if (this.liveByBlock.has(paragraph)) {
+      this.primedParagraph = paragraph;
+      this.pump();
+    }
+  }
+
+  private findScrolledParagraph(view: Window): Element | null {
+    const x = view.innerWidth / 2;
+    for (let step = 1; step <= 8; step += 1) {
+      const hit = this.doc.elementFromPoint(x, (view.innerHeight * step) / 10);
+      const paragraph = hit?.closest('p');
+      if (!paragraph || !isBodyProse(paragraph)) continue;
+      if (!isIndependentParagraph(this.doc, paragraph, this.prefs.githubCodeCommentsOnly))
+        return null;
+      return bandForRect(paragraph.getBoundingClientRect(), view.innerHeight) === 'visible'
+        ? paragraph
+        : null;
+    }
+    return null;
+  }
+
   private async scanRoot(): Promise<void> {
     if (this.disposed || !this.active || this.navigating) return;
     const signal = this.pageController?.signal;
     const githubCodeCommentsOnly = this.prefs.githubCodeCommentsOnly;
+    this.primeScrolledParagraph();
+    if (signal?.aborted) return;
     const documents = collectDocuments(this.doc);
     const roots: (Document | ShadowRoot)[] = [];
     for (const document of documents) {
@@ -1718,6 +1889,12 @@ export class PageSession {
       for (const [block, scopeRoot] of this.blocksIn(root, githubCodeCommentsOnly, rowCache)) {
         if (this.disposed || !this.active || this.navigating) return;
         const pageTextWritesBefore = this.pageTextWrites;
+        if (block === this.primedParagraph) {
+          // Restore the real index for later visibility changes and retranslations.
+          const primed = this.liveByBlock.get(block);
+          if (primed) primed.index = index;
+          this.primedParagraph = null;
+        }
         this.addBlock(block, index, scopeRoot, rowCache);
         index += 1;
         if (index % SLICE_SIZE === 0) {
@@ -1868,6 +2045,7 @@ export class PageSession {
     this.markPerfDirty();
     this.liveByBlock.set(block, item);
     this.observeBlock(block);
+    if (this.userPaused) return;
     this.enqueue(item);
   }
 
@@ -2161,7 +2339,11 @@ export class PageSession {
       return false;
     }
 
-    if (leader.state === 'done' && this.adoptFinishedCoalesced(item, leader, key)) {
+    if (
+      !this.userPaused &&
+      leader.state === 'done' &&
+      this.adoptFinishedCoalesced(item, leader, key)
+    ) {
       return true;
     }
     if (leader.state === 'running' && this.joinRunningCoalesced(item, leader)) {
@@ -2219,6 +2401,7 @@ export class PageSession {
 
   private hasVisibleProse(): boolean {
     for (const item of this.live.values()) {
+      if (item.model?.block === this.primedParagraph) continue;
       if (item.role === 'page' && item.kind === 'prose' && item.band === 'visible') return true;
     }
     return false;
@@ -2278,6 +2461,10 @@ export class PageSession {
     if (this.paused) return;
 
     this.startQueuedSelection();
+    if (this.userPaused) {
+      this.resolveIdle();
+      return;
+    }
 
     const concurrency = translationConcurrencyFor(
       this.prefs.tier,
@@ -2288,6 +2475,10 @@ export class PageSession {
       const next = this.queue.peek();
       if (!next) break;
       if (this.selectionBusy() && next.value.role !== 'selection') break;
+      // A cached lead may finish before the next visible paragraph was even collected.
+      // Do not fill every slot with the already-scanned, off-screen prefix in the meantime.
+      if (this.primedParagraph && next.value.role === 'page' && next.value.band !== 'visible')
+        break;
       const batch = this.takeBatch();
       if (batch.length === 0) break;
       const priority = Math.min(...batch.map((item) => this.priorityOf(item)));
@@ -2971,7 +3162,30 @@ export class PageSession {
     if (item.role === 'page' && !this.active) return;
     const parts = partsWithSourceForEmpty(item);
     let translated: string;
-    if (item.linePieces && parts.length > 0) {
+    if (item.selectionBlockInputs) {
+      let offset = 0;
+      const translations = item.selectionBlockInputs.map(({ pieces, breakMap }) => {
+        const answers = parts
+          .slice(offset, offset + pieces.length)
+          .map((part, index) => (item.partError[offset + index] ? '' : part.trim()));
+        offset += pieces.length;
+        if (!answers.some(Boolean)) return '';
+        const text = joinTranslatedSentences(
+          answers.map((answer, index) => answer || pieces[index]!),
+          this.prefs.targetLanguage,
+        );
+        return breakMap
+          ? applyPlainTextLineBreaks(
+              breakMap.modelText,
+              text,
+              breakMap,
+              this.prefs.plainTextLineBreaks ?? 'none',
+            )
+          : text;
+      });
+      item.selectionBlockTranslations = translations.map((text) => stripPlaceholderTokens(text));
+      translated = translations.filter(Boolean).join('\n\n');
+    } else if (item.linePieces && parts.length > 0) {
       // One request per source line: put the original breaks back rather than gluing
       // the answers into one paragraph. Blank lines live in `lineBreak`, not in a part.
       translated = joinLinePieces(item, parts);
@@ -2982,7 +3196,7 @@ export class PageSession {
       );
       translated = joined.length > 0 ? joined : parts.join('');
     }
-    if (item.role === 'selection' && item.plainBreakMap) {
+    if (item.role === 'selection' && item.plainBreakMap && !item.selectionBlockInputs) {
       translated = applyPlainTextLineBreaks(
         item.plainBreakMap.modelText,
         translated,
@@ -2999,7 +3213,9 @@ export class PageSession {
     item.translation = markup;
     item.state = 'done';
     if (item.translation.trim().length > 0) this.paint(item, false);
-    else item.model?.block.removeAttribute('data-sakutto-pending');
+    else if (item.selectionBlockInputs && item === this.selection && this.selectionShown) {
+      this.revealSelection();
+    } else item.model?.block.removeAttribute('data-sakutto-pending');
     // Whatever was or was not painted, the block is no longer filling in.
     if (item.model) this.revealer.release(item.model.block);
     this.noteTiming(item);
@@ -3167,6 +3383,7 @@ export class PageSession {
       if (item !== this.selection || !item.rect) return;
       // Prefetch completes without revealing the popup; only an explicit selection replaces.
       if (!this.selectionShown) return;
+      if (partial && item.selectionBlockInputs) return;
       if (!partial && this.prefs.selectionReplace) {
         if (this.replaceSelectionInPlace(item, stripPlaceholderTokens(text))) return;
       }
@@ -3705,6 +3922,9 @@ export class PageSession {
       model.block.setAttribute('data-sakutto-id', item.id);
       if (item.engine) model.block.setAttribute('data-sakutto-engine', item.engine);
 
+      if (bilingual) restoreBlockLanguage(model.block);
+      else setBlockLanguage(model.block, this.prefs.targetLanguage);
+
       if (bilingual) {
         // A pre-wrap body is translated one source line per request. Keep each answer
         // on its own line while the rest are still decoding, including sentence-mode
@@ -3838,6 +4058,7 @@ export class PageSession {
     if (!model) return;
     this.editDom(() => {
       removeTranslationUi(model.block);
+      restoreBlockLanguage(model.block);
       for (const node of item.created) node.remove();
       item.created.length = 0;
       for (const slot of allSlots(model)) {
@@ -3912,12 +4133,15 @@ export class PageSession {
           item.state = 'done';
           continue;
         }
+        if (this.userPaused && item.state !== 'running') continue;
         item.state = 'idle';
-        // A block the session no longer tracks has nothing left to translate.
-        if (requeue && this.active && !this.navigating && this.live.get(item.id) === item) {
-          // Pieces that already finished stay, so the restarted request asks only for the rest
-          // instead of sending text the engine has already translated. Their shown text stays
-          // with them; no mark or stale flush of the interrupted pieces may block the rest.
+        if (
+          requeue &&
+          !this.userPaused &&
+          this.active &&
+          !this.navigating &&
+          this.live.get(item.id) === item
+        ) {
           this.keepFinalShownParts(item);
           item.partText = item.partText.map((text, index) =>
             item.partFinal[index] === true ? text : '',
@@ -3926,16 +4150,19 @@ export class PageSession {
           this.enqueue(item);
           continue;
         }
-        // Every piece is requested again. No mark from the interrupted attempt may block the
-        // replacement partials, and no stale flush may fire later.
         item.partText = [];
         item.partFinal = [];
         item.partError = [];
         delete item.partOutput;
         if (batch.streaming) this.restorePaintedSource(item);
         this.keepFinalShownParts(item);
-        if (this.navigating && item.model) this.revealer.forget(item.model.block);
+        if ((this.navigating || this.userPaused) && item.model) {
+          this.revealer.forget(item.model.block);
+        }
         item.model?.block.removeAttribute('data-sakutto-pending');
+        if (requeue && this.active && !this.navigating && this.live.get(item.id) === item) {
+          this.enqueue(item);
+        }
       }
     }
     if (released) this.pump();
@@ -3968,6 +4195,7 @@ export class PageSession {
     const model = item.model;
     if (!model) return;
     this.editDom(() => {
+      restoreBlockLanguage(model.block);
       for (const slot of allSlots(model)) {
         const painted = this.expected.get(slot.node);
         const current = slot.node.nodeValue ?? '';
@@ -4122,13 +4350,17 @@ export class PageSession {
     if (this.serverFault && this.labels.engineFailed && view.pending === 0) {
       return this.labels.engineFailed;
     }
-    const base =
-      view.pending > 0
+    const base = this.userPaused
+      ? (this.labels.barPaused?.(wholeBlocks(view), view.total) ??
+        this.labels.barProgress(wholeBlocks(view), view.total))
+      : view.pending > 0
         ? this.labels.barProgress(wholeBlocks(view), view.total)
         : view.skipped > 0
           ? this.labels.barPartial(view.skipped)
           : this.labels.barDone;
-    if (view.tokensPerSecond === null || view.segmentsPerSecond === null) return base;
+    if (this.userPaused || view.tokensPerSecond === null || view.segmentsPerSecond === null) {
+      return base;
+    }
     return `${base} · ${this.labels.barRate(formatRate(view.tokensPerSecond), formatRate(view.segmentsPerSecond))}`;
   }
 
@@ -4318,6 +4550,7 @@ export class PageSession {
     }
     const view = this.state();
     this.progressDirty = false;
+    if (this.userPaused) this.overlay.hideStatus();
     // `translated` is what the popup and the e2e suite read, so it may only appear when
     // the page really is translated. Leftover source prose keeps the page `partial`.
     const scanPending =
@@ -4328,11 +4561,13 @@ export class PageSession {
     // The final payload must be complete before the translated marker becomes visible to
     // a bench or an e2e reader. Intermediate snapshots stay on the coalesced path above.
     if (finished) this.writePerf(true);
-    root.dataset.sakuttoState = finished
-      ? view.skipped > 0
-        ? 'partial'
-        : 'translated'
-      : 'translating';
+    root.dataset.sakuttoState = this.userPaused
+      ? 'paused'
+      : finished
+        ? view.skipped > 0
+          ? 'partial'
+          : 'translated'
+        : 'translating';
     root.dataset.sakuttoProgress = `${String(wholeBlocks(view))}/${String(view.total)}`;
     if (view.tokensPerSecond !== null && view.segmentsPerSecond !== null) {
       root.dataset.sakuttoRate = `${formatRate(view.tokensPerSecond)} tok/s, ${formatRate(view.segmentsPerSecond)} seg/s`;
@@ -4391,13 +4626,28 @@ export class PageSession {
       this.overlay.hideBar();
       return;
     }
-    this.overlay.showBar({
+    const canPause = !finished && !this.userPaused && view.pending > 0 && !this.modelMissingFault;
+    const canResume = this.userPaused;
+    const barView = {
       text: this.barText(view),
       original: this.labels.barOriginal,
       always: view.auto === 'always' ? this.labels.barAlwaysOn : this.labels.barAlways,
       alwaysEnabled: view.auto !== 'always',
       closable: !required,
-    });
+    };
+    if (canPause && this.labels.barPause) {
+      this.overlay.showBar({
+        ...barView,
+        pauseResume: { mode: 'pause', label: this.labels.barPause },
+      });
+    } else if (canResume && this.labels.barResume) {
+      this.overlay.showBar({
+        ...barView,
+        pauseResume: { mode: 'resume', label: this.labels.barResume },
+      });
+    } else {
+      this.overlay.showBar(barView);
+    }
   }
 
   private showHover(event: Event): void {
@@ -4507,9 +4757,26 @@ export class PageSession {
     return false;
   }
 
+  private reconcilePausedMutations(): void {
+    for (const observer of this.observedRoots.values()) {
+      this.onMutations(observer.takeRecords());
+    }
+  }
+
   private onMutations(records: MutationRecord[]): void {
-    if (!this.active) return;
-    if (this.applying > 0) {
+    const structural: MutationRecord[] = [];
+    for (const record of records) {
+      if (record.type === 'attributes') {
+        if (record.attributeName === 'lang' && record.target instanceof Element) {
+          noteLanguageMutation(record.target);
+        }
+        continue;
+      }
+      structural.push(record);
+    }
+    records = structural;
+    if (records.length === 0 || !this.active) return;
+    if (this.applying > 0 && !this.userPaused) {
       // An X detail page can mount a lazy reply in the same tick our own paint writes the
       // main tweet's translation. Those mutation records reach us while `applying` is set,
       // so editing here would write over a half-finished segment. Queue a scan instead of
@@ -4557,20 +4824,28 @@ export class PageSession {
         const block = this.blockOf(node);
         if (block && this.liveByBlock.has(block)) stale.add(block);
       }
+      const targetBlock = this.userPaused ? this.blockOf(record.target) : null;
+      const targetModel = targetBlock ? this.liveByBlock.get(targetBlock)?.model : undefined;
       for (const node of record.removedNodes) {
-        if (this.isOwnNode(node)) continue;
+        const removedSource =
+          targetModel &&
+          !targetModel.block.contains(node) &&
+          allSlots(targetModel).some((slot) => slot.node === node);
+        if (!removedSource && this.isOwnNode(node)) continue;
         external = true;
         if (node instanceof Element && this.liveByBlock.has(node)) removed += 1;
+        if (targetBlock) stale.add(targetBlock);
       }
     }
 
     if (!external) return;
-    if (removed > 0 && this.liveByBlock.size > 0 && removed * 2 >= this.liveByBlock.size) {
+    if (!this.userPaused && removed > 0 && removed * 2 >= this.liveByBlock.size) {
       this.abortRunning(true);
     }
     this.forgetDisconnected();
     for (const block of stale) this.refreshBlock(block);
-    this.scheduleScan();
+    if (this.userPaused) this.publishState('progress');
+    else this.scheduleScan();
   }
 
   private isExpectedText(node: Node): boolean {
@@ -4659,9 +4934,6 @@ export class PageSession {
         this.adoptModel(existing, model);
         return;
       }
-      // The text the block reads now differs from the one the request is translating. While
-      // the page kept the nodes, that is our own partial replace paint unless the page rewrote
-      // a slot in place; a swap is handled here and anything else once the request finishes.
       if (!rebuilt && !this.pageRewroteText(existing)) return;
       if (this.noteBlockChurn(block, existing)) return;
       // X swapped this tweet's text while its request was in flight — show-more expanded
@@ -4675,12 +4947,13 @@ export class PageSession {
       this.pump();
       return;
     }
-    // Put back what this session wrote into nodes the page kept, so the block reads as the
-    // page's own text. Otherwise a page that adds to a translated block (X's "Show more"
-    // appends the rest of a post) would send the old translation in as new source text.
+    const pageEditedWhilePaused =
+      this.userPaused &&
+      existing.state === 'done' &&
+      (this.wasRebuilt(existing, block) || this.pageRewroteText(existing));
     this.unpaint(existing, block);
     const model = buildSegment(block, this.prefs.githubCodeCommentsOnly);
-    if (model && model.source === existing.source) {
+    if (model && model.source === existing.source && !pageEditedWhilePaused) {
       if (!existing.scopeRoot) {
         if (existing.reverted) return;
         if (existing.state === 'done' && existing.translation.trim().length > 0) {
@@ -4710,10 +4983,6 @@ export class PageSession {
         }
         return;
       }
-      // The page's text did not change: the translation still applies. React can replace
-      // the children while keeping this block mounted; rebind the live segment to those new
-      // nodes, then put back the cached output the reconciliation removed. A later scan
-      // would skip this already-known block and leave the source text bare.
       this.adoptModel(existing, model);
       return;
     }
@@ -4902,6 +5171,7 @@ export class PageSession {
       this.shown.delete(block);
       this.editDom(() => {
         removeTranslationUi(block);
+        restoreBlockLanguage(block);
         block.removeAttribute('data-sakutto-pending');
         block.removeAttribute('data-sakutto-engine');
         block.removeAttribute('data-sakutto-id');
@@ -4931,7 +5201,7 @@ export class PageSession {
   }
 
   private scheduleScan(): void {
-    if (this.disposed || this.scanTimer !== null) return;
+    if (this.disposed || this.scanTimer !== null || this.userPaused) return;
     this.scanTimer = setTimeout(() => {
       this.scanTimer = null;
       if (this.disposed) return;
@@ -4982,7 +5252,13 @@ export class PageSession {
       if (this.observedRoots.has(root)) continue;
       try {
         const observer = new MutationObserver((records) => this.onMutations(records));
-        observer.observe(root, { childList: true, subtree: true, characterData: true });
+        observer.observe(root, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+          attributes: true,
+          attributeFilter: ['lang'],
+        });
         this.observedRoots.set(root, observer);
       } catch {
         // Documents without MutationObserver still translate the tree captured at start.
@@ -5021,7 +5297,9 @@ export class PageSession {
 
   private keepsOriginalVisible(item: Live): boolean {
     const block = item.model?.block;
-    return item.kind === 'prose' && !item.heading && block !== undefined && isBodyCopy(block);
+    if (block === undefined || item.heading || !isBodyCopy(block)) return false;
+    // A short X post ranks with the UI in the queue, but it is still copy the reader reads.
+    return item.kind === 'prose' || isXPostText(block);
   }
 
   private bindPointerRoot(root: Document | ShadowRoot): void {
@@ -5379,6 +5657,11 @@ function wirePiece(item: Live, index: number, final: boolean): WirePiece {
 }
 
 function expandSource(item: Live): { id: string; text: string }[] {
+  if (item.selectionBlockInputs) {
+    return item.selectionBlockInputs
+      .flatMap((block) => block.pieces)
+      .map((text, index) => ({ id: `${item.id}#${String(index)}`, text }));
+  }
   const source = item.flatten
     ? stripPlaceholderTokens(item.source)
     : (wireOf(item)?.text ?? item.source);

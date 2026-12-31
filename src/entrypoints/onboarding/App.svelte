@@ -552,23 +552,47 @@
 
     phase = 'downloading';
     pollGeneration += 1;
+    const generation = pollGeneration;
+    startingGeneration = generation;
     pollFailures = 0;
     lastProgressAt = Date.now();
-    const [plamoStarted, ocrStarted] = await Promise.all([
-      alreadyReady ? Promise.resolve(true) : requestModelDownload(DEFAULT_MODEL_ID),
-      ocrReady ? Promise.resolve(true) : requestOcrDownload(ocrTier),
-    ]);
+    let plamoStarted: boolean;
+    let ocrStarted: boolean;
+    try {
+      [plamoStarted, ocrStarted] = await Promise.all([
+        alreadyReady ? Promise.resolve(true) : requestModelDownload(DEFAULT_MODEL_ID),
+        ocrReady ? Promise.resolve(true) : requestOcrDownload(ocrTier),
+      ]);
+    } finally {
+      if (startingGeneration === generation) startingGeneration = null;
+    }
+    if (pollGeneration !== generation) {
+      if (currentPhase() === 'paused') {
+        await Promise.all([requestModelCancel(DEFAULT_MODEL_ID), requestOcrCancel(ocrTier)]);
+      }
+      return;
+    }
+    lastProgressAt = Date.now();
     if (!plamoStarted || !ocrStarted) phase = 'error';
   }
 
   let lastProgressAt = 0;
   let pollInFlight = false;
   let pollGeneration = 0;
+  let startingGeneration: number | null = null;
   let pollFailures = 0;
   let disposed = false;
 
+  function currentPhase(): Phase {
+    return phase;
+  }
+
+  function isDownloadStarting(): boolean {
+    return startingGeneration === pollGeneration;
+  }
+
   async function syncDownloadStatus(force = false): Promise<void> {
-    if (disposed || pollInFlight || phase !== 'downloading') return;
+    if (disposed || pollInFlight || isDownloadStarting() || phase !== 'downloading') return;
     if (
       !force &&
       !shouldPollOnboardingProgress({
@@ -576,6 +600,7 @@
         now: Date.now(),
         lastProgressAt,
         inFlight: pollInFlight,
+        starting: isDownloadStarting(),
         failures: pollFailures,
       })
     ) {
@@ -660,7 +685,14 @@
   onMount(() => {
     disposed = false;
     const onMessage = (message: unknown) => {
+      if (disposed) return;
       if (isOcrProgressMessage(message)) {
+        if (
+          phase === 'downloading' &&
+          (message.status.state === 'absent' || message.status.state === 'partial')
+        ) {
+          return;
+        }
         applyOcrStatus(message.status);
         return;
       }

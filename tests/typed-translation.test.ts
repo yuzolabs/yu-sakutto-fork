@@ -33,6 +33,7 @@ describe('typed translation direction', () => {
   it('never guesses the source language', () => {
     for (const target of ['ja', 'en', 'zh-hans', 'de'] as const) {
       expect(planTypedTranslation(target).sourceLanguage).toBeNull();
+      expect(planTypedTranslation(target, 'こんにちは').sourceLanguage).toBeNull();
     }
   });
 
@@ -47,6 +48,77 @@ describe('typed translation direction', () => {
     const plan = planTypedTranslation('de');
     expect(plan.targetLanguage).toBe('de');
     expect(plan.other).toBe('ja');
+  });
+});
+
+describe('typed automatic direction', () => {
+  it.each([
+    'こんにちは',
+    'ありがとうございます。明日の会議は10時からです。',
+    'カタカナ',
+    '東京都',
+    '了解',
+    'ReactのuseEffectについて教えて',
+    'useEffectとuseStateの違い',
+    'Docker ComposeでNginxとPostgreSQLを起動',
+    'iPhoneの設定',
+    '「the」の使い方を教えて',
+  ])('sends Japanese input to English with a Japanese target: %s', (text) => {
+    const plan = planTypedTranslation('ja', text);
+    expect(plan.targetLanguage).toBe('en');
+    expect(plan.other).toBe('ja');
+  });
+
+  it.each([
+    'Hello',
+    'See you tomorrow.',
+    'The word こんにちは means hello.',
+    'By the Edo period, 大坂 was the city.',
+    '안녕하세요',
+    '我们明天见面吧',
+    '今天天气很好，我们去公园散步。',
+    'Guten Morgen, wir treffen uns morgen.',
+    '12345 !?',
+    '',
+  ])('keeps a Japanese target for other input: %s', (text) => {
+    expect(planTypedTranslation('ja', text).targetLanguage).toBe('ja');
+  });
+
+  it('sends English input to Japanese with an English target', () => {
+    for (const text of ['Hello', 'What time is the meeting?', 'The word こんにちは means hello.']) {
+      expect(planTypedTranslation('en', text).targetLanguage).toBe('ja');
+    }
+    expect(planTypedTranslation('en', 'こんにちは').targetLanguage).toBe('en');
+  });
+
+  it('keeps an English target for other Latin languages', () => {
+    for (const text of [
+      'Guten Morgen, wir treffen uns morgen.',
+      'Bonjour, je suis là.',
+      'Hola, gracias por todo.',
+      'Tôi không biết',
+    ]) {
+      expect(planTypedTranslation('en', text).targetLanguage).toBe('en');
+    }
+  });
+
+  it('flips input already in another target language to Japanese', () => {
+    expect(planTypedTranslation('ko', '안녕하세요').targetLanguage).toBe('ja');
+    expect(planTypedTranslation('zh-hans', '我们明天见面吧').targetLanguage).toBe('ja');
+    expect(planTypedTranslation('ko', 'こんにちは').targetLanguage).toBe('ko');
+  });
+
+  it('keeps Easy Japanese for Japanese input', () => {
+    expect(planTypedTranslation('ja-easy', 'こんにちは').targetLanguage).toBe('ja-easy');
+  });
+
+  it('keeps a target picked for this text', () => {
+    expect(planTypedTranslation('ja', 'こんにちは', 'ja').targetLanguage).toBe('ja');
+    expect(planTypedTranslation('de', 'こんにちは', 'de').targetLanguage).toBe('de');
+  });
+
+  it('swaps back to the detected language', () => {
+    expect(planTypedTranslation('de', 'See you tomorrow.').other).toBe('en');
   });
 });
 

@@ -1,4 +1,5 @@
 import { canonicalChromeLanguage, canonicalLanguage, isPlamoOnlyTarget } from '@/shared/languages';
+import { declaredLanguage } from './block-lang';
 import { buildSegment } from './segment';
 
 export function canonicalPageLanguage(tag: string | null | undefined): string | null {
@@ -108,14 +109,14 @@ function ancestorLanguage(block: Element, scope?: Element): string | null {
   const ancestor = block.parentElement?.closest('[lang]');
   if (!ancestor || ancestor === root) return null;
   if (scope && !scope.contains(ancestor)) return null;
-  return canonicalPageLanguage(ancestor.getAttribute('lang'));
+  return canonicalPageLanguage(declaredLanguage(ancestor));
 }
 
 /** Whether the language declared for this block is Japanese, in the same precedence order. */
 function declaresJapanese(block: Element, fallback: string | null, scope?: Element): boolean {
   const root = block.ownerDocument.documentElement;
   if (block.hasAttribute('lang') && block !== root) {
-    const own = canonicalPageLanguage(block.getAttribute('lang'));
+    const own = canonicalPageLanguage(declaredLanguage(block));
     if (own) return own === 'ja';
   }
 
@@ -142,7 +143,7 @@ export function languageOf(
 ): string | null {
   const root = block.ownerDocument.documentElement;
   if (block.hasAttribute('lang') && block !== root) {
-    const own = canonicalPageLanguage(block.getAttribute('lang'));
+    const own = canonicalPageLanguage(declaredLanguage(block));
     if (own) return own;
   }
 

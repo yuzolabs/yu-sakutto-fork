@@ -38,6 +38,9 @@ function overlayLabels(): OverlayLabels {
     engineFailed: t('localServerFailed'),
     folderPermission: t('modelFolderPermissionPage'),
     barAlwaysOn: t('pageAlwaysOn'),
+    barPause: t('pagePauseTranslation'),
+    barResume: t('pageResumeTranslation'),
+    barPaused: (done, total) => t('pagePausedProgress', [String(done), String(total)]),
   };
 }
 

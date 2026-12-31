@@ -17,6 +17,14 @@ export interface ImageCaptureRequest {
   rect: ImageCaptureRect | null;
 }
 
+export interface ImageRegionStartRequest {
+  type: 'image:region-start';
+}
+
+export function isImageRegionStartRequest(value: unknown): value is ImageRegionStartRequest {
+  return isRecord(value) && value.type === 'image:region-start';
+}
+
 export function isImageTranslateRequest(value: unknown): value is ImageTranslateRequest {
   return (
     isRecord(value) &&

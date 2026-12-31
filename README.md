@@ -80,7 +80,7 @@ For PLaMo's 53 languages, every translated line comes from PLaMo. On Chrome, Chr
   <tr>
     <td colspan="2" valign="top">
       <h3>Scanned PDF and image OCR</h3>
-      <p>PP-OCRv6 recognizes horizontal and vertical Japanese and English on your device. The on-device OCR engine is <a href="https://github.com/jammaru/WarpOCR">WarpOCR</a>. Right-click an image and choose <strong>Translate image with Sakutto</strong> to see its translation and recognized source text in a panel. Cross-origin images use canvas/CORS when possible, with a visible-tab capture fallback granted by that click — no new image-host permission. Settings offers a fast standard OCR bundle (22.9 MB) and a larger high-accuracy bundle (138.6 MB), with resumable downloads and per-tier deletion.</p>
+      <p>PP-OCRv6 recognizes horizontal and vertical Japanese and English on your device. The on-device OCR engine is <a href="https://github.com/jammaru/WarpOCR">WarpOCR</a>. Right-click an image and choose <strong>Translate image with Sakutto</strong> to see its translation and recognized source text in a panel. Cross-origin images use canvas/CORS when possible, with a visible-tab capture fallback granted by that click — no new image-host permission. Settings offers a fast standard OCR bundle (22.9 MB) and a larger high-accuracy bundle (138.6 MB), with resumable downloads and per-tier deletion. To translate text that is not an image element (a canvas, a video frame, a game), choose <strong>Translate screen area</strong> in the popup or <strong>Translate a screen area</strong> in the page’s right-click menu and drag over the text; Esc or right-click cancels. It reads a capture of the visible tab. A shortcut can be assigned in the browser’s shortcut editor (none is set by default).</p>
     </td>
   </tr>
   <tr>
@@ -224,14 +224,14 @@ The model file is not bundled. You can remove it and clear the translation cache
 
 ## Permissions
 
-| Permission         | Why it is requested                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------ |
-| `storage`          | Saves the target language, reading style, glossary, and other settings.              |
-| `unlimitedStorage` | Keeps the downloaded model and the translation cache on the device.                  |
-| `offscreen`        | Runs the translation runtime in a document whose workers outlive the service worker. |
-| `activeTab`        | Reads the current page after you open the popup or use a command.                    |
-| `scripting`        | Injects the content script into the active tab after you ask for a translation.      |
-| `contextMenus`     | Adds page, selection, image, and PDF translation to the right-click menu.            |
+| Permission         | Why it is requested                                                                    |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| `storage`          | Saves the target language, reading style, glossary, and other settings.                |
+| `unlimitedStorage` | Keeps the downloaded model and the translation cache on the device.                    |
+| `offscreen`        | Runs the translation runtime in a document whose workers outlive the service worker.   |
+| `activeTab`        | Reads the current page after you open the popup or use a command.                      |
+| `scripting`        | Injects the content script into the active tab after you ask for a translation.        |
+| `contextMenus`     | Adds page, selection, image, screen-area, and PDF translation to the right-click menu. |
 
 The release package asks for no install-time host permissions. Optional host permissions (`https://*/*` and `http://*/*`) are requested only when you turn on automatic translation for a site, enable video captions, add a custom caption site, enable the Gmail/Outlook mail banner, or enable X post translation (which requests `https://x.com/*` only). Nothing is granted for every site at install time. The PDF reader adds no permission: it reads the file from the origin the `activeTab` grant already covers. A PDF on a GitHub preview page may need the optional all-sites grant because GitHub redirects the file to its download host. Access to a local server is also optional.
 

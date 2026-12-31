@@ -37,7 +37,7 @@ import {
 } from '@/shared/folder-grant-messages';
 import { readFolderGrantPending } from '@/shared/folder-grant-pending';
 import { syncCaptionCustomContentScripts } from '@/captions/register-custom';
-import { deleteStoredPdf } from '@/background/pdf-store';
+import { deleteStoredPdf, sweepStoredPdfs } from '@/background/pdf-store';
 import { openStoredPdf } from '@/background/pdf-actions';
 import {
   isPdfForgetRequest,
@@ -123,8 +123,11 @@ function isFolderGrantSurfaceSender(sender: {
   url?: string | undefined;
 }): boolean {
   if (sender.id !== browser.runtime.id || typeof sender.url !== 'string') return false;
-  const path = sender.url.split(/[?#]/)[0] ?? '';
-  return path.endsWith('/folder-enable.html') || path.endsWith('/popup.html');
+  const page = sender.url.split(/[?#]/)[0];
+  return (
+    page === browser.runtime.getURL('/folder-enable.html') ||
+    page === browser.runtime.getURL('/popup.html')
+  );
 }
 
 const contentLoadGeneration =
@@ -375,6 +378,8 @@ export default defineBackground(() => {
   // when they are used.
   void syncSource().catch(() => undefined);
   void recordCommandAssignments().catch(() => undefined);
+  // A reader closed by a crash or a browser quit never sends `pdf:forget`.
+  void sweepStoredPdfs();
   browser.runtime.onStartup.addListener(() => {
     void syncSource()
       .then(() => warmStoredModel())
@@ -382,6 +387,7 @@ export default defineBackground(() => {
     void recordCommandAssignments().catch(() => undefined);
     void syncMailContentScripts();
     void syncAllSitesContentScripts();
+    void sweepStoredPdfs();
   });
 
   browser.runtime.onMessage.addListener((message, sender, sendResponse) => {

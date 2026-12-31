@@ -303,10 +303,10 @@
     "message": "Zeigt in der Ersatzansicht beim Überfahren eines übersetzten Absatzes den Originaltext an. Ausgeblendet bleibt der Tooltip beim Lesen verborgen; die zweisprachige Ansicht bleibt unverändert."
   },
   "selectionReplaceLabel": {
-    "message": "Übersetzung der Auswahl an Ort und Stelle anzeigen"
+    "message": "Markierten Text direkt durch die Übersetzung ersetzen"
   },
   "selectionReplaceHelp": {
-    "message": "Ersetzt den markierten Text durch die Übersetzung, statt das Popup zu öffnen. Ein Klick woanders stellt das Original wieder her."
+    "message": "Markieren Sie Text und klicken Sie auf die eingeblendete Übersetzungsschaltfläche, wählen Sie im Rechtsklickmenü „Ausgewählten Text übersetzen“ oder verwenden Sie das Tastenkürzel. Die Übersetzung ersetzt den Text direkt auf der Seite statt in einem Pop-up, auch über Links und mehrere Absätze hinweg. Ein Klick an eine andere Stelle oder die Esc-Taste stellt den Originaltext wieder her."
   },
   "close": {
     "message": "Schließen"
@@ -1982,5 +1982,37 @@
   },
   "optionsOpen": {
     "message": "Öffnen"
+  },
+  "pagePauseTranslation": {
+    "message": "Uebersetzung pausieren"
+  },
+  "pageResumeTranslation": {
+    "message": "Uebersetzung fortsetzen"
+  },
+  "pagePausedProgress": {
+    "message": "Uebersetzung pausiert $DONE$ / $TOTAL$",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "contextTranslateRegion": {
+    "message": "Bildschirmbereich übersetzen"
+  },
+  "popupTranslateRegion": {
+    "message": "Bereich übersetzen"
+  },
+  "commandRegion": {
+    "message": "Bildschirmbereich zum Übersetzen auswählen"
+  },
+  "regionSelectHint": {
+    "message": "Über den zu übersetzenden Text ziehen (Esc zum Abbrechen)"
+  },
+  "regionCaptureFailed": {
+    "message": "Der Bildschirm konnte nicht erfasst werden. Versuchen Sie es erneut über das Sakutto-Popup oder das Kontextmenü."
   }
 }

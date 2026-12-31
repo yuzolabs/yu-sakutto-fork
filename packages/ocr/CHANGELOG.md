@@ -1,5 +1,12 @@
 # @sakutto/ocr
 
+## 1.15.2
+
+### Patch Changes
+
+- @sakutto/core@1.15.2
+  - @sakutto/models@1.15.2
+
 ## 1.15.1
 
 ### Patch Changes

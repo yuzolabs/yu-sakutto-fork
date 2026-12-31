@@ -1,5 +1,9 @@
 <script lang="ts">
-  import { testLocalServer, type LocalServerModel } from '@/engine/local-server/client';
+  import {
+    noRedirectFetch,
+    testLocalServer,
+    type LocalServerModel,
+  } from '@/engine/local-server/client';
   import {
     currentExtensionOrigin,
     requestServerPermission,
@@ -186,14 +190,17 @@
       testing = false;
       return;
     }
-    const result = await testLocalServer({
-      baseUrl: settings.localServerUrl,
-      model: settings.localServerModel,
-      apiKey: settings.localServerApiKey,
-      timeoutMs: settings.localServerTimeoutMs,
-      allowRemote: settings.localServerAllowRemote,
-      parallel: settings.localServerParallel,
-    });
+    const result = await testLocalServer(
+      {
+        baseUrl: settings.localServerUrl,
+        model: settings.localServerModel,
+        apiKey: settings.localServerApiKey,
+        timeoutMs: settings.localServerTimeoutMs,
+        allowRemote: settings.localServerAllowRemote,
+        parallel: settings.localServerParallel,
+      },
+      noRedirectFetch,
+    );
     models = result.models;
     testOk = result.ok;
     testError = result.error ?? null;

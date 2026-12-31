@@ -136,6 +136,9 @@ describe('extension manifest', () => {
       'translate-pdf': {
         description: '__MSG_commandPdf__',
       },
+      'translate-region': {
+        description: '__MSG_commandRegion__',
+      },
     });
     expect(chromeManifest.permissions).toContain('contextMenus');
     const commands = chromeManifest.commands as Record<string, { suggested_key?: unknown }>;

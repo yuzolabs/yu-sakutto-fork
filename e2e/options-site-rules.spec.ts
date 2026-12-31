@@ -62,11 +62,12 @@ test.describe('options site rules', () => {
         await options.getByRole('button', { name: 'Add site' }).click();
         await options.getByLabel('Host name').fill(host);
         await options.locator('.add-site-dialog').getByRole('button', { name: 'Add site' }).click();
+        await expect(options.locator('.add-site-dialog')).toBeHidden();
       }
       await expect(options.locator('.sites .site-host')).toHaveCount(2);
 
       await options.getByRole('button', { name: 'news.example Remove' }).click();
-      await expect(options.locator('.sites .site-host')).toHaveText('docs.example');
+      await expect(options.locator('.sites .site-host')).toHaveText(['docs.example']);
 
       const rules = await storedSiteRules(options);
       expect(Object.keys(rules)).toEqual(['docs.example']);

@@ -51,6 +51,7 @@ import {
   installPageRecorder,
   startPageRecorder,
   waitForPageRecorder,
+  type MockPace,
 } from './page-metrics.ts';
 import { BENCH_PAGES, type BenchPage } from './pages.ts';
 import { startStaticServer } from './static.ts';
@@ -89,7 +90,7 @@ export interface RunPageBenchOptions {
   /** Extension directory. The mock mode expects the fake-engine build. */
   extension?: string | undefined;
   /** Which fixtures to run. Defaults to every page. */
-  only?: string | undefined;
+  only?: string | readonly string[] | undefined;
   /** Repetitions per fixture; the summary reports the median. */
   samples?: number | undefined;
   /** Label grouping this run in the history. */
@@ -117,6 +118,8 @@ export interface RunPageBenchOptions {
   reveal?: 'smooth' | 'stream' | 'sentence' | undefined;
   /** Keep the raw per-block request/write trace on the returned records. */
   captureTrace?: boolean | undefined;
+  /** Override the synthetic fake-engine pace for mock-mode smoke tests. Defaults to MOCK_PACE. */
+  mockPace?: MockPace | undefined;
 }
 
 export interface RunPageBenchResult {
@@ -377,6 +380,7 @@ async function measurePage(input: {
   samples: number;
   tree: { commit: string; dirty: boolean };
   captureTrace: boolean;
+  mockPace?: MockPace | undefined;
 }): Promise<BenchRecord> {
   const { harness, fixture } = input;
   if (input.mode === 'live') await clearCache(harness.options);
@@ -388,7 +392,7 @@ async function measurePage(input: {
     const timeoutMs =
       input.mode === 'mock' ? (fixture.mockTimeoutMs ?? MOCK_TIMEOUT_MS) : PAGE_TIMEOUT_MS;
     await installPageRecorder(page, timeoutMs);
-    if (input.mode === 'mock') await installMockPace(page);
+    if (input.mode === 'mock') await installMockPace(page, input.mockPace);
     await startPageRecorder(page);
     const startedAt = Date.now();
     await commandPage(harness.worker, page, 'toggle');
@@ -558,10 +562,9 @@ export async function runPageBench(options: RunPageBenchOptions): Promise<RunPag
     options.modelPath ?? resolve(ROOT, 'bench/.cache/plamo-3-translate-0.8b-Q4_K_M.gguf'),
   );
 
-  const fixtures = options.only
-    ? BENCH_PAGES.filter((page) => page.name === options.only)
-    : [...BENCH_PAGES];
-  if (fixtures.length === 0) {
+  const names = typeof options.only === 'string' && options.only ? [options.only] : options.only;
+  const fixtures = names ? BENCH_PAGES.filter((page) => names.includes(page.name)) : BENCH_PAGES;
+  if (fixtures.length === 0 || (names && fixtures.length !== names.length)) {
     throw new Error(
       `Unknown page "${options.only ?? ''}". Known pages: ${BENCH_PAGES.map(
         (page) => page.name,
@@ -615,6 +618,7 @@ export async function runPageBench(options: RunPageBenchOptions): Promise<RunPag
           samples,
           tree,
           captureTrace: options.captureTrace === true,
+          mockPace: options.mockPace,
         });
         records.push(record);
         if (mode === 'live' && localServer) {

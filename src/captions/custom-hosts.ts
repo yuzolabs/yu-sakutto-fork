@@ -22,9 +22,11 @@ export function parseCaptionCustomHost(raw: string): string | null {
   }
 
   if (candidate.includes('://') || candidate.includes('/')) {
+    if (wildcard) return null;
     try {
       const url = new URL(candidate.includes('://') ? candidate : `https://${candidate}`);
       if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+      if (url.username.length > 0 || url.password.length > 0) return null;
       if (url.pathname !== '/' && url.pathname.length > 0) return null;
       if (url.search.length > 0 || url.hash.length > 0) return null;
       candidate = url.hostname.toLowerCase();
@@ -50,15 +52,17 @@ export function captionCustomHostOrigins(entry: string): string[] {
 }
 
 export function hostMatchesCaptionCustom(host: string, entries: readonly string[]): boolean {
-  const normalized = host.replace(/^www\./, '').toLowerCase();
+  const lowerHost = host.trim().toLowerCase();
+  const normalized = lowerHost.replace(/^www\./, '');
   for (const entry of entries) {
-    if (entry.startsWith('*.')) {
-      const base = entry.slice(2);
+    const normEntry = entry.trim().toLowerCase();
+    if (normEntry.startsWith('*.')) {
+      const base = normEntry.slice(2);
       if (normalized === base || normalized.endsWith(`.${base}`)) return true;
       continue;
     }
-    if (normalized === entry.replace(/^www\./, '')) return true;
-    if (host.toLowerCase() === entry) return true;
+    if (normalized === normEntry.replace(/^www\./, '')) return true;
+    if (lowerHost === normEntry) return true;
   }
   return false;
 }

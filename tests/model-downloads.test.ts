@@ -48,7 +48,7 @@ function status(overrides: Partial<ModelStatus> = {}): ModelStatus {
   };
 }
 
-function createStack(handlers: { download: DownloadFn; status: StatusFn }) {
+function createHostPair(handlers: { download: DownloadFn; status: StatusFn }) {
   const cancel = vi.fn();
   const services = {
     manager: {
@@ -76,8 +76,15 @@ function createStack(handlers: { download: DownloadFn; status: StatusFn }) {
     outgoing.push(message);
     hostSide.emit(message);
   };
+  hostSide.onDisconnect.addListener(() => clientSide.disconnect());
+  clientSide.onDisconnect.addListener(() => hostSide.disconnect());
   host.handlePort(hostSide.port);
-  vi.mocked(browser.runtime.connect).mockReturnValue(clientSide.port);
+  return { services, cancel, hostSide, clientSide, outgoing };
+}
+
+function createStack(handlers: { download: DownloadFn; status: StatusFn }) {
+  const pair = createHostPair(handlers);
+  vi.mocked(browser.runtime.connect).mockReturnValue(pair.clientSide.port);
 
   const offscreen = {
     ensure: vi.fn(async () => undefined),
@@ -89,7 +96,7 @@ function createStack(handlers: { download: DownloadFn; status: StatusFn }) {
   const downloads = new ModelDownloads(client, async (message) => {
     broadcasts.push(message.status);
   });
-  return { services, cancel, hostSide, outgoing, downloads, broadcasts };
+  return { ...pair, downloads, broadcasts };
 }
 
 function progress(received: number): DownloadProgress {
@@ -215,5 +222,49 @@ describe('ModelDownloads cross-layer lifecycle', () => {
     await stack.downloads.cancel(DEFAULT_MODEL_ID);
     expect(resumeSignal?.aborted).toBe(true);
     expect(stack.services.manager.download).toHaveBeenCalledOnce();
+  });
+
+  it('keeps reporting downloading when attaching during a host reconnect delay', async () => {
+    vi.useFakeTimers();
+    const downloadStarted = deferred<void>();
+    const stack = createStack({
+      status: async () => status({ state: 'partial', received: 40, progress: 0.4 }),
+      download: async (_modelId, options) => {
+        options.onProgress?.(progress(40));
+        downloadStarted.resolve();
+        await new Promise<void>((resolve) => {
+          options.signal.addEventListener('abort', () => resolve(), { once: true });
+        });
+      },
+    });
+    const freshHost = createHostPair({
+      status: async () => status({ state: 'partial', received: 40, progress: 0.4 }),
+      download: async (_modelId, options) => {
+        await new Promise<void>((resolve) => {
+          options.signal.addEventListener('abort', () => resolve(), { once: true });
+        });
+      },
+    });
+    vi.mocked(browser.runtime.connect)
+      .mockReset()
+      .mockReturnValueOnce(stack.clientSide.port)
+      .mockReturnValue(freshHost.clientSide.port);
+
+    try {
+      stack.downloads.start(DEFAULT_MODEL_ID);
+      await downloadStarted.promise;
+      await vi.advanceTimersByTimeAsync(0);
+
+      stack.hostSide.disconnect();
+      await vi.advanceTimersByTimeAsync(10);
+
+      await expect(stack.downloads.attach(DEFAULT_MODEL_ID)).resolves.toMatchObject({
+        state: 'downloading',
+        received: 40,
+      });
+    } finally {
+      await stack.downloads.cancel(DEFAULT_MODEL_ID);
+      vi.useRealTimers();
+    }
   });
 });
