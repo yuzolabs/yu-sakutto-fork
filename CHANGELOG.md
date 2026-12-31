@@ -2,6 +2,11 @@
 
 Release sections are added by `pnpm release`. Each section lists commit subjects since the previous `vX.Y.Z` tag.
 
+## [2.4.0] - 2026-12-31
+
+- Merge jammaru/sakutto v1.16.0 into the fork (#33)
+- fix(x-body): Xの新しい画面に対応し、モデル準備完了後の翻訳開始漏れを修正 (#34)
+
 ## [2.3.0] - 2026-12-19
 
 - Merge jammaru/sakutto v1.15.2 into the fork (#27)
