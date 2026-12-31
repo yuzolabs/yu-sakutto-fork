@@ -21,7 +21,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v7
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 24
 
@@ -31,7 +31,7 @@ runs:
 
     - id: wasm
       if: inputs.from-source != 'true'
-      uses: actions/cache/restore@v6
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           vendor/wllama/dist
@@ -72,12 +72,13 @@ runs:
           echo "reason=cache-hit" >> "$GITHUB_OUTPUT"
         fi
 
+    # A cached tar cannot be checked against the digest, so from-source builds pull instead.
     - id: image
-      if: steps.plan.outputs.build == 'true'
-      uses: actions/cache/restore@v6
+      if: steps.plan.outputs.build == 'true' && inputs.from-source != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: /tmp/emsdk-image.tar
-        key: emsdk-${{ steps.inputs.outputs.tag }}-${{ runner.arch }}
+        key: emsdk-${{ steps.inputs.outputs.image-tag }}-${{ runner.arch }}-${{ steps.inputs.outputs.image-digest }}
 
     - if: steps.plan.outputs.build == 'true' && steps.image.outputs.cache-hit == 'true'
       shell: bash
@@ -86,12 +87,15 @@ runs:
     - if: steps.plan.outputs.build == 'true' && steps.image.outputs.cache-hit != 'true'
       shell: bash
       env:
-        EMSDK_TAG: ${{ steps.inputs.outputs.tag }}
+        EMSDK_TAG: ${{ steps.inputs.outputs.image-tag }}
+        EMSDK_DIGEST: ${{ steps.inputs.outputs.image-digest }}
       run: |
         set -euo pipefail
-        image="emscripten/emsdk:${EMSDK_TAG}"
+        image="emscripten/emsdk@${EMSDK_DIGEST}"
         for attempt in 1 2 3; do
           if docker pull "$image"; then
+            # The wllama compose file names the image by tag.
+            docker tag "$image" "emscripten/emsdk:${EMSDK_TAG}"
             exit 0
           fi
           echo "docker pull failed (attempt ${attempt})" >&2
@@ -107,22 +111,22 @@ runs:
       shell: bash
       run: node scripts/verify-wllama.mjs
 
-    - if: steps.plan.outputs.build == 'true' && steps.image.outputs.cache-hit != 'true'
+    - if: steps.plan.outputs.build == 'true' && inputs.from-source != 'true' && steps.image.outputs.cache-hit != 'true'
       shell: bash
       run: |
         set -euo pipefail
         rm -rf vendor/wllama/.checkout/build vendor/wllama/.checkout/build-compat
-        docker save "emscripten/emsdk:${{ steps.inputs.outputs.tag }}" --output /tmp/emsdk-image.tar
+        docker save "emscripten/emsdk:${{ steps.inputs.outputs.image-tag }}" --output /tmp/emsdk-image.tar
 
-    - if: steps.plan.outputs.build == 'true' && steps.image.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v6
+    - if: steps.plan.outputs.build == 'true' && inputs.from-source != 'true' && steps.image.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       continue-on-error: true
       with:
         path: /tmp/emsdk-image.tar
         key: ${{ steps.image.outputs.cache-primary-key }}
 
     - if: steps.plan.outputs.build == 'true'
-      uses: actions/cache/save@v6
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       continue-on-error: true
       with:
         path: |

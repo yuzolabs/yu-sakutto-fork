@@ -303,10 +303,10 @@
     "message": "In replace view, hovering a translated block shows its original text. Off keeps the tooltip hidden while you read; bilingual view is unchanged."
   },
   "selectionReplaceLabel": {
-    "message": "Show selection translations in place"
+    "message": "Replace selected text with translation in place"
   },
   "selectionReplaceHelp": {
-    "message": "Replaces the highlighted text with the translation instead of opening the popup. Clicking elsewhere restores the original."
+    "message": "After highlighting text, use the translate button, right-click \"Translate selected text\", or the shortcut to replace the text directly on the page instead of opening a popup (works across links and multiple paragraphs). Click elsewhere or press Esc to restore the original."
   },
   "close": {
     "message": "Close"
@@ -324,7 +324,7 @@
     "message": "Translate this page"
   },
   "contextTranslateSelection": {
-    "message": "Translate the selected text"
+    "message": "Translate selected text"
   },
   "translateThisPage": {
     "message": "Translate this page"
@@ -1992,5 +1992,37 @@
   },
   "optionsOpen": {
     "message": "Open"
+  },
+  "pagePauseTranslation": {
+    "message": "Pause translation"
+  },
+  "pageResumeTranslation": {
+    "message": "Resume translation"
+  },
+  "pagePausedProgress": {
+    "message": "Translation paused $DONE$ / $TOTAL$",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "contextTranslateRegion": {
+    "message": "Translate a screen area"
+  },
+  "popupTranslateRegion": {
+    "message": "Translate screen area"
+  },
+  "commandRegion": {
+    "message": "Select a screen area to translate"
+  },
+  "regionSelectHint": {
+    "message": "Drag over the text to translate (Esc to cancel)"
+  },
+  "regionCaptureFailed": {
+    "message": "Could not capture the screen. Start again from the Sakutto popup or the right-click menu."
   }
 }

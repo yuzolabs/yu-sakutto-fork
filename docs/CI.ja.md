@@ -34,18 +34,23 @@ node scripts/ci-stats.ts yuzolabs/yu-sakutto-fork 200
 
 ## CI ジョブ
 
-`checks-static` と `checks-unit` は `changes` を待たずに開始します。e2e は docs だけの PR を skip できるよう `changes` の判定後に開始します。
+`checks-static` と `checks-unit` は `changes` を待たずに開始します。`e2e` と `caption-quality` は docs だけの PR を skip できるよう `changes` の判定後に開始します。パッケージの実行条件は変わりません。
 
-- `checks-static`: `pnpm lint`、`pnpm format:check`、`pnpm typecheck`、`pnpm api:check`。常に実行。
-- `checks-unit`: `pnpm test`、`pnpm bench:equality --check`。`fetch-depth: 0` で常に実行。
-- `e2e`: Playwright の `--shard=i/4` で 4 並列、CI では 3 workers。`fullyParallel: true` なのでファイル単位ではなくテスト単位で分かれます。shard ごとの偏りを抑え、各 shard の wall clock を短くします。PR が docs だけ（`code=false`）のときだけ skip。`main` への push と `workflow_dispatch` では skip しません。
-- `checks`: 上記と `changes` を `needs` に持つ集約ジョブ。branch protection 用の名前を固定し、失敗・キャンセルがあれば赤、e2e の意図的な skip なら緑。
+- `checks-static`: `pnpm lint`、`pnpm format:check`、`pnpm typecheck`、`pnpm api:check` を 1 ジョブ内で並列実行します。常に実行。
+- `checks-unit`: `fetch-depth: 0` で `pnpm test` を 2 shard（`1/2`–`2/2`）に分割して常に実行。`bench:pdf:layout` と `bench:equality --check` は shard 1 で実行。
+- `e2e`: Playwright の `--shard=i/6` で 6 並列、CI では 3 workers（ローカルは 1）。`fullyParallel: true` なのでファイル単位ではなくテスト単位で分かれます。1,200 ブロックのモックベンチは独立したテストにし、スキーマ・完了・非同期ストリーミングの検証を保ったまま合成 `setTimeout` 待ちだけ短縮しています（`pnpm bench:mock` の既定 `MOCK_PACE` は不変）。`main` への push と `workflow_dispatch` では skip しません。
+- `caption-quality`: `pnpm caption:quality --workers=4` で YouTube 字幕品質の 2 つの spec を実行します。docs だけの PR では skip します。
+- `checks`: 上記と `changes` を `needs` に持つ集約ジョブ。branch protection 用の名前を固定し、失敗・キャンセルがあれば赤、ブラウザ検査の意図的な skip なら緑。
+- `Package chrome` / `Package firefox`: `wllama` の成果物を復元し、wasm の再コンパイルは行いません。Firefox では `web-ext lint` と、展開済みビルドを 2 回目と比較する再現性チェックを行います。
 
-`main` への push と手動実行では e2e を必ず実行します。docs だけの PR でも static と unit は実行します。
+CI の e2e shard では、必須の `caption-quality` ジョブが実行する 2 つの spec を重複実行しません。ローカルとリリースの `pnpm test:e2e` は引き続き全テストを実行します。
+WXT の自動ソースアーカイブ生成（`zip: { zipSources: false }`）を止め、2 回目の Firefox ビルドは `pnpm build:firefox` で展開済みディレクトリを比較するため、余計な ZIP 圧縮を省きつつ再現性を検証します。
+
+`main` への push と手動実行ではブラウザ検査を必ず実行します。docs だけの PR でも static と unit は実行します。
 
 ## 必須チェック（推奨。リポジトリ設定はこの PR では変えない）
 
-1. CI の `checks`（static / unit / equality / e2e の集約）
+1. CI の `checks`（static / unit / equality / e2e / caption-quality の集約）
 2. CI の `pinned-wllama`
 3. Model pins の `range`
 
@@ -60,7 +65,13 @@ PR に CI が無く、label と community だけが動いているときは、�
 - 保存は `wllama` ジョブが `verify:wllama` のあと、パッケージの前に行います。
 - ヒットしたキャッシュは再検証し、壊れていれば捨ててソースからビルドします。
 - キーを捨てるときはプレフィックスを変えます。
-- Playwright は `playwright-chromium-${RUNNER_OS}-${ImageOS}-<pnpm-lock sha256>` を 4 つの e2e shard で共有し、キャッシュヒット時は `PLAYWRIGHT_SKIP_INSTALL=1` で install を省きます。apt のフォントは入れません（`--with-deps` なし）。
+- Playwright は `playwright-chromium-${RUNNER_OS}-${ImageOS}-<pnpm-lock sha256>` を各ブラウザジョブ（e2e の 6 shard と `caption-quality`）で共有し、キャッシュヒット時は `PLAYWRIGHT_SKIP_INSTALL=1` で install を省きます。apt のフォントは入れません（`--with-deps` なし）。
+
+### emsdk イメージ
+
+- `.github/actions/build-wllama/action.yml` で使うキーは `emsdk-<tag>-<runner.arch>-<digest>`（現在は `X64` で `4.0.20`）。ダイジェストは `scripts/wllama/pins.ts` で固定しています。
+- `from-source` ビルド（タグリリース）ではキャッシュを復元も保存もせず、ダイジェストを指定して取得します。
+- wasm のキャッシュミス時にだけ使います。レジストリの一時的な障害に備え、`docker pull` は 3 回まで試行します。
 
 `main` では in-progress をキャンセルしません。PR ブランチだけキャンセルします。`changes` は 1 コミットだけ checkout し、diff の基準コミットだけを depth 1 で fetch します。`packages/*` を変更した PR に新しい `.changeset/*.md` がなければ `changes` は失敗します（`README.md` と `config.json` は対象外）。
 

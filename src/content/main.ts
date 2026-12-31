@@ -5,7 +5,8 @@ import { shouldHandleComposeCommand } from '@/dom/compose-field';
 import { detectDocumentLanguage } from '@/dom/detect';
 import { fakeOcrRecognize, fakeTranslate } from '@/dom/fake-engine';
 import { ImageTranslationController } from '@/dom/image-translation';
-import { isImageTranslateRequest } from '@/shared/image';
+import { selectRegion, type RegionSelection } from '@/dom/region-select';
+import { isImageRegionStartRequest, isImageTranslateRequest } from '@/shared/image';
 import { GmailBannerController, isGmailHost, type GmailBannerLabels } from '@/dom/gmail-banner';
 import {
   OutlookBannerController,
@@ -102,6 +103,7 @@ interface ContentBridgeGlobal {
 
 const bridge = globalThis as typeof globalThis & ContentBridgeGlobal;
 let imageTranslation: ImageTranslationController | null = null;
+let regionSelection: RegionSelection | null = null;
 
 /**
  * Browser bindings plus the broad-grant state. A page may listen only for an empty binding
@@ -366,6 +368,9 @@ function pageOverlayLabels(): OverlayLabels {
     folderPermission: t('modelFolderPermissionPage'),
     folderEnableTitle: t('modelFolderEnableOneClick'),
     barAlwaysOn: t('pageAlwaysOn'),
+    barPause: t('pagePauseTranslation'),
+    barResume: t('pageResumeTranslation'),
+    barPaused: (done, total) => t('pagePausedProgress', [String(done), String(total)]),
   };
 }
 
@@ -478,6 +483,8 @@ export function contentMain(): void {
     outlookBanner?.dispose();
     gmailBanner = null;
     outlookBanner = null;
+    regionSelection?.cancel();
+    regionSelection = null;
     imageTranslation?.close();
     imageTranslation = null;
     unregisterLiveContentInstanceToken(instanceToken);
@@ -919,6 +926,7 @@ export function contentMain(): void {
 
     unsubscribeSettings = subscribeSettings(() => {
       void applyStored();
+      void imageTranslation?.resumeAfterConsent();
     });
     unsubscribeSiteRules = subscribeSiteRules(() => {
       void applyStored();
@@ -1037,31 +1045,46 @@ export function contentMain(): void {
     void run(command, selection, source);
   };
 
+  const imageController = (): ImageTranslationController =>
+    (imageTranslation ??= new ImageTranslationController({
+      ...(__SAKUTTO_FAKE_ENGINE__ ? { translate: fakeTranslate, recognize: fakeOcrRecognize } : {}),
+      labels: {
+        heading: t('imageTranslationHeading'),
+        pending: t('imageTranslating'),
+        failed: t('imageTranslationFailed'),
+        empty: t('imageTranslationEmpty'),
+        close: t('imageTranslationClose'),
+        original: t('imageOriginalText'),
+        permission: t('imageTranslationPermission'),
+        captureFailed: t('regionCaptureFailed'),
+        copy: t('selectionCopy'),
+        copied: t('selectionCopied'),
+        copyFailed: t('selectionCopyFailed'),
+        resize: t('selectionResizeHandle'),
+        ocrMissing: t('ocrDownloadRequired'),
+        ocrDownloadFailed: t('ocrDownloadFailed'),
+        needsConsent: t('typedNeedsConsent'),
+        openSetup: t('composeOpenSetup'),
+      },
+      onWidthChange: (width) => void saveSettings({ imagePopupWidth: width }),
+    }));
+
   onRuntimeMessage = (message, sender, sendResponse) => {
     if (checkInvalidated() || sender.id !== browser.runtime.id) return;
-    if (isImageTranslateRequest(message)) {
-      imageTranslation ??= new ImageTranslationController({
-        ...(__SAKUTTO_FAKE_ENGINE__
-          ? { translate: fakeTranslate, recognize: fakeOcrRecognize }
-          : {}),
-        labels: {
-          heading: t('imageTranslationHeading'),
-          pending: t('imageTranslating'),
-          failed: t('imageTranslationFailed'),
-          empty: t('imageTranslationEmpty'),
-          close: t('imageTranslationClose'),
-          original: t('imageOriginalText'),
-          permission: t('imageTranslationPermission'),
-          copy: t('selectionCopy'),
-          copied: t('selectionCopied'),
-          copyFailed: t('selectionCopyFailed'),
-          resize: t('selectionResizeHandle'),
-          ocrMissing: t('ocrDownloadRequired'),
-          ocrDownloadFailed: t('ocrDownloadFailed'),
-        },
-        onWidthChange: (width) => void saveSettings({ imagePopupWidth: width }),
+    if (isImageRegionStartRequest(message)) {
+      if (window !== window.top) return;
+      // An open result card would otherwise be part of the next screenshot.
+      imageTranslation?.close();
+      regionSelection?.cancel();
+      regionSelection = selectRegion(document, t('regionSelectHint'));
+      void regionSelection.result.then((rect) => {
+        if (rect) void imageController().startRegion(rect);
       });
-      void imageTranslation.start(message.srcUrl);
+      sendResponse(true);
+      return;
+    }
+    if (isImageTranslateRequest(message)) {
+      void imageController().start(message.srcUrl);
       sendResponse(true);
       return;
     }

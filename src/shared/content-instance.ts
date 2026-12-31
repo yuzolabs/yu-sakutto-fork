@@ -49,6 +49,9 @@ const STALE_BLOCK_ATTRS = [
   'data-sakutto-id',
   'data-sakutto-engine',
   'data-sakutto-native-caption',
+  // The text left behind is still the translation, so its `lang` stays with it.
+  'data-sakutto-source-lang',
+  'data-sakutto-target-lang',
 ] as const;
 
 type ContentInstanceGlobals = typeof globalThis & {

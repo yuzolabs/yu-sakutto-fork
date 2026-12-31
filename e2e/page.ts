@@ -327,7 +327,7 @@ export async function simulateNeverAssignedShortcuts(worker: Worker): Promise<vo
 export async function commandPage(
   worker: Worker,
   page: Page,
-  command: 'toggle' | 'restore' | 'bilingual' | 'compose',
+  command: 'toggle' | 'restore' | 'bilingual' | 'compose' | 'pause' | 'resume',
 ): Promise<void> {
   const tabId = await tabIdForPage(worker, page);
   await worker.evaluate(

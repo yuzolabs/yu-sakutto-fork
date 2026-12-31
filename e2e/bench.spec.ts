@@ -1,8 +1,52 @@
 import { expect, test } from '@playwright/test';
 
 import { BENCH_PAGES } from '../scripts/bench/pages';
-import { isBenchRecord } from '../scripts/bench/history';
+import { isBenchRecord, type BenchRecord } from '../scripts/bench/history';
+import type { MockPace } from '../scripts/bench/page-metrics';
 import { workingTree } from '../scripts/bench/pages-runner';
+
+const largePage = 'huge-1200-blocks';
+const otherPages = BENCH_PAGES.map((page) => page.name).filter((page) => page !== largePage);
+// The 1,200-block CI smoke test checks completion and schema, not historical mock timings,
+// so avoid ~50s of synthetic setTimeout sleep while keeping async streaming deltas intact.
+const largePageSmokePace: MockPace = { ttfbMs: 2, msPerChar: 0.02, deltas: 3 };
+
+async function measurePages(only: readonly string[], mockPace?: MockPace) {
+  const { runPageBench } = await import('../scripts/bench/pages-runner');
+  const result = await runPageBench({
+    mode: 'mock',
+    only,
+    samples: 1,
+    // Start visible prose in the decode turn, even in sentence mode.
+    reveal: 'sentence',
+    captureTrace: true,
+    writeHistory: false,
+    writeSummary: false,
+    ...(mockPace ? { mockPace } : {}),
+  });
+  expect(result.records.map((record) => record.page)).toEqual(only);
+  for (const record of result.records) expectTranslated(record);
+  return result;
+}
+
+function expectTranslated(record: BenchRecord): void {
+  expect(isBenchRecord(record), `${record.page} does not match the schema`).toBe(true);
+  expect(record.mode).toBe('mock');
+  expect(record.engine.label).toBe('mock');
+  expect(record.commit).toMatch(/^[0-9a-f]{7,40}$/u);
+
+  // The recorder saw the extension translate the page: a null here means the harness
+  // never reached a translation and the numbers would be meaningless.
+  expect(record.metrics.firstTextMs, `${record.page} never painted`).not.toBeNull();
+  expect(record.metrics.fullPageMs, `${record.page} never finished`).not.toBeNull();
+  expect(record.metrics.outputChars).toBeGreaterThan(0);
+  expect(record.metrics.commitsPerSecond).not.toBeNull();
+  expect(record.metrics.timedOut).toBe(false);
+  expect(record.metrics.state, `${record.page} settled in the wrong state`).toBe('translated');
+  expect(record.metrics.blocks.finished).toBe(
+    record.metrics.blocks.total - record.metrics.blocks.code,
+  );
+}
 
 let tree: { commit: string; dirty: boolean };
 
@@ -31,42 +75,13 @@ test.describe('page bench', () => {
     'The mock bench needs the fake-engine build; use "pnpm bench:live" for real model numbers.',
   );
 
-  test('measures every fixture in Chromium with the unpacked extension', async () => {
-    const { runPageBench } = await import('../scripts/bench/pages-runner');
-    const result = await runPageBench({
-      mode: 'mock',
-      samples: 1,
-      // The first-paint assertions below describe sentence mode: a held heading must
-      // not stand between the page's first token and its first painted word.
-      reveal: 'sentence',
-      captureTrace: true,
-      writeHistory: false,
-      writeSummary: false,
-    });
+  test('measures the 1,200-block fixture in Chromium with the unpacked extension', async () => {
+    const result = await measurePages([largePage], largePageSmokePace);
+    expect(result.records.filter((record) => record.headline)).toHaveLength(0);
+  });
 
-    expect(result.records).toHaveLength(BENCH_PAGES.length);
-    expect(new Set(result.records.map((record) => record.page))).toEqual(
-      new Set(BENCH_PAGES.map((page) => page.name)),
-    );
-
-    for (const record of result.records) {
-      expect(isBenchRecord(record), `${record.page} does not match the schema`).toBe(true);
-      expect(record.mode).toBe('mock');
-      expect(record.engine.label).toBe('mock');
-      expect(record.commit).toMatch(/^[0-9a-f]{7,40}$/u);
-
-      // The recorder saw the extension translate the page: a null here means the harness
-      // never reached a translation and the numbers would be meaningless.
-      expect(record.metrics.firstTextMs, `${record.page} never painted`).not.toBeNull();
-      expect(record.metrics.fullPageMs, `${record.page} never finished`).not.toBeNull();
-      expect(record.metrics.outputChars).toBeGreaterThan(0);
-      expect(record.metrics.commitsPerSecond).not.toBeNull();
-      expect(record.metrics.timedOut).toBe(false);
-      expect(record.metrics.state, `${record.page} settled in the wrong state`).toBe('translated');
-      expect(record.metrics.blocks.finished).toBe(
-        record.metrics.blocks.total - record.metrics.blocks.code,
-      );
-    }
+  test('measures the remaining fixtures in Chromium with the unpacked extension', async () => {
+    const result = await measurePages(otherPages);
 
     const article = result.records.find((record) => record.page === 'long-article');
     expect(article?.metrics.blocks.prose).toBeGreaterThanOrEqual(20);

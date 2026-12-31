@@ -1,0 +1,189 @@
+diff --git a/llama.cpp/ggml/src/ggml-cpu/llamafile/sgemm.cpp b/llama.cpp/ggml/src/ggml-cpu/llamafile/sgemm.cpp
+--- a/llama.cpp/ggml/src/ggml-cpu/llamafile/sgemm.cpp
++++ b/llama.cpp/ggml/src/ggml-cpu/llamafile/sgemm.cpp
+@@ -3915,7 +3915,49 @@
+ #endif
+ }
+ 
+-template <int NC>
++struct dot_i32 {
++    template <int K>
++    static inline v128_t scale(v128_t sc) {
++        const v128_t s32 = K < 4 ? wasm_i32x4_extend_low_i16x8(sc) : wasm_i32x4_extend_high_i16x8(sc);
++        return wasm_i32x4_shuffle(s32, s32, K % 4, K % 4, K % 4, K % 4);
++    }
++    static inline v128_t splat(int sc) { return wasm_i32x4_splat(sc); }
++    static inline v128_t dot(const int8_t * q8, v128_t u7) {
++        return dot_i8x16_u7x16_add(wasm_v128_load(q8), u7, wasm_i32x4_splat(0));
++    }
++    static inline v128_t dot2(const int8_t * q8, v128_t u4a, v128_t u4b) {
++        return dot_i8x16_u7x16_add(wasm_v128_load(q8 + 16), u4b, dot(q8, u4a));
++    }
++    static inline v128_t mul(v128_t v, v128_t sc) { return wasm_i32x4_mul(v, sc); }
++};
++
++#if defined(__wasm_relaxed_simd__)
++struct dot_i16 {
++    template <int K>
++    static inline v128_t scale(v128_t sc) { return wasm_i16x8_shuffle(sc, sc, K, K, K, K, K, K, K, K); }
++    static inline v128_t splat(int sc) { return wasm_i16x8_splat((int16_t)sc); }
++    static inline v128_t dot(const int8_t * q8, v128_t u7) {
++        return wasm_i16x8_relaxed_dot_i8x16_i7x16(wasm_v128_load(q8), u7);
++    }
++    static inline v128_t dot2(const int8_t * q8, v128_t u4a, v128_t u4b) {
++        return wasm_i16x8_add(dot(q8, u4a), dot(q8 + 16, u4b));
++    }
++    static inline v128_t mul(v128_t v, v128_t sc) { return wasm_i32x4_dot_i16x8(v, sc); }
++};
++
++// The relaxed dot reads its second operand as unsigned on x86 and as signed on ARM.
++// On ARM the i32 dot is a single sdot, while the i16 dot takes several instructions.
++static bool detect_x86_dot() {
++    const volatile int8_t lhs = 127;
++    const volatile int8_t rhs = -1;
++    const v128_t v = wasm_i32x4_relaxed_dot_i8x16_i7x16_add(wasm_i8x16_splat(lhs), wasm_i8x16_splat(rhs), wasm_i32x4_splat(0));
++    return wasm_i32x4_extract_lane(v, 0) > 0;
++}
++
++static const bool x86_dot = detect_x86_dot();
++#endif
++
++template <int NC, typename Dot>
+ static inline void dot_q4_K_q8_K_nc(
+     int nb,
+     const block_q4_K * GGML_RESTRICT x,
+@@ -3971,18 +4013,16 @@
+             const v128_t q4l1 = wasm_v128_and(q4x1, m4b);
+             const v128_t q4h1 = wasm_u8x16_shr(q4x1, 4);
+ 
+-            const v128_t sc0 = wasm_i32x4_splat(scales[2 * j]);
+-            const v128_t sc1 = wasm_i32x4_splat(scales[2 * j + 1]);
++            const v128_t sc0 = Dot::splat(scales[2 * j]);
++            const v128_t sc1 = Dot::splat(scales[2 * j + 1]);
+             const int q8_off = j * 64;
+ 
+             for (int c = 0; c < NC; ++c) {
+                 const int8_t * GGML_RESTRICT q8 = y[c][i].qs + q8_off;
+-                v128_t v1 = dot_i8x16_u7x16_add(wasm_v128_load(q8 +  0), q4l0, zero32);
+-                v1 = dot_i8x16_u7x16_add(wasm_v128_load(q8 + 16), q4l1, v1);
+-                v128_t v2 = dot_i8x16_u7x16_add(wasm_v128_load(q8 + 32), q4h0, zero32);
+-                v2 = dot_i8x16_u7x16_add(wasm_v128_load(q8 + 48), q4h1, v2);
+-                acc[c] = wasm_i32x4_add(acc[c], wasm_i32x4_mul(v1, sc0));
+-                acc[c] = wasm_i32x4_add(acc[c], wasm_i32x4_mul(v2, sc1));
++                const v128_t v1 = Dot::dot2(q8 +  0, q4l0, q4l1);
++                const v128_t v2 = Dot::dot2(q8 + 32, q4h0, q4h1);
++                acc[c] = wasm_i32x4_add(acc[c], Dot::mul(v1, sc0));
++                acc[c] = wasm_i32x4_add(acc[c], Dot::mul(v2, sc1));
+             }
+         }
+ 
+@@ -3996,7 +4036,7 @@
+     }
+ }
+ 
+-template <int NC>
++template <int NC, typename Dot>
+ static inline void dot_q6_K_q8_K_nc(
+     int nb,
+     const block_q6_K * GGML_RESTRICT x,
+@@ -4051,29 +4091,28 @@
+             const v128_t q6_6 = wasm_v128_or(wasm_v128_and(wasm_u16x8_shr(ql2, 4), m4), wasm_u16x8_shr(wasm_v128_and(qh0, mc0), 2));
+             const v128_t q6_7 = wasm_v128_or(wasm_v128_and(wasm_u16x8_shr(ql3, 4), m4), wasm_u16x8_shr(wasm_v128_and(qh1, mc0), 2));
+ 
+-            const v128_t s32a = wasm_i32x4_extend_low_i16x8(j == 0 ? vsc_l : vsc_h);
+-            const v128_t s32b = wasm_i32x4_extend_high_i16x8(j == 0 ? vsc_l : vsc_h);
+-            const v128_t sc0 = wasm_i32x4_shuffle(s32a, s32a, 0, 0, 0, 0);
+-            const v128_t sc1 = wasm_i32x4_shuffle(s32a, s32a, 1, 1, 1, 1);
+-            const v128_t sc2 = wasm_i32x4_shuffle(s32a, s32a, 2, 2, 2, 2);
+-            const v128_t sc3 = wasm_i32x4_shuffle(s32a, s32a, 3, 3, 3, 3);
+-            const v128_t sc4 = wasm_i32x4_shuffle(s32b, s32b, 0, 0, 0, 0);
+-            const v128_t sc5 = wasm_i32x4_shuffle(s32b, s32b, 1, 1, 1, 1);
+-            const v128_t sc6 = wasm_i32x4_shuffle(s32b, s32b, 2, 2, 2, 2);
+-            const v128_t sc7 = wasm_i32x4_shuffle(s32b, s32b, 3, 3, 3, 3);
++            const v128_t vsc_j = j == 0 ? vsc_l : vsc_h;
++            const v128_t sc0 = Dot::template scale<0>(vsc_j);
++            const v128_t sc1 = Dot::template scale<1>(vsc_j);
++            const v128_t sc2 = Dot::template scale<2>(vsc_j);
++            const v128_t sc3 = Dot::template scale<3>(vsc_j);
++            const v128_t sc4 = Dot::template scale<4>(vsc_j);
++            const v128_t sc5 = Dot::template scale<5>(vsc_j);
++            const v128_t sc6 = Dot::template scale<6>(vsc_j);
++            const v128_t sc7 = Dot::template scale<7>(vsc_j);
+ 
+             const int q8_off = j * 128;
+             for (int c = 0; c < NC; ++c) {
+                 const int8_t * GGML_RESTRICT q8 = y[c][i].qs + q8_off;
+                 v128_t a = acc[c];
+-                a = wasm_i32x4_add(a, wasm_i32x4_mul(dot_i8x16_u7x16_add(wasm_v128_load(q8 +   0), q6_0, zero32), sc0));
+-                a = wasm_i32x4_add(a, wasm_i32x4_mul(dot_i8x16_u7x16_add(wasm_v128_load(q8 +  16), q6_1, zero32), sc1));
+-                a = wasm_i32x4_add(a, wasm_i32x4_mul(dot_i8x16_u7x16_add(wasm_v128_load(q8 +  32), q6_2, zero32), sc2));
+-                a = wasm_i32x4_add(a, wasm_i32x4_mul(dot_i8x16_u7x16_add(wasm_v128_load(q8 +  48), q6_3, zero32), sc3));
+-                a = wasm_i32x4_add(a, wasm_i32x4_mul(dot_i8x16_u7x16_add(wasm_v128_load(q8 +  64), q6_4, zero32), sc4));
+-                a = wasm_i32x4_add(a, wasm_i32x4_mul(dot_i8x16_u7x16_add(wasm_v128_load(q8 +  80), q6_5, zero32), sc5));
+-                a = wasm_i32x4_add(a, wasm_i32x4_mul(dot_i8x16_u7x16_add(wasm_v128_load(q8 +  96), q6_6, zero32), sc6));
+-                a = wasm_i32x4_add(a, wasm_i32x4_mul(dot_i8x16_u7x16_add(wasm_v128_load(q8 + 112), q6_7, zero32), sc7));
++                a = wasm_i32x4_add(a, Dot::mul(Dot::dot(q8 +   0, q6_0), sc0));
++                a = wasm_i32x4_add(a, Dot::mul(Dot::dot(q8 +  16, q6_1), sc1));
++                a = wasm_i32x4_add(a, Dot::mul(Dot::dot(q8 +  32, q6_2), sc2));
++                a = wasm_i32x4_add(a, Dot::mul(Dot::dot(q8 +  48, q6_3), sc3));
++                a = wasm_i32x4_add(a, Dot::mul(Dot::dot(q8 +  64, q6_4), sc4));
++                a = wasm_i32x4_add(a, Dot::mul(Dot::dot(q8 +  80, q6_5), sc5));
++                a = wasm_i32x4_add(a, Dot::mul(Dot::dot(q8 +  96, q6_6), sc6));
++                a = wasm_i32x4_add(a, Dot::mul(Dot::dot(q8 + 112, q6_7), sc7));
+                 acc[c] = a;
+             }
+         }
+@@ -4455,10 +4494,23 @@
+     case GGML_TYPE_Q4_K: {
+ #if defined(__wasm_simd128__)
+         if (Btype == GGML_TYPE_Q8_K && n >= 2) {
++#if defined(__wasm_relaxed_simd__)
++            if (wasm_gemm::x86_dot) {
++                wasm_gemm::run_matmul<block_q4_K, block_q8_K,
++                    wasm_gemm::dot_q4_K_q8_K_nc<4, wasm_gemm::dot_i16>,
++                    wasm_gemm::dot_q4_K_q8_K_nc<2, wasm_gemm::dot_i16>,
++                    wasm_gemm::dot_q4_K_q8_K_nc<1, wasm_gemm::dot_i16>>(
++                    params, m, n, k,
++                    (const block_q4_K *)A, lda,
++                    (const block_q8_K *)B, ldb,
++                    (float *)C, ldc);
++                return true;
++            }
++#endif
+             wasm_gemm::run_matmul<block_q4_K, block_q8_K,
+-                wasm_gemm::dot_q4_K_q8_K_nc<4>,
+-                wasm_gemm::dot_q4_K_q8_K_nc<2>,
+-                wasm_gemm::dot_q4_K_q8_K_nc<1>>(
++                wasm_gemm::dot_q4_K_q8_K_nc<4, wasm_gemm::dot_i32>,
++                wasm_gemm::dot_q4_K_q8_K_nc<2, wasm_gemm::dot_i32>,
++                wasm_gemm::dot_q4_K_q8_K_nc<1, wasm_gemm::dot_i32>>(
+                 params, m, n, k,
+                 (const block_q4_K *)A, lda,
+                 (const block_q8_K *)B, ldb,
+@@ -4472,10 +4524,23 @@
+     case GGML_TYPE_Q6_K: {
+ #if defined(__wasm_simd128__)
+         if (Btype == GGML_TYPE_Q8_K && n >= 2) {
++#if defined(__wasm_relaxed_simd__)
++            if (wasm_gemm::x86_dot) {
++                wasm_gemm::run_matmul<block_q6_K, block_q8_K,
++                    wasm_gemm::dot_q6_K_q8_K_nc<4, wasm_gemm::dot_i16>,
++                    wasm_gemm::dot_q6_K_q8_K_nc<2, wasm_gemm::dot_i16>,
++                    wasm_gemm::dot_q6_K_q8_K_nc<1, wasm_gemm::dot_i16>>(
++                    params, m, n, k,
++                    (const block_q6_K *)A, lda,
++                    (const block_q8_K *)B, ldb,
++                    (float *)C, ldc);
++                return true;
++            }
++#endif
+             wasm_gemm::run_matmul<block_q6_K, block_q8_K,
+-                wasm_gemm::dot_q6_K_q8_K_nc<4>,
+-                wasm_gemm::dot_q6_K_q8_K_nc<2>,
+-                wasm_gemm::dot_q6_K_q8_K_nc<1>>(
++                wasm_gemm::dot_q6_K_q8_K_nc<4, wasm_gemm::dot_i32>,
++                wasm_gemm::dot_q6_K_q8_K_nc<2, wasm_gemm::dot_i32>,
++                wasm_gemm::dot_q6_K_q8_K_nc<1, wasm_gemm::dot_i32>>(
+                 params, m, n, k,
+                 (const block_q6_K *)A, lda,
+                 (const block_q8_K *)B, ldb,

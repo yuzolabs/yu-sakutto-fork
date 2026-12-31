@@ -10,7 +10,7 @@ import {
 import type { PdfDocument, PdfPage } from '@/pdf/extract';
 import { paintedSourceEdges } from '@/pdf/raster-export';
 import type { PdfEngine } from '@/pdf/session';
-import { ocrPageTimeoutMs } from '@/engine/offscreen/protocol';
+import { MAX_PRIORITY, ocrPageTimeoutMs } from '@/engine/offscreen/protocol';
 import type { AssetStatus } from '@sakutto/models/asset';
 import type { OcrTier } from '@sakutto/models/ocr-catalog';
 import type { OcrResult } from '@sakutto/ocr/types';
@@ -1159,6 +1159,103 @@ describe('PdfReader viewport observer', () => {
     expect(pageHost(root, 2).querySelector('canvas')).toBeInstanceOf(HTMLCanvasElement);
 
     reader.destroy();
+  });
+
+  it('does not promote PDF work dispatched after hiding the tab, then resumes on show', async () => {
+    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      setTransform: () => undefined,
+      fillRect: () => undefined,
+      measureText: (text: string) => ({ width: text.length * 6 }),
+    } as unknown as CanvasRenderingContext2D);
+    const requests: Parameters<PdfEngine['translate']>[1][] = [];
+    const gates = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+    const page = {
+      ...fakePage({ count: 0 }),
+      getTextContent: async () => ({
+        items: [240, 150, 60].map((y) => ({
+          str: `Example library paragraph number ${String(y)}.`,
+          transform: [10, 0, 0, 10, 15, y],
+          width: 165,
+          height: 10,
+          fontName: 'F1',
+        })),
+        styles: {},
+      }),
+    };
+    const reader = new PdfReader(document.createElement('div'), geometries(1), {
+      document: { ...fakeDocument({ count: 0 }, 1), getPage: async () => page },
+      engine: {
+        async *translate(segments, options) {
+          const gate = gates[requests.length];
+          requests.push(options);
+          if (gate) await gate.promise;
+          for (const { id } of segments) yield { id, final: '図書館の例文です。' };
+        },
+      },
+      labels,
+      concurrency: 1,
+      targetLanguage: 'ja',
+      form: 'plain',
+      onProgress: () => undefined,
+    });
+    try {
+      reader.start();
+      await vi.waitFor(() => expect(requests).toHaveLength(1));
+      expect(requests[0]).toMatchObject({ eager: true, preempt: true });
+      reader.setVisible(false);
+      expect(requests[0]?.signal.aborted).toBe(false);
+      gates[0]!.resolve();
+      await vi.waitFor(() => expect(requests).toHaveLength(2));
+      expect(requests[1]).toMatchObject({ priority: MAX_PRIORITY, eager: false, preempt: false });
+      reader.setVisible(true);
+      gates[1]!.resolve();
+      await vi.waitFor(() => expect(requests).toHaveLength(3));
+      expect(requests[2]).toMatchObject({ eager: true, preempt: true });
+      expect(requests[2]?.priority).toBe(requests[0]?.priority);
+    } finally {
+      for (const gate of gates) gate.resolve();
+      reader.destroy();
+    }
+  });
+
+  it('respects a tab hidden before construction, including when export starts parsing', async () => {
+    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      setTransform: () => undefined,
+      fillRect: () => undefined,
+      measureText: (text: string) => ({ width: text.length * 6 }),
+    } as unknown as CanvasRenderingContext2D);
+    const priorities: number[] = [];
+    const reader = new PdfReader(document.createElement('div'), geometries(1), {
+      document: {
+        ...fakeDocument({ count: 0 }, 1),
+        getPage: async () => fullPageScanPage({ count: 0 }),
+      },
+      engine: {
+        async *translate(segments, options) {
+          priorities.push(options.priority);
+          for (const { id } of segments) yield { id, final: '図書館です。' };
+        },
+      },
+      labels,
+      initiallyVisible: false,
+      targetLanguage: 'ja',
+      form: 'plain',
+      onProgress: () => undefined,
+    });
+    try {
+      reader.start();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(reader.parsedPages()).toEqual([]);
+      await reader.prepareExport({ timeoutMs: 2000 });
+      expect(priorities).toEqual([MAX_PRIORITY]);
+      expect(reader.parsedPages()).toEqual([0]);
+    } finally {
+      reader.destroy();
+    }
   });
 
   it('does not mark OCR aborted by a quick hide and re-show as failed', async () => {

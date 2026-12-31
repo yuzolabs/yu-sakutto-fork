@@ -22,6 +22,11 @@ export function isXPostBody(element: Element): boolean {
   return false;
 }
 
+/** The text of an X post, logged in or guest, however short it is. */
+export function isXPostText(element: Element): boolean {
+  return element.matches('[data-testid="tweetText"]') || isXPostBody(element);
+}
+
 /**
  * Elements whose raw newlines are real line breaks, not markup indentation. A logged-in X
  * post still ships `data-testid="tweetText"` and a language tag, but paints its paragraph

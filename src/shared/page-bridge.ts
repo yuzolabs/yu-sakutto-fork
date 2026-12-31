@@ -1,4 +1,5 @@
 import { browser } from 'wxt/browser';
+import type { ImageRegionStartRequest } from './image';
 import { requestPageInfo } from './messages';
 
 const CONTENT_SCRIPT_FILE = '/content-scripts/content.js';
@@ -64,4 +65,19 @@ export async function ensureContentScript(
   }
 
   return false;
+}
+
+/** Opens the screen-region selector in the tab's top frame; false when the page refuses it. */
+export async function startRegionSelection(tabId: number): Promise<boolean> {
+  if (!(await ensureContentScript(tabId, { frameId: 0 }))) return false;
+  try {
+    const started: unknown = await browser.tabs.sendMessage(
+      tabId,
+      { type: 'image:region-start' } satisfies ImageRegionStartRequest,
+      { frameId: 0 },
+    );
+    return started === true;
+  } catch {
+    return false;
+  }
 }

@@ -375,6 +375,8 @@ describe('page view state contract', () => {
   };
 
   it('carries the skipped-prose count the popup reports', () => {
+    expect(isPageViewState({ ...base, skipped: 0, paused: false })).toBe(true);
+    expect(isPageViewState({ ...base, skipped: 2, paused: true })).toBe(true);
     expect(isPageViewState({ ...base, skipped: 0 })).toBe(true);
     expect(isPageViewState({ ...base, skipped: 2 })).toBe(true);
     // Older content scripts do not send it; the popup must still accept their state.

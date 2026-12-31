@@ -78,6 +78,44 @@ test.describe('sentence reveal above the fold', () => {
     }
   });
 
+  test('starts a deep-linked paragraph before earlier blocks and still restores the article', async () => {
+    await resetExtensionStorage(extension.worker, { translationReveal: 'sentence' });
+    const page = await extension.context.newPage();
+    try {
+      await page.goto(`${FIXTURE_ORIGIN}/article.html`);
+      const original = await page.evaluate(() => {
+        const article = document.querySelector('article');
+        if (!article) throw new Error('missing article');
+        article.innerHTML =
+          '<form><input name="contains" aria-label="Filter"></form>' +
+          Array.from(
+            { length: 80 },
+            (_, index) =>
+              `<p id="text-${index}" style="height: 25vh; margin: 0">第${index}便の乗り場は駅の向かい側です。</p>`,
+          ).join('') +
+          '<h2>港の地図</h2><p id="reading" style="height: 90vh">港行きのバスは駅前から出発します。</p><p style="height: 100vh">終点で降りてください。</p>';
+        article.querySelector('h2')?.scrollIntoView();
+        const observer = new MutationObserver(([first]) => {
+          if (!first) return;
+          article.dataset.firstRequest = (first.target as Element).id;
+          observer.disconnect();
+        });
+        observer.observe(article, { subtree: true, attributeFilter: ['data-sakutto-pending'] });
+        return article.textContent;
+      });
+      await commandPage(extension.worker, page, 'toggle');
+      await waitTranslated(page);
+      await expect(page.locator('article')).toHaveAttribute('data-first-request', 'reading');
+      await expect(page.locator('article p, article h2').filter({ hasText: MARKER })).toHaveCount(
+        83,
+      );
+      await commandPage(extension.worker, page, 'restore');
+      await expect(page.locator('article')).toHaveText(original ?? '');
+    } finally {
+      await page.close();
+    }
+  });
+
   test.afterAll(async () => {
     if (extension) await extension.close();
   });

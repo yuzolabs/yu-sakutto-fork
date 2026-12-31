@@ -6,15 +6,10 @@
   import { abortError } from '@sakutto/core/engine/errors';
   import { readerEngine } from './engine';
   import { loadPdfjs, resolveExportFontUrl, resolvePdfjsAssetUrls } from '@/pdf/assets';
-  import type { PdfDocument } from '@/pdf/extract';
+  import { prepareReaderDocument } from './geometries';
   import { buildTranslatedPdf, translatedPdfName } from '@/pdf/export';
   import { OcrUserMessageError } from '@/pdf/ocr';
-  import {
-    PdfOcrModelMissingError,
-    PdfReader,
-    type PageGeometry,
-    type ReaderProgress,
-  } from '@/pdf/reader';
+  import { PdfOcrModelMissingError, PdfReader, type ReaderProgress } from '@/pdf/reader';
   import { pdfReaderConcurrencyFor, pdfReaderPageLookaheadFor } from '@/pdf/session';
   import { pdfStatusKind } from '@/pdf/status';
   import { hasLicenseConsent } from '@/shared/agreement';
@@ -53,6 +48,7 @@
   let fileName = $state('');
   let progress = $state<ReaderProgress | null>(null);
   let reader: PdfReader | null = null;
+  let opening = new AbortController();
   let downloadBusy = $state(false);
   let downloadFailed = $state(false);
   /** State for the translated-PDF export, kept apart from the model download above. */
@@ -244,23 +240,36 @@
    * space for every page before any text is parsed. Only then is the reader handed the
    * document: it draws and translates lazily from that point.
    */
-  async function boot(stored?: Uint8Array, name?: string): Promise<void> {
-    const bytes = stored ?? (id.length > 0 ? await readStoredPdf(id) : null);
+  async function boot(signal: AbortSignal, file?: File): Promise<void> {
+    // Start the best-effort name lookup without making PDF.js wait for the sidecar.
+    const nameTask = file?.name ?? storedPdfName(id);
+    const bytes = file
+      ? await file
+          .arrayBuffer()
+          .then((buffer) => new Uint8Array(buffer))
+          .catch(() => null)
+      : await readStoredPdf(id);
+    if (signal.aborted) return;
     if (!bytes) {
-      phase = 'missing';
+      phase = file ? 'broken' : 'missing';
+      return;
+    }
+    if (bytes.byteLength > MAX_PDF_BYTES) {
+      phase = 'too-large';
       return;
     }
 
     const assets = resolvePdfjsAssetUrls((path) => browser.runtime.getURL(path as never));
-    let document_: PdfDocument;
+    let prepared: Awaited<ReturnType<typeof prepareReaderDocument>>;
     // pdf.js's operator codes, which let the reader tell a figure's labels from the prose
     // around it. Empty when the module does not expose them; the reader then translates the
     // page as it did before that rule existed.
     const ops: Record<string, number> = {};
     try {
       const pdfjs = await loadPdfjs(assets);
+      if (signal.aborted) return;
       Object.assign(ops, pdfjs.OPS ?? {});
-      const opened = await pdfjs.getDocument({
+      const task = pdfjs.getDocument({
         data: bytes,
         cMapUrl: assets.cmaps,
         cMapPacked: true,
@@ -272,9 +281,10 @@
         // page can take anyway.
         isEvalSupported: false,
         useSystemFonts: false,
-      }).promise;
-      document_ = opened as unknown as PdfDocument;
+      });
+      prepared = await prepareReaderDocument(task, signal);
     } catch (error) {
+      if (signal.aborted) return;
       (globalThis as { console: { error(...args: unknown[]): void } }).console.error(
         'PDF document open failed:',
         error,
@@ -283,22 +293,20 @@
       return;
     }
 
-    const geometries: PageGeometry[] = [];
-    for (let index = 0; index < document_.numPages; index += 1) {
-      const page = await document_.getPage(index + 1);
-      const viewport = page.getViewport({ scale: 1 });
-      geometries.push({ index, width: viewport.width, height: viewport.height });
+    const { document: document_, geometries } = prepared;
+    const name = await nameTask;
+    if (!signal.aborted) {
+      fileName = name ?? t('pdfUntitled');
+      phase = 'ready';
+      await tick();
     }
-
-    fileName =
-      name ?? (id.length > 0 ? ((await storedPdfName(id)) ?? t('pdfUntitled')) : t('pdfUntitled'));
-    phase = 'ready';
-    await tick();
-
+    const root = document.getElementById('pages');
+    if (signal.aborted || !root) {
+      void document_.loadingTask.destroy().catch(() => undefined);
+      return;
+    }
     reader?.destroy();
     reader = null;
-    const root = document.getElementById('pages');
-    if (!root) return;
     root.replaceChildren();
     const ocrTier = ocrTierOf(settings?.selectedOcrTier);
 
@@ -309,6 +317,7 @@
     );
     reader = new PdfReader(root, geometries, {
       document: document_,
+      initiallyVisible: !document.hidden,
       engine: readerEngine,
       toolbar: document.querySelector<HTMLElement>('.toolbar'),
       targetLanguage,
@@ -386,17 +395,14 @@
     }
     const file = input.files?.[0];
     if (!file) return;
+    opening.abort();
+    opening = new AbortController();
     if (file.size > MAX_PDF_BYTES) {
       phase = 'too-large';
       return;
     }
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    if (bytes.byteLength > MAX_PDF_BYTES) {
-      phase = 'too-large';
-      return;
-    }
     phase = 'loading';
-    await boot(bytes, file.name);
+    await boot(opening.signal, file);
   }
 
   function pickFile() {
@@ -422,8 +428,9 @@
    * the translation waits. Showing the pages first is what makes the feature feel like a
    * viewer rather than a progress dialog.
    */
-  async function startWithEngine(): Promise<void> {
+  async function startWithEngine(signal: AbortSignal): Promise<void> {
     const status = await requestEngineStatus().catch(() => null);
+    if (signal.aborted) return;
     if (status === null) {
       phase = 'broken';
       return;
@@ -435,14 +442,15 @@
     engineSource = status.engineSource;
     if (!status.plamoReady) {
       phase = 'model-missing';
-      void boot();
+      void boot(signal);
       return;
     }
-    void boot();
+    void boot(signal);
     void requestEngineWarm().catch(() => undefined);
   }
 
   onMount(() => {
+    const initial = opening.signal;
     fileAccessDenied = new URL(location.href).searchParams.get('reason') === 'file-access';
     // The toolbar wraps on a narrow window, so its height is measured rather than assumed.
     const header = document.querySelector('.toolbar');
@@ -466,7 +474,7 @@
       if (!consentResumeStarted && phase === 'no-consent' && hasLicenseConsent(next)) {
         consentResumeStarted = true;
         phase = 'loading';
-        void startWithEngine();
+        if (!initial.aborted) void startWithEngine(initial);
       }
     });
 
@@ -497,21 +505,23 @@
 
     void loadSettings()
       .then((loaded) => {
+        if (initial.aborted) return;
         settings = loaded;
         if (!hasLicenseConsent(loaded)) {
           phase = 'no-consent';
           return;
         }
-        return startWithEngine();
+        return startWithEngine(initial);
       })
       .catch(() => {
-        phase = 'broken';
+        if (!initial.aborted) phase = 'broken';
       });
 
     // Drop the stored copy when this tab goes away. A reload is a close-and-open of the
     // reader page, so the original PDF tab (or a file pick) is needed again; leftovers that
     // never get this event are swept after a day.
     const onUnload = () => {
+      opening.abort();
       exportController?.abort();
       if (retryTimer !== null) clearTimeout(retryTimer);
       if (id) void browser.runtime.sendMessage({ type: 'pdf:forget', id });
@@ -526,6 +536,7 @@
       document.removeEventListener('visibilitychange', onVisibility);
       document.removeEventListener('selectionchange', onSelectionChange);
       window.removeEventListener('pagehide', onUnload);
+      opening.abort();
       exportController?.abort();
       if (retryTimer !== null) clearTimeout(retryTimer);
       reader?.destroy();

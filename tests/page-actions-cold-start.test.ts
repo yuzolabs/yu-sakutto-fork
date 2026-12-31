@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => {
       async (): Promise<'granted' | 'prompt' | 'denied' | null> => null,
     ),
     sharedFolderSupported: vi.fn(() => true),
+    startRegionSelection: vi.fn<(tabId: number) => Promise<boolean>>(async () => true),
     openPdfForTab: vi.fn<(tab?: { id?: number; url?: string }) => Promise<boolean>>(
       async () => true,
     ),
@@ -91,6 +92,7 @@ vi.mock('wxt/browser', () => ({
 vi.mock('@/shared/page-bridge', () => ({
   ensureContentScript: (tabId: number, options?: { allFrames?: boolean; frameId?: number }) =>
     mocks.ensureContentScript(tabId, options),
+  startRegionSelection: (tabId: number) => mocks.startRegionSelection(tabId),
 }));
 
 vi.mock('@/shared/messages', async (importOriginal) => {
@@ -178,6 +180,7 @@ beforeEach(() => {
   mocks.sharedFolderSupported.mockReset();
   mocks.sharedFolderSupported.mockReturnValue(true);
   mocks.openPdfForTab.mockClear();
+  mocks.startRegionSelection.mockClear();
   mocks.openPdfForTab.mockResolvedValue(true);
   mocks.tabsQuery.mockImplementation(async () =>
     mocks.tabsCreate.mock.calls.length > 0 ? [{ id: 70, windowId: 1 }] : [],
@@ -186,6 +189,25 @@ beforeEach(() => {
   mocks.tabsUpdate.mockResolvedValue({});
   mocks.windowsUpdate.mockResolvedValue({});
   mocks.tabsSendMessage.mockResolvedValue(undefined);
+});
+
+describe('screen region triggers', () => {
+  it('starts the selector from the command and the context menu', async () => {
+    installPageActionListeners();
+    const command = mocks.commandListeners.at(-1);
+    const menu = mocks.menuListeners.at(-1);
+    command?.('translate-region', { id: 31 });
+    menu?.({ menuItemId: 'translate-region' }, { id: 32 });
+    await vi.waitFor(() => expect(mocks.startRegionSelection.mock.calls).toEqual([[31], [32]]));
+    expect(mocks.requestPageCommand).not.toHaveBeenCalled();
+  });
+
+  it('looks up the active tab when the command arrives without one', async () => {
+    mocks.tabsQuery.mockResolvedValue([{ id: 33 }]);
+    installPageActionListeners();
+    mocks.commandListeners.at(-1)?.('translate-region');
+    await vi.waitFor(() => expect(mocks.startRegionSelection).toHaveBeenCalledWith(33));
+  });
 });
 
 describe('page command listener at service-worker startup', () => {

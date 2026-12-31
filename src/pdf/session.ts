@@ -155,14 +155,8 @@ export function pdfRequestPriority(distance: number, role: AnyBlockRole): number
 }
 
 /**
- * Page index is the primary key so earlier pages always finish before later ones, even in a
- * document with hundreds of pages. The band is deliberately unbounded here: the queue can
- * order a page 40 job below a page 3 job, and only the protocol boundary is clamped to
- * `MAX_PRIORITY`. Saturation inside this function was what made page order meaningless past
- * page 9 and left eligible work sitting behind a far-page head.
- *
- * Distance to the focused page only orders work inside a page. Kind breaks the remaining tie,
- * and the queue's sequence (preserved when `focusPage` re-enqueues) keeps that stable.
+ * Background jobs retain document order. Keep this rank unbounded until the engine
+ * boundary, so a late page can never tie with an early one inside the reader.
  */
 export function pdfPageOrderedPriority(page: number, focus: number, role: AnyBlockRole): number {
   const normalizedPage = Number.isFinite(page) ? Math.max(0, Math.trunc(page)) : 0;
@@ -212,8 +206,8 @@ export interface PdfSessionOptions {
    */
   concurrency?: number;
   /**
-   * Following pages that may join the oldest unfinished page in flight. Zero keeps strict
-   * page-at-a-time scheduling; the parallel GPU reader opts into a small bounded window.
+   * Following background pages that may join the oldest unfinished page in flight.
+   * Zero keeps background work on one page at a time; the focused page can jump the queue.
    */
   pageLookahead?: number;
 }
@@ -357,7 +351,6 @@ export class PdfSession {
   private readonly pages = new Map<number, BlockState[]>();
   /** Unsettled blocks on each page, so scheduling does not rescan the document per pump. */
   private readonly openBlocks = new Map<number, number>();
-  private readonly queuedBlocks = new Map<number, number>();
   private readonly runningBlocks = new Map<number, number>();
   /** Blocks per page that the reader leaves in the page's own typesetting. */
   private readonly skipped = new Map<number, readonly LayoutBlock[]>();
@@ -367,7 +360,10 @@ export class PdfSession {
   private readonly pageWidths = new Map<number, number>();
   /** Drawn areas that occupy space even when they hold no text: figure images. */
   private readonly obstacles = new Map<number, readonly PlacementObstacle[]>();
-  private readonly queue = new PriorityQueue<Job>();
+  // One heap per page makes a focus change a lookup instead of re-sorting every
+  // outstanding block. The second heap orders the background pages, not their jobs.
+  private readonly waiting = new Map<number, PriorityQueue<Job>>();
+  private readonly pageOrder = new PriorityQueue<number>();
   private running = 0;
   /**
    * Bumped on every `stop()` / `retranslateAll()`. An aborted run's `finally` must not
@@ -388,6 +384,7 @@ export class PdfSession {
   private nextJob = 0;
   /** Page the reader is looking at, which decides the priority of everything else. */
   private focus = 0;
+  private visible = true;
   private notifyQueued = false;
   /**
    * Output counted as it arrives, so the reader can show the same tok/s and seg/s the page
@@ -438,8 +435,6 @@ export class PdfSession {
     if (before !== after) {
       PdfSession.adjustCount(this.openBlocks, page, after ? 1 : -1);
     }
-    if (previous === 'queued') PdfSession.adjustCount(this.queuedBlocks, page, -1);
-    if (next === 'queued') PdfSession.adjustCount(this.queuedBlocks, page, 1);
     if (previous === 'running') PdfSession.adjustCount(this.runningBlocks, page, -1);
     if (next === 'running') PdfSession.adjustCount(this.runningBlocks, page, 1);
   }
@@ -557,14 +552,9 @@ export class PdfSession {
       this.addPage(index, layout, pageHeight, references);
       return;
     }
-    this.queue.remove((job) => {
-      if (job.page !== index) return false;
-      if (job.state.state === 'queued') this.transitionState(job.state, index, 'idle');
-      return true;
-    });
+    this.waiting.get(index)?.clear();
     this.pages.delete(index);
     this.openBlocks.delete(index);
-    this.queuedBlocks.delete(index);
     this.runningBlocks.delete(index);
     for (const [state, page] of [...this.layoutDirty.entries()]) {
       if (page === index) this.layoutDirty.delete(state);
@@ -574,53 +564,17 @@ export class PdfSession {
     this.addPage(index, layout, pageHeight, references);
   }
 
-  /**
-   * Raises the priority of the page the reader can see.
-   *
-   * Everything is queued when its page is parsed, so this only re-ranks. Re-ranking matters
-   * on a long document: without it the whole paper is translated in page order, and a reader
-   * who opens a report at page 30 waits for 29 pages of work before seeing a word.
-   */
+  /** The next free slot goes to this page. An in-flight block keeps its slot. */
   focusPage(index: number): void {
     if (this.focus === index) return;
     this.focus = index;
-    // Re-queue everything still waiting so the new distance is applied. The queue is a heap
-    // with no decrease-key, and the number of waiting blocks is small enough that rebuilding
-    // it is cheaper than reasoning about which entries to move.
-    const waiting: {
-      state: BlockState;
-      page: number;
-      id: number;
-      bypassCache: boolean;
-      attempts: number;
-      conciseTableLabel: boolean;
-    }[] = [];
-    this.queue.remove((job) => {
-      if (job.state.state !== 'queued') return false;
-      this.transitionState(job.state, job.page, 'idle');
-      waiting.push({
-        state: job.state,
-        page: job.page,
-        id: job.id,
-        bypassCache: job.bypassCache === true,
-        attempts: job.attempts,
-        conciseTableLabel: job.conciseTableLabel === true,
-      });
-      return true;
-    });
-    // The heap has no decrease-key, so every waiting job is re-inserted. Re-inserting in the
-    // order the jobs were first created keeps the queue's sequence tie-break stable instead
-    // of reshuffling equal-priority blocks every time the reader scrolls.
-    waiting.sort((left, right) => left.id - right.id);
-    for (const entry of waiting) {
-      this.enqueue(
-        entry.state,
-        entry.page,
-        entry.bypassCache,
-        entry.attempts,
-        entry.conciseTableLabel,
-      );
-    }
+    this.pump();
+  }
+
+  /** Change priority for new requests only. Do not cancel in-flight work or an export. */
+  setVisible(visible: boolean): void {
+    if (this.visible === visible) return;
+    this.visible = visible;
     this.pump();
   }
 
@@ -800,7 +754,8 @@ export class PdfSession {
     this.generation += 1;
     this.controller.abort();
     this.controller = new AbortController();
-    this.queue.clear();
+    this.waiting.clear();
+    this.pageOrder.clear();
     this.running = 0;
     this.overlapDirty.clear();
     for (const [page, states] of this.pages) {
@@ -816,10 +771,10 @@ export class PdfSession {
 
   dispose(): void {
     this.controller.abort();
-    this.queue.clear();
+    this.waiting.clear();
+    this.pageOrder.clear();
     this.pages.clear();
     this.openBlocks.clear();
-    this.queuedBlocks.clear();
     this.runningBlocks.clear();
     this.clearStreamingLayouts();
   }
@@ -848,21 +803,18 @@ export class PdfSession {
     this.nextJob += 1;
     this.transitionState(state, page, 'queued');
     state.attempts = attempts;
-    this.queue.enqueue(
+    let queue = this.waiting.get(page);
+    if (!queue) {
+      queue = new PriorityQueue<Job>();
+      this.waiting.set(page, queue);
+      this.pageOrder.enqueue(page, page);
+    }
+    queue.enqueue(
       { state, id: this.nextJob, page, bypassCache, attempts, conciseTableLabel },
-      this.priorityOf(state.block, page),
+      pdfRequestPriority(0, state.block.role),
     );
   }
 
-  /**
-   * Lower runs first. Page order is primary, so every block on page 2 beats every block on
-   * page 3. Distance to the focused page and the block kind only order work within that page.
-   */
-  private priorityOf(block: LayoutBlock, page: number): number {
-    return pdfPageOrderedPriority(page, this.focus, block.role);
-  }
-
-  /** Earliest page that still has work that should block later pages. */
   private gatePage(): number {
     let gate = Number.POSITIVE_INFINITY;
     for (const [page, open] of this.openBlocks) {
@@ -871,40 +823,48 @@ export class PdfSession {
     return gate;
   }
 
+  private dequeue(gate: number): Job | undefined {
+    if (this.visible) {
+      const focused = this.waiting.get(this.focus)?.dequeue();
+      if (focused) return focused;
+    }
+
+    // A page can drain while focused, or be replaced by OCR. Leave its single entry
+    // in pageOrder until it reaches the front; retries can reuse it in the meantime.
+    for (;;) {
+      const page = this.pageOrder.peek()?.value;
+      if (page === undefined) return undefined;
+      const queue = this.waiting.get(page);
+      if (queue?.size) {
+        if (page > gate && !this.canLookAhead(page, gate)) return undefined;
+        return queue.dequeue();
+      }
+      this.waiting.delete(page);
+      this.pageOrder.dequeue();
+    }
+  }
+
+  private canLookAhead(page: number, gate: number): boolean {
+    if (this.concurrency <= 1 || page > gate + this.pageLookahead) return false;
+    const open = PdfSession.countOf(this.openBlocks, gate);
+    const running = PdfSession.countOf(this.runningBlocks, gate);
+    if (open !== running || running > PDF_GATE_TAIL_RUNNING) return false;
+    let lookaheadRunning = 0;
+    for (const [index, count] of this.runningBlocks) {
+      if (index > gate) lookaheadRunning += count;
+    }
+    return lookaheadRunning < PDF_LOOKAHEAD_MAX_RUNNING;
+  }
+
   private pump(): void {
     const signal = this.controller.signal;
     const generation = this.generation;
     const gate = this.gatePage();
-    // Serial work keeps strict one-page-at-a-time ordering. A wide parallel GPU session may
-    // look ahead only after every block on the gate page has been dispatched and that page is
-    // down to its small running tail. Even then only a few later jobs join, so their prompts
-    // cannot turn the reader's visible page into the slowest part of the document again.
-    const lookahead = this.concurrency > 1 ? this.pageLookahead : 0;
-    const lastEligible = gate + lookahead;
-    const gateOpen = Number.isFinite(gate) ? PdfSession.countOf(this.openBlocks, gate) : 0;
-    const gateQueued = Number.isFinite(gate) ? PdfSession.countOf(this.queuedBlocks, gate) : 0;
-    const gateRunning = Number.isFinite(gate) ? PdfSession.countOf(this.runningBlocks, gate) : 0;
-    const gateIdle = Math.max(0, gateOpen - gateQueued - gateRunning);
-    const gateInTail = gateQueued + gateIdle === 0 && gateRunning <= PDF_GATE_TAIL_RUNNING;
-    let lookaheadRunning = 0;
-    for (const [page, count] of this.runningBlocks) {
-      if (page > gate) lookaheadRunning += count;
-    }
     while (this.running < this.concurrency) {
-      const next = this.queue.peek();
-      if (!next) break;
-      const job = next.value;
-      if (job.state.state !== 'queued') {
-        this.queue.dequeue();
-        continue;
-      }
-      if (job.page > lastEligible) break;
-      if (job.page > gate && (!gateInTail || lookaheadRunning >= PDF_LOOKAHEAD_MAX_RUNNING)) {
-        break;
-      }
-      this.queue.dequeue();
+      const job = this.dequeue(gate);
+      if (!job) break;
+      if (job.state.state !== 'queued') continue;
       this.transitionState(job.state, job.page, 'running');
-      if (job.page > gate) lookaheadRunning += 1;
       this.running += 1;
       void this.run(job, signal, generation).finally(() => {
         if (this.generation !== generation) return;
@@ -914,10 +874,6 @@ export class PdfSession {
       });
     }
     this.scheduleNotify();
-  }
-
-  private stale(generation: number, signal: AbortSignal): boolean {
-    return this.generation !== generation || signal.aborted;
   }
 
   /** Re-queues an errored block instead of leaving prose in the source language. */
@@ -1043,6 +999,12 @@ export class PdfSession {
     // as a failure would re-ask every notation block and could discard a good final.
     let restoreFailed = false;
 
+    // An OCR replacement may retire the page while this request is in flight.
+    // Its late chunks, errors and preemptions must not requeue obsolete work.
+    const owner = this.pages.get(job.page);
+    const stale = () =>
+      this.generation !== generation || signal.aborted || this.pages.get(job.page) !== owner;
+    const focused = this.visible && job.page === this.focus;
     try {
       for await (const chunk of this.engine.translate(segments, {
         tgt: this.target,
@@ -1053,14 +1015,24 @@ export class PdfSession {
                 'A narrow table cell. Prefer concise established technical terms and compact noun phrases while preserving the technical meaning.',
             }
           : {}),
-        priority: pdfEnginePriority(this.priorityOf(state.block, job.page)),
+        // Clamping the page-ordered rank would give every focused page after page 1
+        // the lowest engine priority, behind old requests for off-screen pages.
+        // A hidden tab must not keep jumping ahead of the active tab’s visible text.
+        priority: !this.visible
+          ? MAX_PRIORITY
+          : focused
+            ? pdfRequestPriority(0, state.block.role)
+            : pdfEnginePriority(pdfPageOrderedPriority(job.page, this.focus, state.block.role)),
         signal,
-        eager: job.page === this.focus,
-        preempt: job.page === this.focus,
+        eager: focused,
+        // Later pages used to clamp to MAX_PRIORITY and could not abort active work.
+        // Promote them in the queue only; repeated aborts can exhaust another block's
+        // retry budget. Keep the first page's existing preemption behavior.
+        preempt: focused && job.page === 0,
         ...(job.bypassCache ? { bypassCache: true } : {}),
         ...(this.glossary.length > 0 ? { glossary: this.glossary } : {}),
       })) {
-        if (this.stale(generation, signal)) return;
+        if (stale()) return;
         if (chunk.engine) state.engine = chunk.engine;
         const index = pieceIndex(chunk.id);
         if (index < 0 || index >= pieces.length) continue;
@@ -1117,13 +1089,13 @@ export class PdfSession {
         this.noteOutput(chunk.final ?? chunk.textDelta ?? '', 1);
       }
     } catch (error) {
-      if (this.stale(generation, signal)) return;
+      if (stale()) return;
       // Engine preemption aborts this request without the session signal. The page translator
       // re-queues that work; treating it as failed leaves English on the page the reader is
       // looking at while later pages keep finishing.
       if (isAbortError(error) && !signal.aborted) {
         this.transitionState(state, job.page, 'idle');
-        this.enqueue(state, job.page);
+        this.enqueue(state, job.page, job.bypassCache, job.attempts, job.conciseTableLabel);
         return;
       }
       if (this.retry(job)) return;
@@ -1131,7 +1103,7 @@ export class PdfSession {
       return;
     }
 
-    if (this.stale(generation, signal)) return;
+    if (stale()) return;
     const allFinal = pieces.length === 0 || finals.every(Boolean);
     // Re-ask only for a placeholder missing from the finished text, and only after every piece
     // has finalised. A single spurious retry that errors would otherwise clear a good cover.

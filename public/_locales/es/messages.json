@@ -303,10 +303,10 @@
     "message": "En la vista de reemplazo, al pasar el cursor sobre un bloque traducido se muestra su texto original. Desactivado mantiene la sugerencia oculta mientras lees; la vista bilingüe no cambia."
   },
   "selectionReplaceLabel": {
-    "message": "Mostrar la traducción de la selección en el lugar"
+    "message": "Reemplazar el texto seleccionado por su traducción en la página"
   },
   "selectionReplaceHelp": {
-    "message": "Sustituye el texto seleccionado por la traducción en vez de abrir el popup. Al hacer clic en otro sitio se restaura el original."
+    "message": "Selecciona el texto y usa el botón de traducción, la opción «Traducir el texto seleccionado» del menú del botón derecho o el atajo de teclado. La traducción reemplaza el texto en la página sin abrir una ventana emergente, incluso si la selección abarca enlaces y varios párrafos. Haz clic en otro lugar o pulsa Esc para recuperar el original."
   },
   "close": {
     "message": "Cerrar"
@@ -1982,5 +1982,37 @@
   },
   "optionsOpen": {
     "message": "Abrir"
+  },
+  "pagePauseTranslation": {
+    "message": "Pausar traduccion"
+  },
+  "pageResumeTranslation": {
+    "message": "Reanudar traduccion"
+  },
+  "pagePausedProgress": {
+    "message": "Traduccion en pausa $DONE$ / $TOTAL$",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "contextTranslateRegion": {
+    "message": "Traducir un área de la pantalla"
+  },
+  "popupTranslateRegion": {
+    "message": "Traducir área"
+  },
+  "commandRegion": {
+    "message": "Seleccionar un área de la pantalla para traducir"
+  },
+  "regionSelectHint": {
+    "message": "Arrastra sobre el texto que quieres traducir (Esc para cancelar)"
+  },
+  "regionCaptureFailed": {
+    "message": "No se pudo capturar la pantalla. Vuelve a intentarlo desde la ventana de Sakutto o el menú contextual."
   }
 }

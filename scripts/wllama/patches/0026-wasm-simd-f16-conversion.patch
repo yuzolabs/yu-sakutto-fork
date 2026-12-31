@@ -1,0 +1,45 @@
+diff --git a/llama.cpp/ggml/src/ggml-cpu/simd-mappings.h b/llama.cpp/ggml/src/ggml-cpu/simd-mappings.h
+--- a/llama.cpp/ggml/src/ggml-cpu/simd-mappings.h
++++ b/llama.cpp/ggml/src/ggml-cpu/simd-mappings.h
+@@ -848,25 +848,25 @@
+ #define GGML_F16_EPR  4
+ 
+ inline static v128_t __wasm_f16x4_load(const ggml_fp16_t * p) {
+-    float tmp[4];
+-
+-    tmp[0] = GGML_CPU_FP16_TO_FP32(p[0]);
+-    tmp[1] = GGML_CPU_FP16_TO_FP32(p[1]);
+-    tmp[2] = GGML_CPU_FP16_TO_FP32(p[2]);
+-    tmp[3] = GGML_CPU_FP16_TO_FP32(p[3]);
+-
+-    return wasm_v128_load(tmp);
++    const v128_t h    = wasm_u32x4_load16x4(p);
++    const v128_t em   = wasm_i32x4_shl(wasm_v128_and(h, wasm_i32x4_const_splat(0x7fff)), 13);
++    const v128_t sign = wasm_i32x4_shl(wasm_v128_and(h, wasm_i32x4_const_splat(0x8000)), 16);
++    const v128_t mag  = wasm_f32x4_mul(em, wasm_i32x4_const_splat(0x77800000));
++    const v128_t inf  = wasm_v128_and(wasm_i32x4_ge(em, wasm_i32x4_const_splat(0x0f800000)), wasm_i32x4_const_splat(0x7f800000));
++    return wasm_v128_or(wasm_v128_or(mag, inf), sign);
+ }
+ 
+ inline static void __wasm_f16x4_store(ggml_fp16_t * p, v128_t x) {
+-    float tmp[4];
+-
+-    wasm_v128_store(tmp, x);
+-
+-    p[0] = GGML_CPU_FP32_TO_FP16(tmp[0]);
+-    p[1] = GGML_CPU_FP32_TO_FP16(tmp[1]);
+-    p[2] = GGML_CPU_FP32_TO_FP16(tmp[2]);
+-    p[3] = GGML_CPU_FP32_TO_FP16(tmp[3]);
++    const v128_t shl1 = wasm_i32x4_shl(x, 1);
++    const v128_t sign = wasm_u32x4_shr(wasm_v128_and(x, wasm_i32x4_const_splat((int32_t) 0x80000000)), 16);
++    const v128_t bias = wasm_u32x4_max(wasm_v128_and(shl1, wasm_i32x4_const_splat((int32_t) 0xff000000)), wasm_i32x4_const_splat(0x71000000));
++    v128_t base = wasm_f32x4_mul(wasm_f32x4_mul(wasm_f32x4_abs(x), wasm_i32x4_const_splat(0x77800000)), wasm_i32x4_const_splat(0x08800000));
++    base = wasm_f32x4_add(wasm_i32x4_add(wasm_u32x4_shr(bias, 1), wasm_i32x4_const_splat(0x07800000)), base);
++    const v128_t mag = wasm_i32x4_add(wasm_v128_and(wasm_u32x4_shr(base, 13), wasm_i32x4_const_splat(0x7c00)),
++                                      wasm_v128_and(base, wasm_i32x4_const_splat(0x0fff)));
++    const v128_t nan = wasm_u32x4_gt(shl1, wasm_i32x4_const_splat((int32_t) 0xff000000));
++    const v128_t r   = wasm_v128_or(sign, wasm_v128_bitselect(wasm_i32x4_const_splat(0x7e00), mag, nan));
++    wasm_v128_store64_lane(p, wasm_u16x8_narrow_i32x4(r, r), 0);
+ }
+ 
+ #define GGML_F16x4             v128_t

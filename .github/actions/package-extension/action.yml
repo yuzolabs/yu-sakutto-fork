@@ -18,11 +18,11 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: pnpm/action-setup@v6
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       with:
         version: 12.15.0
 
-    - uses: actions/setup-node@v7
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 24
         cache: pnpm
@@ -61,12 +61,13 @@ runs:
       run: pnpm zip:firefox
 
     - if: ${{ inputs.target != 'firefox' }}
-      uses: actions/cache@v6
+      id: playwright-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/ms-playwright
         key: ${{ steps.playwright.outputs.key }}
 
-    - if: ${{ inputs.target != 'firefox' }}
+    - if: ${{ inputs.target != 'firefox' && steps.playwright-cache.outputs.cache-hit != 'true' }}
       shell: bash
       # Invariant: browser only, never `--with-deps`. CI does not apt-get fonts.
       run: pnpm exec playwright install chromium
@@ -85,14 +86,14 @@ runs:
         set -euo pipefail
         rm -rf /tmp/firefox-mv3-first
         cp -a .output/firefox-mv3 /tmp/firefox-mv3-first
-        pnpm zip:firefox
+        pnpm build:firefox
         node scripts/compare-extension-builds.ts /tmp/firefox-mv3-first .output/firefox-mv3
 
     - shell: bash
       run: node scripts/package-artifact.ts
 
     - if: ${{ inputs.target != 'firefox' }}
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: chrome-mv3-zip
         if-no-files-found: error
@@ -100,7 +101,7 @@ runs:
         path: artifacts/store/*.zip
 
     - if: ${{ inputs.target != 'firefox' }}
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: chrome-mv3
         if-no-files-found: error
@@ -109,7 +110,7 @@ runs:
         path: artifacts/chrome-mv3
 
     - if: ${{ inputs.target == 'firefox' }}
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: firefox-mv3-zip
         if-no-files-found: error
@@ -117,7 +118,7 @@ runs:
         path: artifacts/store/*.zip
 
     - if: ${{ inputs.target == 'firefox' }}
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: firefox-mv3
         if-no-files-found: error

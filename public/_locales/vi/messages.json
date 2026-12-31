@@ -303,10 +303,10 @@
     "message": "Trong chế độ thay thế, di chuột lên đoạn đã dịch sẽ hiển thị văn bản gốc. Khi tắt, chú thích được ẩn trong lúc đọc; chế độ song ngữ không thay đổi."
   },
   "selectionReplaceLabel": {
-    "message": "Hiển thị bản dịch của phần chọn tại chỗ"
+    "message": "Thay văn bản đã chọn bằng bản dịch ngay trên trang"
   },
   "selectionReplaceHelp": {
-    "message": "Thay thế văn bản đã chọn bằng bản dịch thay vì mở cửa sổ. Nhấp chỗ khác để khôi phục bản gốc."
+    "message": "Sau khi bôi đen văn bản, hãy dùng nút dịch, chọn “Dịch văn bản đã chọn” trong menu chuột phải hoặc dùng phím tắt. Bản dịch sẽ thay thế văn bản ngay trên trang mà không cần mở cửa sổ bật lên, kể cả khi vùng chọn bao gồm liên kết và nhiều đoạn văn. Nhấp vào chỗ khác hoặc nhấn Esc để khôi phục văn bản gốc."
   },
   "close": {
     "message": "Đóng"
@@ -1982,5 +1982,37 @@
   },
   "optionsOpen": {
     "message": "Mở"
+  },
+  "pagePauseTranslation": {
+    "message": "Tam dung dich"
+  },
+  "pageResumeTranslation": {
+    "message": "Tiep tuc dich"
+  },
+  "pagePausedProgress": {
+    "message": "Tam dung $DONE$ / $TOTAL$",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "contextTranslateRegion": {
+    "message": "Dịch một vùng trên màn hình"
+  },
+  "popupTranslateRegion": {
+    "message": "Dịch vùng màn hình"
+  },
+  "commandRegion": {
+    "message": "Chọn vùng màn hình để dịch"
+  },
+  "regionSelectHint": {
+    "message": "Kéo chuột qua phần cần dịch (Esc để hủy)"
+  },
+  "regionCaptureFailed": {
+    "message": "Không thể chụp màn hình. Hãy thử lại từ cửa sổ Sakutto hoặc menu chuột phải."
   }
 }

@@ -64,7 +64,11 @@ import {
   webGpuAdapterFingerprint,
   type LlamaRuntime,
 } from '../in-browser/runtime';
-import { localServerConfigFromSettings, type LocalServerConfig } from '../local-server/client';
+import {
+  localServerConfigFromSettings,
+  noRedirectFetch,
+  type LocalServerConfig,
+} from '../local-server/client';
 import { LocalServerRuntime } from '@sakutto/core/engine/local-server/runtime';
 import { PlamoSourceEngine } from '../local-server/source';
 import { JobScheduler } from '@sakutto/core/engine/queue/scheduler';
@@ -846,7 +850,7 @@ export class EngineHost {
       onGpuLost,
       onRuntimeCrash,
     });
-    const localRuntime = new LocalServerRuntime(() => this.localConfig);
+    const localRuntime = new LocalServerRuntime(() => this.localConfig, noRedirectFetch);
     this.localScheduler = new JobScheduler(localRuntime.parallel, 'pool');
     const localEngine = new SakuttoTranslationEngine(localRuntime, {
       scheduler: this.localScheduler,

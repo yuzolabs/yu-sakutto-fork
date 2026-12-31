@@ -303,10 +303,10 @@
     "message": "Nella vista sostitutiva, passando il mouse su un blocco tradotto viene mostrato il testo originale. Disattivato, il tooltip resta nascosto durante la lettura; la vista bilingue non cambia."
   },
   "selectionReplaceLabel": {
-    "message": "Mostra la traduzione della selezione sul posto"
+    "message": "Sostituisci il testo selezionato con la traduzione nella pagina"
   },
   "selectionReplaceHelp": {
-    "message": "Sostituisce il testo selezionato con la traduzione invece di aprire il popup. Cliccando altrove si ripristina l'originale."
+    "message": "Seleziona il testo e usa il pulsante di traduzione, la voce «Traduci il testo selezionato» del menu del tasto destro o la scorciatoia da tastiera. La traduzione sostituisce il testo direttamente nella pagina senza aprire una finestra, anche se la selezione include link e più paragrafi. Fai clic altrove o premi Esc per ripristinare il testo originale."
   },
   "close": {
     "message": "Chiudi"
@@ -1982,5 +1982,37 @@
   },
   "optionsOpen": {
     "message": "Apri"
+  },
+  "pagePauseTranslation": {
+    "message": "Metti in pausa la traduzione"
+  },
+  "pageResumeTranslation": {
+    "message": "Riprendi la traduzione"
+  },
+  "pagePausedProgress": {
+    "message": "Traduzione in pausa $DONE$ / $TOTAL$",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "contextTranslateRegion": {
+    "message": "Traduci un’area dello schermo"
+  },
+  "popupTranslateRegion": {
+    "message": "Traduci area"
+  },
+  "commandRegion": {
+    "message": "Seleziona un’area dello schermo da tradurre"
+  },
+  "regionSelectHint": {
+    "message": "Trascina sul testo da tradurre (Esc per annullare)"
+  },
+  "regionCaptureFailed": {
+    "message": "Impossibile acquisire lo schermo. Riprova dal popup di Sakutto o dal menu contestuale."
   }
 }

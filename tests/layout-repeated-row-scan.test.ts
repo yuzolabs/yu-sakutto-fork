@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   eachTranslatableBlock,
   isDataRowCell,
+  isIndependentParagraph,
   listTranslatableBlocks,
   newRepeatedRowCache,
   repeatedCellTexts,
@@ -47,6 +48,31 @@ function countStyleReads(run: () => void): number {
 }
 
 describe('repeated-row scan', () => {
+  it('only primes independent paragraphs from the ordinary flow, never a data row or hidden region', () => {
+    document.body.innerHTML = `
+      <main>
+        <p id="story">${LONG}</p>
+        <section translate="no"><p id="opt-out">${LONG}</p></section>
+        <details><summary>More</summary><p id="hidden">${LONG}</p></details>
+        <div contenteditable="true"><p id="editing">${LONG}</p></div>
+        <ul>${shortRow(1, 'Common')}${shortRow(2, 'Common')}${shortRow(3, 'Common')}
+          <li style="${ROW}"><span>4</span><div><p id="row">${LONG}</p></div></li>
+        </ul>
+      </main>`;
+    expect(isIndependentParagraph(document, cell('#story'))).toBe(true);
+    for (const selector of ['#row', '#hidden', '#editing', '#opt-out']) {
+      expect(isIndependentParagraph(document, cell(selector)), selector).toBe(false);
+    }
+    expect(listTranslatableBlocks(document)).toContain(cell('#row'));
+  });
+
+  it('can prime past a form with a control named contains', () => {
+    document.body.innerHTML = `<form><input name="contains"></form><p id="story">${LONG}</p>`;
+    // Match the named property the browser exposes even if the test DOM does not.
+    Object.defineProperty(cell('form'), 'contains', { value: cell('input'), configurable: true });
+    expect(isIndependentParagraph(document, cell('#story'))).toBe(true);
+  });
+
   it('reads styles once per card on a long card grid, not per sibling candidate', () => {
     const count = 48;
     document.body.innerHTML = `<section style="display: grid">${Array.from({ length: count }, (_, i) => card(i)).join('')}</section>`;

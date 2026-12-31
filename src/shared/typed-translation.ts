@@ -2,7 +2,13 @@ import { MAX_SEGMENT_TEXT } from '@/engine/offscreen/protocol';
 import { sanitizeTranslationInput } from '@sakutto/core/engine/text/sanitize';
 import type { TranslationChunk } from '@sakutto/core/engine/types';
 import type { EngineSource } from './engine-status';
-import { isChromeOnlyLanguage, isTargetLanguage, type TargetLanguage } from './languages';
+import { composePairOther, detectInputLanguage } from './input-language';
+import {
+  isChromeOnlyLanguage,
+  isPlamoOnlyTarget,
+  isTargetLanguage,
+  type TargetLanguage,
+} from './languages';
 
 export type TypedDirection = 'to-ja' | 'to-other';
 
@@ -18,22 +24,40 @@ export interface TypedPlan {
 /** The pair the product is built around: Japanese and everything else it translates. */
 export const PRIMARY_PAIR_TARGET: TargetLanguage = 'ja';
 
+/** How long typing has to pause before the typed box translates on its own. */
+export const TYPED_AUTO_DELAY_MS = 700;
+
 /**
- * Which way a typed input is translated. The app's target language is the direction: a
- * reader whose UI target is Japanese is typing English (or any other language) and wants
- * Japanese, and one whose target is English is typing Japanese and wants English.
+ * Which way a typed input is translated. The saved target is the default; input already in
+ * that language flips to the other side of the main pair, so Japanese typed with a Japanese
+ * target goes to English without the reader touching the picker. `picked` is a target the
+ * reader chose for the text in the box, and is kept as it is.
  *
- * The source is left unset on purpose. PLaMo translates a paragraph without being told
- * which language it is in, and guessing here would be a second place to be wrong when a
- * user pastes a language the picker never offered.
+ * The source is left unset for the engine on purpose. PLaMo translates a paragraph without
+ * being told which language it is in, and passing a guess would be a second place to be
+ * wrong. The detection here only chooses the target.
  */
-export function planTypedTranslation(targetLanguage: TargetLanguage): TypedPlan {
-  const target = isTargetLanguage(targetLanguage) ? targetLanguage : PRIMARY_PAIR_TARGET;
+export function planTypedTranslation(
+  targetLanguage: TargetLanguage,
+  text = '',
+  picked: TargetLanguage | null = null,
+): TypedPlan {
+  const preferred = isTargetLanguage(targetLanguage) ? targetLanguage : PRIMARY_PAIR_TARGET;
+  const detected = detectInputLanguage(text);
+  // Easy Japanese is an output style, so Japanese input still needs it.
+  const sameLanguage =
+    !isPlamoOnlyTarget(preferred) &&
+    detected !== null &&
+    (detected === preferred || (detected.startsWith('zh') && preferred.startsWith('zh')));
+  const target = picked ?? (sameLanguage ? composePairOther(preferred, preferred) : preferred);
   return {
     ok: true,
     sourceLanguage: null,
     targetLanguage: target,
-    other: target === 'ja' ? 'en' : 'ja',
+    other:
+      isTargetLanguage(detected) && detected !== target
+        ? detected
+        : composePairOther(target, preferred),
   };
 }
 

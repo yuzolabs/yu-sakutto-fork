@@ -303,10 +303,10 @@
     "message": "대체 보기에서 번역된 문단 위에 마우스를 올리면 원문이 표시됩니다. 끄면 읽는 동안 도움말이 숨겨지며, 이중 언어 보기는 변경되지 않습니다."
   },
   "selectionReplaceLabel": {
-    "message": "선택 영역 번역을 페이지에 표시"
+    "message": "선택한 텍스트를 페이지에서 바로 번역문으로 바꾸기"
   },
   "selectionReplaceHelp": {
-    "message": "팝업 대신 선택한 텍스트를 번역으로 바꿉니다. 다른 곳을 클릭하면 원문으로 돌아갑니다."
+    "message": "텍스트를 선택한 다음 나타나는 번역 버튼을 누르거나, 마우스 오른쪽 버튼 메뉴에서 ‘선택한 텍스트 번역’을 선택하거나, 단축키를 사용하세요. 링크나 여러 문단을 포함해 선택한 텍스트도 팝업을 열지 않고 페이지에서 바로 번역문으로 바꿉니다. 다른 곳을 클릭하거나 Esc 키를 누르면 원문으로 돌아갑니다."
   },
   "close": {
     "message": "닫기"
@@ -1982,5 +1982,37 @@
   },
   "optionsOpen": {
     "message": "열기"
+  },
+  "pagePauseTranslation": {
+    "message": "번역 일시 중지"
+  },
+  "pageResumeTranslation": {
+    "message": "번역 재개"
+  },
+  "pagePausedProgress": {
+    "message": "일시 중지됨 $DONE$ / $TOTAL$",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "contextTranslateRegion": {
+    "message": "화면 영역을 선택해 번역"
+  },
+  "popupTranslateRegion": {
+    "message": "화면 영역 번역"
+  },
+  "commandRegion": {
+    "message": "번역할 화면 영역 선택"
+  },
+  "regionSelectHint": {
+    "message": "번역할 영역을 드래그하세요 (Esc로 취소)"
+  },
+  "regionCaptureFailed": {
+    "message": "화면을 캡처하지 못했습니다. Sakutto 팝업이나 마우스 오른쪽 버튼 메뉴에서 다시 시도하세요."
   }
 }

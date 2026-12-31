@@ -9,11 +9,16 @@ import {
   xBodyPermissionOrigins,
   xBodySupported,
 } from '@/dom/x-body/sites';
-import { ensureContentScript } from '@/shared/page-bridge';
+import { ensureContentScript, startRegionSelection } from '@/shared/page-bridge';
 import { requestPageCommand, type PageCommandName } from '@/shared/messages';
 import type { ImageTranslateRequest } from '@/shared/image';
 import { noteShortcutCommandAssigned } from '@/shared/shortcut-assignment';
-import { isShortcutCommand, PDF_COMMAND, SHORTCUT_PAGE_COMMANDS } from '@/shared/shortcuts';
+import {
+  isShortcutCommand,
+  PDF_COMMAND,
+  REGION_COMMAND,
+  SHORTCUT_PAGE_COMMANDS,
+} from '@/shared/shortcuts';
 import type { ShortcutCommand, ShortcutEnabled } from '@/shared/shortcuts';
 import { loadSettings } from '@/shared/storage';
 import { openPdfForTab } from './pdf-actions';
@@ -50,6 +55,10 @@ export function installPageActionListeners(engine?: EngineClient): void {
       void runPdfCommand(tab);
       return;
     }
+    if (command === REGION_COMMAND) {
+      void runRegionCommand(tab);
+      return;
+    }
     void handleShortcutCommand(command, tab);
   });
 
@@ -60,6 +69,10 @@ export function installPageActionListeners(engine?: EngineClient): void {
     }
     const tabId = tab?.id;
     if (tabId === undefined) return;
+    if (info.menuItemId === REGION_COMMAND) {
+      void runRegionCommand(tab);
+      return;
+    }
     if (info.menuItemId === 'translate-image') {
       const srcUrl = info.srcUrl;
       if (typeof srcUrl !== 'string') return;
@@ -155,6 +168,12 @@ export async function runPdfCommand(
     return;
   }
   await openPdfForTab(target);
+}
+
+export async function runRegionCommand(tab?: { id?: number | undefined }): Promise<void> {
+  const tabId =
+    tab?.id ?? (await browser.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id;
+  if (tabId !== undefined) await startRegionSelection(tabId);
 }
 
 /**

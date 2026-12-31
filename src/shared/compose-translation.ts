@@ -1,4 +1,5 @@
 import { inferLanguage } from '@/dom/detect';
+import { composePairOther, looksJapanese } from './input-language';
 import {
   canonicalLanguage,
   isPlamoOnlyTarget,
@@ -6,6 +7,8 @@ import {
   type TargetLanguage,
 } from './languages';
 import { PRIMARY_PAIR_TARGET, typedTargetNeedsChrome } from './typed-translation';
+
+export { composePairOther };
 
 export type ComposePlan = {
   ok: boolean;
@@ -23,31 +26,23 @@ export type ComposePlan = {
 export const COMPOSE_PREVIEW_MS = 700;
 
 /**
- * The other half of the pair a compose request can flip to. Japanese is one side; the
- * reader's saved target (or English, when that target is already Japanese) is the other.
- */
-export function composePairOther(
-  current: TargetLanguage,
-  preferred: TargetLanguage,
-): TargetLanguage {
-  if (current === 'ja') return preferred === 'ja' ? 'en' : preferred;
-  return 'ja';
-}
-
-/**
  * True when the draft already reads as the chosen target, so translating into that target
- * would be a no-op. Only scripts `inferLanguage` can name (kana, Hangul, Han, and the
+ * would be a no-op. Only Japanese and the scripts `inferLanguage` can name (kana, Hangul, Han, and the
  * other distinctive ones) count: Latin letters cover many languages, so a German draft
  * with an English target must not be treated as "already English" and sent to Japanese.
  */
 export function draftLooksLikeTarget(text: string, target: string): boolean {
   // Easy Japanese is an output style: Japanese source text still needs simplifying.
   if (isPlamoOnlyTarget(target)) return false;
-  const inferred = inferLanguage(text);
+  const inferred = draftLanguage(text);
   if (!inferred) return false;
   const canonical = canonicalLanguage(target) ?? (isTargetLanguage(target) ? target : null);
   if (!canonical) return false;
   return sameScript(inferred, canonical);
+}
+
+function draftLanguage(text: string): string | null {
+  return looksJapanese(text) ? 'ja' : inferLanguage(text);
 }
 
 function sameScript(inferred: string, target: string): boolean {
@@ -84,7 +79,7 @@ export function planComposeTranslation(
   const target = swapped ? composePairOther(auto, preferredTarget) : auto;
   return {
     ok: !typedTargetNeedsChrome(target),
-    sourceLanguage: inferLanguage(text),
+    sourceLanguage: draftLanguage(text),
     targetLanguage: target,
     other: composePairOther(target, preferredTarget),
   };

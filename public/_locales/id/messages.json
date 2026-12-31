@@ -303,10 +303,10 @@
     "message": "Di tampilan pengganti, mengarahkan kursor ke blok terjemahan menampilkan teks aslinya. Saat nonaktif, tooltip tetap tersembunyi selama membaca; tampilan dua bahasa tidak berubah."
   },
   "selectionReplaceLabel": {
-    "message": "Tampilkan terjemahan pilihan di tempat"
+    "message": "Ganti teks yang dipilih dengan terjemahan di halaman"
   },
   "selectionReplaceHelp": {
-    "message": "Mengganti teks yang dipilih dengan terjemahan alih-alih membuka popup. Mengklik di tempat lain memulihkan teks asli."
+    "message": "Setelah menyorot teks, gunakan tombol terjemahkan, pilih “Terjemahkan teks yang dipilih” dari menu klik kanan, atau gunakan pintasan. Terjemahan langsung menggantikan teks di halaman tanpa membuka pop-up, termasuk saat pilihan mencakup tautan dan beberapa paragraf. Klik di tempat lain atau tekan Esc untuk mengembalikan teks asli."
   },
   "close": {
     "message": "Tutup"
@@ -1982,5 +1982,37 @@
   },
   "optionsOpen": {
     "message": "Buka"
+  },
+  "pagePauseTranslation": {
+    "message": "Jeda terjemahan"
+  },
+  "pageResumeTranslation": {
+    "message": "Lanjutkan terjemahan"
+  },
+  "pagePausedProgress": {
+    "message": "Terjemahan dijeda $DONE$ / $TOTAL$",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "contextTranslateRegion": {
+    "message": "Terjemahkan area layar"
+  },
+  "popupTranslateRegion": {
+    "message": "Terjemahkan area"
+  },
+  "commandRegion": {
+    "message": "Pilih area layar untuk diterjemahkan"
+  },
+  "regionSelectHint": {
+    "message": "Seret di atas teks yang akan diterjemahkan (Esc untuk batal)"
+  },
+  "regionCaptureFailed": {
+    "message": "Tidak dapat menangkap layar. Coba lagi dari popup Sakutto atau menu klik kanan."
   }
 }

@@ -13,6 +13,7 @@ import {
   type SegmentModel,
   type TextSlot,
 } from './segment';
+import { restoreBlockLanguage } from './block-lang';
 import { shouldPreserveNewlines } from './x-post';
 
 export const LINE_TAG = 'sakutto-line';
@@ -50,6 +51,7 @@ function rootFrame(model: SegmentModel): Frame {
 export function restoreSegment(model: SegmentModel, created: Text[]): void {
   restoreStructure(model, created);
   removeTranslationUi(model.block);
+  restoreBlockLanguage(model.block);
   model.block.removeAttribute('data-sakutto-pending');
   model.block.removeAttribute('data-sakutto-id');
   model.block.removeAttribute('data-sakutto-engine');

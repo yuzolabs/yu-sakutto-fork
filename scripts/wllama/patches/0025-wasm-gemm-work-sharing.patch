@@ -1,0 +1,70 @@
+diff --git a/llama.cpp/ggml/src/ggml-cpu/llamafile/sgemm.cpp b/llama.cpp/ggml/src/ggml-cpu/llamafile/sgemm.cpp
+--- a/llama.cpp/ggml/src/ggml-cpu/llamafile/sgemm.cpp
++++ b/llama.cpp/ggml/src/ggml-cpu/llamafile/sgemm.cpp
+@@ -54,6 +54,7 @@
+ #include "ggml-quants.h"
+ #include "simd-mappings.h"
+ 
++#include <algorithm>
+ #include <array>
+ #include <type_traits>
+ 
+@@ -4141,29 +4142,38 @@
+     const TA * A, int64_t lda,
+     const TB * B, int64_t ldb,
+     float * C, int64_t ldc) {
+-    const int ith = params->ith;
+-    const int nth = params->nth;
+-    const int64_t r0 = (m * ith) / nth;
+-    const int64_t r1 = (m * (ith + 1)) / nth;
+-    for (int64_t j = 0; j < n; ) {
+-        const int64_t rem = n - j;
+-        if (rem >= 4) {
+-            for (int64_t i = r0; i < r1; ++i) {
+-                Fn4((int)k, A + i * lda, B + j * ldb, (size_t)ldb, C + j * ldc + i, (size_t)ldc);
+-            }
+-            j += 4;
+-        } else if (rem >= 2) {
+-            for (int64_t i = r0; i < r1; ++i) {
+-                Fn2((int)k, A + i * lda, B + j * ldb, (size_t)ldb, C + j * ldc + i, (size_t)ldc);
+-            }
+-            j += 2;
+-        } else {
+-            for (int64_t i = r0; i < r1; ++i) {
+-                Fn1((int)k, A + i * lda, B + j * ldb, (size_t)ldb, C + j * ldc + i, (size_t)ldc);
++    const int64_t chunk_rows = std::max<int64_t>(16, m / (16 * params->nth));
++
++    if (params->ith == 0) {
++        ggml_threadpool_chunk_set(params->threadpool, params->nth);
++    }
++    ggml_barrier(params->threadpool);
++
++    for (int64_t chunk = params->ith; chunk * chunk_rows < m; chunk = ggml_threadpool_chunk_add(params->threadpool, 1)) {
++        const int64_t r0 = chunk * chunk_rows;
++        const int64_t r1 = std::min(r0 + chunk_rows, m);
++        for (int64_t j = 0; j < n; ) {
++            const int64_t rem = n - j;
++            if (rem >= 4) {
++                for (int64_t i = r0; i < r1; ++i) {
++                    Fn4((int)k, A + i * lda, B + j * ldb, (size_t)ldb, C + j * ldc + i, (size_t)ldc);
++                }
++                j += 4;
++            } else if (rem >= 2) {
++                for (int64_t i = r0; i < r1; ++i) {
++                    Fn2((int)k, A + i * lda, B + j * ldb, (size_t)ldb, C + j * ldc + i, (size_t)ldc);
++                }
++                j += 2;
++            } else {
++                for (int64_t i = r0; i < r1; ++i) {
++                    Fn1((int)k, A + i * lda, B + j * ldb, (size_t)ldb, C + j * ldc + i, (size_t)ldc);
++                }
++                j += 1;
+             }
+-            j += 1;
+         }
+     }
++
++    ggml_barrier(params->threadpool);
+ }
+ 
+ } // namespace wasm_gemm

@@ -25,7 +25,7 @@ const PATCH_MARKERS: ReadonlyArray<readonly [string, string]> = [
   ['src/wllama.ts', "const compatWasm = this.pathConfig['wllama.compat.wasm'];"],
   [
     'scripts/docker-compose.yml',
-    'emcmake cmake .. -DEMSCRIPTEN_SYSTEM_PROCESSOR=wasm32 -DGGML_WEBGPU=ON',
+    'emcmake cmake .. -DEMSCRIPTEN_SYSTEM_PROCESSOR=wasm32 -DWLLAMA_RELAXED_SIMD=ON -DGGML_WEBGPU=ON',
   ],
   [
     'scripts/docker-compose.yml',
@@ -133,10 +133,13 @@ const PATCH_MARKERS: ReadonlyArray<readonly [string, string]> = [
   ['llama.cpp/src/llama-vocab.cpp', 'std::unordered_map<std::string, piece_info> pieces;'],
   ['llama.cpp/src/llama-vocab.cpp', 'std::vector<std::array<int32_t, 4>> table_;'],
   ['cpp/wllama-context.h', 'safe_json_to_str(data_json)'],
-  ['CMakeLists.txt', 'mrelaxed-simd'],
+  ['CMakeLists.txt', '-mrelaxed-simd -ffp-contract=off'],
   ['llama.cpp/ggml/src/ggml-cpu/arch/wasm/quants.c', 'wasm_i32x4_relaxed_dot_i8x16_i7x16_add'],
   ['llama.cpp/ggml/src/ggml-webgpu/wgsl-shaders/flash_attn_staging.tmpl', 'K_ROW_STRIDE'],
   ['cpp/wllama-fs.h', 'js_file_read_sync'],
+  ['llama.cpp/ggml/src/ggml-cpu/llamafile/sgemm.cpp', 'chunk * chunk_rows < m;'],
+  ['llama.cpp/ggml/src/ggml-cpu/simd-mappings.h', 'wasm_v128_store64_lane(p,'],
+  ['llama.cpp/ggml/src/ggml-cpu/llamafile/sgemm.cpp', 'if (wasm_gemm::x86_dot) {'],
 ];
 
 /**

@@ -303,10 +303,10 @@
     "message": "在替换视图中，将鼠标悬停在已翻译的段落上会显示原文。关闭后阅读时提示会保持隐藏；双语视图不变。"
   },
   "selectionReplaceLabel": {
-    "message": "在页面内显示所选翻译"
+    "message": "在页面上直接用译文替换所选文本"
   },
   "selectionReplaceHelp": {
-    "message": "用译文替换所选文本，而不是打开弹窗。点击别处可恢复原文。"
+    "message": "选中文本后，点击出现的翻译按钮、在右键菜单中选择「翻译所选文本」，或使用快捷键，即可在页面上直接用译文替换所选内容，不打开弹窗（支持选中链接及跨多个段落）。点击其他位置或按 Esc 键可恢复原文。"
   },
   "close": {
     "message": "关闭"
@@ -1982,5 +1982,37 @@
   },
   "optionsOpen": {
     "message": "打开"
+  },
+  "pagePauseTranslation": {
+    "message": "暂停翻译"
+  },
+  "pageResumeTranslation": {
+    "message": "继续翻译"
+  },
+  "pagePausedProgress": {
+    "message": "已暂停 $DONE$ / $TOTAL$",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "contextTranslateRegion": {
+    "message": "框选屏幕区域翻译"
+  },
+  "popupTranslateRegion": {
+    "message": "翻译屏幕区域"
+  },
+  "commandRegion": {
+    "message": "框选要翻译的屏幕区域"
+  },
+  "regionSelectHint": {
+    "message": "拖动选择要翻译的区域（按 Esc 取消）"
+  },
+  "regionCaptureFailed": {
+    "message": "无法截取屏幕。请从 Sakutto 弹出窗口或右键菜单重试。"
   }
 }

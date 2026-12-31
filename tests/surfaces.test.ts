@@ -267,7 +267,9 @@ describe('X post translation surfaces', () => {
     expect(popup).toMatch(
       /xBodyMode\s*\?\s*translated\s*\?\s*t\('xBodyStop'\)\s*:\s*t\('xBodyResume'\)/,
     );
-    expect(popup).toContain("t(xBodyMode ? 'xBodyProgress' : 'pageProgress'");
+    expect(popup).toContain(
+      "t(paused ? 'pagePausedProgress' : xBodyMode ? 'xBodyProgress' : 'pageProgress'",
+    );
     expect(popup).toContain('data-sakutto="page-rate"');
     expect(popup).toContain("t('pageRate'");
     expect(popup).toContain("t('xBodyScopeHint')");
@@ -1009,5 +1011,23 @@ describe('offscreen debug profile wiring', () => {
     expect(offscreen).toContain('applyWebGpuDebugProfileFromHref');
     expect(offscreen).not.toContain('chrome.storage');
     expect(offscreen).not.toContain('browser.storage');
+  });
+});
+
+describe('unofficial notice surfaces', () => {
+  it('omits the unofficial notice from the toolbar popup but keeps it on settings', () => {
+    expect(popup).not.toContain('unofficialNotice');
+    expect(source('entrypoints/options/App.svelte')).toContain('unofficialNotice');
+    expect(onboarding).toContain('unofficialNotice');
+    expect(typed).toContain('unofficialNotice');
+  });
+});
+
+describe('screen region translation from the popup', () => {
+  it('closes the popup only after the page accepted the selector', () => {
+    expect(popup).toContain('data-sakutto="popup-translate-region"');
+    expect(popup).toMatch(
+      /await startRegionSelection\(tabId\)[\s\S]{0,120}return;[\s\S]{0,40}window\.close\(\)/,
+    );
   });
 });

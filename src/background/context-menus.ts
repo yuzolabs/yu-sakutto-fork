@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import { readRuntimeLastError } from '@/shared/runtime-last-error';
-import { PDF_COMMAND } from '@/shared/shortcuts';
+import { PDF_COMMAND, REGION_COMMAND } from '@/shared/shortcuts';
 import { PDF_MENU_URL_PATTERNS } from '@/shared/pdf';
 
 let installChain: Promise<void> = Promise.resolve();
@@ -55,6 +55,11 @@ async function installContextMenusOnce(): Promise<void> {
     id: 'translate-image',
     title: browser.i18n.getMessage('contextTranslateImage'),
     contexts: ['image'],
+  });
+  await createMenu({
+    id: REGION_COMMAND,
+    title: browser.i18n.getMessage('contextTranslateRegion'),
+    contexts: ['page'],
   });
   await createMenu({
     id: PDF_COMMAND,

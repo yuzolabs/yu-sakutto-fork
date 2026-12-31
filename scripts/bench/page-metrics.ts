@@ -454,17 +454,23 @@ export const SETTLE_MS = 1200;
 /** Mock runs should never need the full live budget; a stall there is a harness bug. */
 export const MOCK_TIMEOUT_MS = 25 * 1000;
 
+export interface MockPace {
+  ttfbMs: number;
+  msPerChar: number;
+  deltas: number;
+}
+
 /**
  * Deterministic synthetic engine cost for mock mode. Roughly a tenth of a real CPU run,
  * but proportional to text length, so batching, packing, chunk splitting and repaint
  * costs still change the clock. Fixed numbers keep mock runs comparable with each other.
  */
-export const MOCK_PACE = { ttfbMs: 12, msPerChar: 0.35, deltas: 3 };
+export const MOCK_PACE: MockPace = { ttfbMs: 12, msPerChar: 0.35, deltas: 3 };
 
-export async function installMockPace(page: Page): Promise<void> {
-  await page.evaluate((pace) => {
-    document.documentElement.setAttribute('data-bench-pace', JSON.stringify(pace));
-  }, MOCK_PACE);
+export async function installMockPace(page: Page, pace: MockPace = MOCK_PACE): Promise<void> {
+  await page.evaluate((value) => {
+    document.documentElement.setAttribute('data-bench-pace', JSON.stringify(value));
+  }, pace);
 }
 
 export async function installPageRecorder(page: Page, timeoutMs = PAGE_TIMEOUT_MS): Promise<void> {

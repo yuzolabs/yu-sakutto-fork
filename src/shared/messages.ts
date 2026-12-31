@@ -37,7 +37,8 @@ export interface PageInfoRequest {
   type: 'page:info';
 }
 
-export type PageCommandName = 'toggle' | 'restore' | 'bilingual' | 'selection' | 'compose';
+export type PageCommandName =
+  'toggle' | 'restore' | 'bilingual' | 'selection' | 'compose' | 'pause' | 'resume';
 
 export interface PageCommandRequest {
   type: 'page:command';
@@ -74,6 +75,8 @@ export interface PageViewState {
   scope?: string;
   /** True after the reader stopped X post translation in this tab; a reload starts it again. */
   stopped?: boolean;
+  /** True while the reader paused an in-progress page translation. */
+  paused?: boolean;
 }
 
 const PAGE_COMMANDS: ReadonlySet<string> = new Set<PageCommandName>([
@@ -82,6 +85,8 @@ const PAGE_COMMANDS: ReadonlySet<string> = new Set<PageCommandName>([
   'bilingual',
   'selection',
   'compose',
+  'pause',
+  'resume',
 ]);
 
 export interface EngineCapabilitiesRequest {
@@ -311,7 +316,8 @@ export function isPageViewState(value: unknown): value is PageViewState {
       typeof value.lastSegmentsPerSecond === 'number') &&
     (value.skipped === undefined || (typeof value.skipped === 'number' && value.skipped >= 0)) &&
     (value.scope === undefined || typeof value.scope === 'string') &&
-    (value.stopped === undefined || typeof value.stopped === 'boolean')
+    (value.stopped === undefined || typeof value.stopped === 'boolean') &&
+    (value.paused === undefined || typeof value.paused === 'boolean')
   );
 }
 

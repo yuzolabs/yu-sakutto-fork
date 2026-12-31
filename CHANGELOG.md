@@ -125,6 +125,58 @@ Release sections are added by `pnpm release`. Each section lists commit subjects
 - PDF リーダー向けに pdf.js を 4.10 から 6.5 へ更新し、開発用依存関係も更新しました。(#2, #13)
 - テストおよびベンチマーク用のビルド出力先を `.output/fixture` に変更し、`.output/chrome-mv3` から非パッケージ拡張機能として読み込んだリリースビルドを上書きしないようにしました。(#7)
 
+## [1.16.0] - 2026-12-28
+
+### Improvements
+
+- **Translate any area of the screen with OCR.** Drag a rectangle on the page to translate text that cannot be selected, such as slides in a video, comics or diagrams drawn on a canvas, or text that cannot be right-clicked. Start it from the new "Translate screen area" button in the popup, from the page's right-click menu, or from the `translate-region` shortcut, which has no default key and can be assigned in the browser's shortcut settings. The selected area is captured and recognized on your device, and the result appears in the image translation panel below the selection. Esc or a right-click cancels the selection. (#381)
+- **Text translation detects the input language and translates automatically.** On the text translation page, the language of the text you type is detected. If it is the same as the saved target language, the target switches automatically, for example from Japanese to English when you type Japanese while Japanese is the target. Translation starts 700 ms after you stop typing, and it waits while you are converting text with an IME. A language you choose yourself is kept until you clear the text, and the automatic switch does not change your saved setting. (#383)
+- **The text you are reading is translated first.** When you start translating in the middle of a long page, the paragraphs on screen are sent first. In PDFs, the page you are viewing is given the next free slot, so jumping to a later page no longer waits for the pages before it. (#349)
+- **Faster CPU translation without changing the translations.** Relaxed SIMD is now enabled by default in browsers that support it, and wasted thread waiting and conversions in CPU translation are reduced. Translations stay the same as before. (#373, closes #372, thanks @hayatosc; #376, closes #375, thanks @hayatosc)
+- **The popup no longer shows the unofficial PLaMo notice.** The notice saying that Sakutto is unofficial and not affiliated with Preferred Networks, together with "Built with PLaMo", is removed from the toolbar popup, which makes the popup shorter. The notice is still shown on the settings page, the onboarding page, and the text translation page. (#387)
+
+### Bug Fixes
+
+- **Short posts on X keep the original in bilingual view.** Short X posts were replaced instead of shown side by side with the original. They now keep the original in bilingual view. When a post is replaced, its own language setting is switched to the translation's language so the translation is drawn with the right font, and it is restored with the original. (#384, closes #382)
+- **Read-only article bodies written with Slate or Plate are translated.** Article pages that mark their read-only editor body as not translatable are now translated, while editable editors, code, and other excluded content stay unchanged. (#370)
+- **Custom caption sites match regardless of letter case.** A custom caption host written with uppercase letters, such as `WWW.Example.com`, now matches. Wildcard entries and URLs that contain a user name or password are rejected. (#363, thanks @inanitynoupcase)
+- **The local server can no longer redirect translation requests elsewhere.** Requests to the local server you configured are not resent to another address if that server answers with a redirect. Expired stored PDFs are also cleaned up when the browser starts. (#374)
+
+### Thanks
+
+- @hayatosc — faster CPU translation with Relaxed SIMD and less wasted work (#373, #376)
+- @inanitynoupcase — custom caption host matching (#363)
+
+### 日本語
+
+- **画面の好きな範囲をドラッグして OCR 翻訳できるようになりました。** 動画内のスライド、canvas で描かれた漫画や図表、右クリックできない文字など、選択できない文字も翻訳できます。ポップアップの「画面の範囲を翻訳」ボタン、ページの右クリックメニュー、またはショートカット（`translate-region`。初期キーは未設定で、ブラウザのショートカット設定から割り当てられます）から起動し、範囲をドラッグすると、その部分を端末内で読み取って、選択範囲の下に訳文を表示します。Esc キーか右クリックで中止できます。(#381)
+- **テキスト翻訳で、入力した言語を自動判定して翻訳するようになりました。** 入力したテキストの言語を判定し、保存している翻訳先の言語と同じ場合は、翻訳先を自動で切り替えます。たとえば翻訳先が日本語のときに日本語を入力すると、英語に切り替えて翻訳します。入力を止めてから 700 ms で翻訳を始め、IME で変換している間は待ちます。自分で選んだ言語はテキストを消すまで保たれ、自動切り替えで設定が書き換わることはありません。(#383)
+- **読んでいる場所を先に翻訳するようになりました。** 長いページの途中から翻訳を始めたとき、画面に表示されている段落を先に翻訳します。PDF でも表示中のページを次の空き枠で優先するので、後ろのページへ移動したときに前のページの翻訳を待たされにくくなりました。(#349)
+- **訳文を変えずに、CPU での翻訳が速くなりました。** 対応しているブラウザで Relaxed SIMD を既定で有効にし、CPU 翻訳で無駄になっていたスレッドの待ち時間や変換を減らしました。訳文はこれまでと同じです。(#373、#372 を解決、@hayatosc さんの貢献 / #376、#375 を解決、@hayatosc さんの貢献)
+- **ポップアップから非公式表記を外しました。** ツールバーのポップアップに表示していた「PLaMo の開発元 Preferred Networks とは関係のない非公式の拡張機能です。」と「Built with PLaMo」を削除し、ポップアップの高さを減らしました。この表記は設定ページ、オンボーディング、テキスト翻訳ページに引き続き表示されます。(#387)
+- **X の短い投稿でも、対訳表示で原文が残るようになりました。** 短い X の投稿が、原文と並べて表示されずに置き換えられていた問題を修正しました。また、投稿を訳文に置き換えたときに、投稿自体の言語設定を訳文の言語に切り替え、訳文が適切なフォントで表示されるようにしました。原文に戻すと元の設定に戻ります。(#384、#382 を解決)
+- **Slate や Plate で書かれた読み取り専用の記事本文も翻訳されるようになりました。** 読み取り専用のエディタ本文を翻訳対象外として指定している記事ページでも本文を翻訳します。編集できるエディタやコードなど、これまで除外していた部分は変わりません。(#370)
+- **独自の字幕サイトで、大文字・小文字が違っても一致するようになりました。** `WWW.Example.com` のように大文字を含むホスト名でも一致します。ワイルドカードを含む入力や、ユーザー名やパスワードを含む URL は受け付けなくなりました。(#363、@inanitynoupcase さんの貢献)
+- **ローカルサーバーが翻訳リクエストを別の宛先へ転送できなくなりました。** 設定したローカルサーバーがリダイレクトを返しても、リクエストが別のアドレスへ再送されません。また、ブラウザの起動時に期限切れの保存済み PDF を削除するようにしました。(#374)
+- 謝辞: このリリースに貢献してくださった @hayatosc さん（#373、#376）、@inanitynoupcase さん（#363）、ありがとうございました。
+
+## [1.15.3] - 2026-12-21
+
+### Improvements
+
+- **Pause and resume page translation midway.** While a long page is being translated, you can pause to keep the blocks already translated and leave the rest in the original language. Resume continues with the remaining blocks, and restoring the page still returns the whole page to the original. (#365)
+- **In-place selection translation works for more selections.** When the optional setting shows selection translations in place, selections that start or end inside links or other inline formatting, and selections that span several paragraphs, are now replaced on the page instead of falling back to the popup. (#365)
+
+### Bug Fixes
+
+- **Selections across several blocks keep their layout when replaced in place.** Selecting across a heading and list items, for example, no longer packs the whole translation into the first block and leaves the following blocks empty. Each block is translated and replaced separately, and Esc or a click elsewhere restores all of them together. (#366)
+
+### 日本語
+
+- **ページ翻訳を途中で一時停止・再開できるようになりました。** 長いページを翻訳している途中で一時停止すると、訳し終えたブロックは訳文のまま残り、残りのブロックは原文のままになります。再開すると残りの翻訳を続け、「原文に戻す」はこれまでどおりページ全体を原文に戻します。(#365)
+- **選択した訳文のページ上への置き換えが、より多くの選択範囲で効くようになりました。** 設定をオンにして選択した訳文をページ上に表示するとき、リンクなどの書式の途中から始まる・終わる選択や、複数の段落をまたぐ選択でも、ポップアップに切り替わらずページ上で訳文に置き換わります。(#365)
+- **複数のブロックをまたいで選択してページ上で置き換えたとき、レイアウトが崩れなくなりました。** たとえば見出しと箇条書きをまたいで選択した場合に、訳文全体が先頭のブロックに詰め込まれて後続のブロックが空になることがなくなりました。ブロックごとに翻訳して置き換え、Esc キーか別の場所のクリックでまとめて元に戻します。(#366)
+
 ## [1.15.2] - 2026-12-18
 
 ### Improvements

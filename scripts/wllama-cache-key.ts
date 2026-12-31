@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { EMSDK_TAG } from './wllama/pins.ts';
+import { emsdkTag } from './wllama/docker.ts';
+import { EMSDK_DIGESTS, EMSDK_TAG } from './wllama/pins.ts';
 
 export const WLLAMA_CACHE_PREFIX = 'wllama-v2';
 
@@ -68,6 +69,14 @@ export function wllamaCacheOutputs(
   return { hash, tag: EMSDK_TAG, key: `${prefix}-${hash}`, files };
 }
 
+/** The `emscripten/emsdk` image `build.ts` uses on this architecture, pinned by digest. */
+export function emsdkImagePin(arch: string): { tag: string; digest: string } {
+  const tag = emsdkTag(arch);
+  const digest = EMSDK_DIGESTS[tag];
+  if (!digest) throw new Error(`no pinned digest for emscripten/emsdk:${tag}`);
+  return { tag, digest };
+}
+
 function isDirectRun(): boolean {
   const entry = process.argv[1];
   if (!entry) return false;
@@ -81,6 +90,9 @@ if (isDirectRun()) {
   if (github) {
     process.stdout.write(`hash=${hash}\n`);
     process.stdout.write(`tag=${tag}\n`);
+    const image = emsdkImagePin(process.arch);
+    process.stdout.write(`image-tag=${image.tag}\n`);
+    process.stdout.write(`image-digest=${image.digest}\n`);
     process.stdout.write(`key=${key}\n`);
     process.stdout.write(`files=${files.length}\n`);
   } else {

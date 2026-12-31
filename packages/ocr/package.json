@@ -1,6 +1,6 @@
 {
   "name": "@sakutto/ocr",
-  "version": "1.15.1",
+  "version": "1.15.2",
   "type": "module",
   "description": "Pure PP-OCRv6 pipeline on the zero-dependency WarpOCR engine for Sakutto.",
   "keywords": [
