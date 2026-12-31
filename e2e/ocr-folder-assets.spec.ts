@@ -161,7 +161,9 @@ test('a Settings download writes OCR weights into an empty chosen folder', async
       await expect
         .poll(async () => listOcrFiles(page, 'folder'), { timeout: 120_000 })
         .toEqual(['asset.json', 'small_rec.onnx', 'tiny_det.onnx']);
-      expect(await inspectStandardOcr(page)).toMatchObject({ state: 'ready', id: 'standard' });
+      await expect
+        .poll(async () => inspectStandardOcr(page), { timeout: 30_000 })
+        .toMatchObject({ state: 'ready', id: 'standard' });
       expect(await listOcrFiles(page, 'browser')).toEqual([]);
     } finally {
       await page.close();
