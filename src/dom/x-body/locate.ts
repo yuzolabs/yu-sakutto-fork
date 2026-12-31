@@ -7,7 +7,7 @@ import type { SessionScope } from '@/dom/session';
  * so each one is named after what it holds and kept in this file only:
  *
  * - Post text, including quoted posts and the part a "Show more" expands, is
- *   `[data-testid="tweetText"]`.
+ *   `[data-testid="tweetText"]` or a pre-wrapped language block in a status-linked article.
  * - A Community Note is `[data-testid="birdwatch-pivot"]`. Its text is the one direct child
  *   that carries a `dir` attribute; the heading, the translation row and the rating prompt
  *   around it are X's interface.
@@ -26,6 +26,10 @@ import type { SessionScope } from '@/dom/session';
 export const X_BODY_SCOPE_NAME = 'x-body';
 
 export const X_POST_TEXT_SELECTOR = '[data-testid="tweetText"]';
+const STATUS_BODY_SELECTOR = 'div[dir="auto"].whitespace-pre-wrap';
+const STATUS_ORIGINAL_SELECTOR = `${STATUS_BODY_SELECTOR}[lang]`;
+/** Grok omits the post language until X shows the original. */
+export const X_GROK_BODY_SELECTOR = `${STATUS_BODY_SELECTOR}:not([lang])`;
 export const X_NOTE_SELECTOR = '[data-testid="birdwatch-pivot"]';
 export const X_ARTICLE_READ_VIEW_SELECTOR = '[data-testid="twitterArticleReadView"]';
 export const X_ARTICLE_TITLE_SELECTOR = '[data-testid="twitter-article-title"]';
@@ -77,6 +81,10 @@ function pushRoots(found: Element, out: Element[]): void {
     out.push(found);
     return;
   }
+  if (found.matches(STATUS_ORIGINAL_SELECTOR) && wrappedStatusIdFor(found)) {
+    out.push(found);
+    return;
+  }
   if (found.matches(X_NOTE_SELECTOR)) {
     const text = noteTextElement(found);
     if (text) out.push(text);
@@ -99,7 +107,10 @@ function pushRoots(found: Element, out: Element[]): void {
  */
 export function xBodyRoots(container: ParentNode): Element[] {
   const roots: Element[] = [];
-  for (const found of container.querySelectorAll(CANDIDATE_SELECTOR)) pushRoots(found, roots);
+  const candidates = container.querySelectorAll(
+    `${CANDIDATE_SELECTOR}, ${STATUS_ORIGINAL_SELECTOR}`,
+  );
+  for (const found of candidates) pushRoots(found, roots);
   roots.sort((a, b) => {
     if (a === b) return 0;
     return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
@@ -125,6 +136,11 @@ export function touchesXBody(node: Node): boolean {
   if (!element) return false;
   if (element.closest(CONTAINER_SELECTOR)) return true;
   if (element.querySelector(CANDIDATE_SELECTOR)) return true;
+  const body = element.closest(STATUS_ORIGINAL_SELECTOR);
+  if (body && wrappedStatusIdFor(body)) return true;
+  for (const found of element.querySelectorAll(STATUS_ORIGINAL_SELECTOR)) {
+    if (wrappedStatusIdFor(found)) return true;
+  }
   for (let current: Element | null = element; current; current = current.parentElement) {
     if (current.previousElementSibling?.matches(X_ARTICLE_COVER_SELECTOR)) return true;
   }
@@ -147,14 +163,25 @@ function statusIdFromHref(href: string | null): string | null {
   return STATUS_PATH.exec(href)?.[1] ?? null;
 }
 
-/**
- * The status ID of the post that owns `element`, from the permalink X puts around the post's
- * timestamp. A quoted post's card has no permalink of its own, and borrowing the outer post's
- * ID would treat two posts as one, so an element inside a quote card gets no ID.
- */
+function wrappedStatusIdFor(element: Element): string | null {
+  const article = element.closest(
+    'article, a, button, [role="button"], [role="link"], [role="article"]',
+  );
+  if (article?.localName !== 'article') return null;
+  const outer = article.parentElement?.matches('article[role="none"]')
+    ? article.parentElement
+    : article;
+  const post = outer.matches('div[role="article"] > article[role="none"]');
+  const quote = outer.matches('div[role="article"] div[role="link"] > article');
+  if (!post && !quote) return null;
+  const href = outer.parentElement?.getAttribute('data-href') ?? '';
+  return /^\/\w+\/status\/(\d+)$/u.exec(href)?.[1] ?? null;
+}
+
+/** Read the post's own status link or timestamp permalink, never the outer post's for a quote. */
 export function statusIdFor(element: Element): string | null {
   const post = element.closest(X_POST_SELECTOR);
-  if (!post) return null;
+  if (!post) return wrappedStatusIdFor(element);
   const quote = element.closest(X_QUOTE_CARD_SELECTOR);
   if (quote && post.contains(quote) && !quote.matches(X_NOTE_SELECTOR)) {
     for (const link of quote.querySelectorAll('a[href*="/status/"]')) {
