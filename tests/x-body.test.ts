@@ -67,6 +67,79 @@ function unlocker(options: Partial<ConstructorParameters<typeof GrokUnlocker>[1]
   return { unlocker: created, pressed };
 }
 
+const grokRow = '<div><div><button>原文を表示</button></div></div>';
+const grokBody = '<div dir="auto" class="whitespace-pre-wrap">Grok translation</div>';
+
+function postBody(copy: string): string {
+  return `<div lang="en" dir="auto" class="text-body whitespace-pre-wrap"><span>${copy}</span></div>`;
+}
+
+function statusPost(id: string, contents: string): string {
+  return `<div role="article" data-href="/writer/status/${id}">
+    <article role="none"><div><div>${contents}</div></div></article>
+  </div>`;
+}
+
+describe('X posts without test IDs', () => {
+  it('finds the original and its quote under separate status links without timestamps', () => {
+    document.body.innerHTML = statusPost(
+      '701',
+      `${postBody('Outer post.')}
+       <div role="link" data-href="/other/status/702">
+         <article><div><div><div>${postBody('Quoted post.')}</div></div></div></article>
+       </div>`,
+    );
+    expect(rootTexts()).toEqual(['Outer post.', 'Quoted post.']);
+    expect(xBodyRoots(document).map(statusIdFor)).toEqual(['701', '702']);
+  });
+
+  it('ignores unrelated controls, links and quotes without their own status number', () => {
+    const item = `${grokRow}${grokBody}${postBody('Not a post.')}`;
+    document.body.innerHTML = `
+      <article>${item}</article>
+      ${statusPost('123abc', item)}
+      ${statusPost(
+        '703',
+        `
+        <div role="button">${item}</div>
+        <a href="/other/status/704">${item}</a>
+        <div role="link" data-href="/other/status/705">${item}</div>
+        <div role="link"><article role="none" id="missing-id">${item}</article></div>
+        ${grokRow}<div>Unrelated row</div>${grokBody}
+        ${grokRow}${postBody('Already original.')}
+      `,
+      )}`;
+    const quote = document.querySelector('#missing-id span');
+    expect(quote && statusIdFor(quote)).toBeNull();
+    expect(rootTexts()).toEqual(['Already original.']);
+    expect(findShowOriginalControls(document, '原文を表示', 'https://x.com/home')).toEqual([]);
+  });
+
+  it('does not guess between duplicate buttons or use a legacy timestamp for a new body', () => {
+    document.body.innerHTML = `
+      ${statusPost('711', `<div><div><button>原文を表示</button><button>原文を表示</button></div></div>${grokBody}`)}
+      <article data-testid="tweet">
+        <a href="/writer/status/712"><time></time></a>${grokRow}${grokBody}
+      </article>`;
+    expect(findShowOriginalControls(document, '原文を表示', 'https://x.com/home')).toEqual([]);
+  });
+
+  it('unlocks only the adjacent Grok bodies, once each for the outer post and quote', () => {
+    document.documentElement.lang = 'ja';
+    document.body.innerHTML = statusPost(
+      '706',
+      `${grokRow}${grokBody}
+       <div role="link" data-href="/other/status/707">
+         <article><div><div>${grokRow}${grokBody}</div></div></article>
+       </div>`,
+    );
+    const { unlocker: created, pressed } = unlocker();
+    created.start();
+    created.sweep();
+    expect(pressed.map((entry) => entry.id)).toEqual(['post:706', 'post:707']);
+  });
+});
+
 describe('X text roots', () => {
   it('finds post text, quoted posts, note text and article previews only', () => {
     load('x-body.html');
@@ -548,6 +621,53 @@ describe('X post translation on the synthetic timeline', () => {
     [FAR_PARAGRAPH],
     ['Advanced: the official CLI'],
   ];
+
+  it('sends initial, newly mounted and edited status post text to the engine', async () => {
+    document.body.innerHTML = statusPost(
+      '708',
+      `${postBody('Initial English post.')}
+       <div role="link" data-href="/other/status/713">
+         <article><div><div>${postBody('English quote.')}</div></div></article>
+       </div>`,
+    );
+    const session = xSession(engine);
+    await session.translate();
+    await settle(session);
+    expect(translated.sort()).toEqual(['English quote.', 'Initial English post.']);
+
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div role="article" data-href="/writer/status/709">
+        <article role="none"><article role="none"><div><div>${postBody('New reply.')}</div></div></article></article>
+      </div>`,
+    );
+    await settle(session);
+    expect(translated).toContain('New reply.');
+    const reply = document.querySelector('article > article span')?.firstChild;
+    if (!reply) throw new Error('missing reply');
+    reply.textContent = 'Edited reply.';
+    await settle(session);
+    expect(translated).toContain('Edited reply.');
+  });
+
+  it('sends the original revealed by Grok, not the language-less translation', async () => {
+    document.documentElement.lang = 'ja';
+    document.body.innerHTML = statusPost('710', `${grokRow}${grokBody}`);
+    const body = document.querySelector('div.whitespace-pre-wrap');
+    if (!body) throw new Error('missing Grok body');
+    document.querySelector('button')?.addEventListener('click', () => {
+      body.setAttribute('lang', 'en');
+      body.textContent = 'Original English text.';
+    });
+    const session = xSession(engine);
+    await session.translate();
+    await settle(session);
+    expect(translated).toEqual([]);
+    const { unlocker: created } = unlocker({ onUnlock: () => session.rescan() });
+    created.start();
+    await settle(session);
+    expect(translated).toEqual(['Original English text.']);
+  });
 
   it('unlocks Grok translations and translates only foreign X text', async () => {
     load('x-body.html');

@@ -1,6 +1,7 @@
 import {
   X_ARTICLE_COVER_SELECTOR,
   X_ARTICLE_READ_VIEW_SELECTOR,
+  X_GROK_BODY_SELECTOR,
   X_NOTE_SELECTOR,
   X_POST_SELECTOR,
   X_POST_TEXT_SELECTOR,
@@ -69,9 +70,24 @@ function ownerOf(control: HTMLElement, pageUrl: string): ShowOriginalControl | n
     return status ? { id: `post:${status}`, kind: 'post', control } : null;
   }
 
+  const wrapper = row.parentElement;
+  const translated = wrapper?.nextElementSibling;
+  if (
+    control.localName === 'button' &&
+    wrapper &&
+    translated?.matches(X_GROK_BODY_SELECTOR) &&
+    !control.closest(X_POST_SELECTOR)
+  ) {
+    const status = statusIdFor(translated);
+    if (!status || statusIdFor(row) !== status) return null;
+    for (const button of wrapper.querySelectorAll('button')) {
+      if (button !== control && controlLabel(button) === controlLabel(control)) return null;
+    }
+    return { id: `post:${status}`, kind: 'post', control };
+  }
+
   const note = control.closest(X_NOTE_SELECTOR);
   if (note) {
-    const wrapper = row.parentElement;
     const text = noteTextElement(note);
     if (!wrapper || wrapper.parentElement !== note || !text) return null;
     if (!(wrapper.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING)) return null;
