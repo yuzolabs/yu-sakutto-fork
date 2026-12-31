@@ -726,6 +726,7 @@ export function contentMain(): void {
             displayShortcut(shortcutFor(shortcutSnapshot, shortcutsEnabled, 'translate-compose')),
           ),
         );
+        refreshXBody();
       });
     }
     // A passive all-sites injection must not surface the selection button on a host the

@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_MODEL_ID } from '@sakutto/models/catalog';
+import { DetachedWindowAPI } from 'happy-dom';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 import { contentMain } from '@/content/main';
 import { PageOverlay } from '@/dom/overlay';
 import { PAGE_SHORTCUT_DEDUP_MS } from '@/dom/session';
@@ -12,7 +14,9 @@ import {
   releaseContentExtensionInstance,
   resetContentInstanceGlobalsForTests,
 } from '@/shared/content-instance';
+import type { EngineStatus } from '@/shared/engine-status';
 import { currentUiLanguage, t } from '@/shared/i18n';
+import { PLAMO_LICENSE_VERSION, PLAMO_NOTICE_VERSION } from '@/shared/settings';
 import { TRANSLATION_PORT } from '@/engine/offscreen/protocol';
 import { FakePort } from './support/ports';
 
@@ -35,6 +39,7 @@ const runtimeMessageListeners = new Set<RuntimeMessageListener>();
 const storageChangeListeners = new Set<StorageChangeListener>();
 let livenessPorts: FakePort[] = [];
 let translatePorts: FakePort[] = [];
+let pendingEngineStatus: Promise<EngineStatus> | undefined;
 let onTranslateStart:
   | ((
       port: FakePort,
@@ -102,6 +107,7 @@ vi.mock('wxt/browser', () => ({
         }
         const type = (message as { type?: string } | null)?.type;
         if (type === 'engine:status') {
+          if (pendingEngineStatus) return pendingEngineStatus;
           return {
             engineSource: 'in-browser',
             plamoReady: true,
@@ -260,6 +266,66 @@ afterEach(() => {
   document.head.innerHTML = '';
   document.body.innerHTML = '';
   vi.useRealTimers();
+});
+
+it('translates X posts on initial engine status alone', async ({ onTestFinished }) => {
+  vi.useFakeTimers();
+  assert('happyDOM' in window && window.happyDOM instanceof DetachedWindowAPI);
+  const { happyDOM } = window;
+  const originalUrl = location.href;
+  onTestFinished(() => {
+    happyDOM.setURL(originalUrl);
+    pendingEngineStatus = undefined;
+  });
+  happyDOM.setURL('https://x.com/home');
+  storageStore.settings = {
+    schemaVersion: 1,
+    targetLanguage: 'ja',
+    translateXBody: true,
+    translationReveal: 'stream',
+    consent: {
+      license: 'plamo-community',
+      version: PLAMO_LICENSE_VERSION,
+      notice: PLAMO_NOTICE_VERSION,
+      acceptedAt: '2026-11-06T00:00:00.000Z',
+      ageNoticeShown: true,
+    },
+  };
+  resetDom([]);
+  const source = 'This English post should be translated automatically.';
+  document.body.innerHTML = `<article data-testid="tweet"><div data-testid="tweetText" lang="en">${source}</div></article>`;
+  const post = document.querySelector('[data-testid="tweetText"]');
+  const status = Promise.withResolvers<EngineStatus>();
+  pendingEngineStatus = status.promise;
+  onTranslateStart = (port, req) => {
+    for (const seg of req.segments) {
+      port.emit({
+        type: 'chunk',
+        requestId: req.requestId,
+        chunk: { id: seg.id, final: 'この英語の投稿は自動で翻訳されます。', engine: 'plamo' },
+      });
+    }
+    port.emit({ type: 'done', requestId: req.requestId });
+  };
+
+  contentMain();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(post?.textContent).toBe(source);
+  expect(translatePorts).toHaveLength(0);
+
+  status.resolve({
+    model: { id: DEFAULT_MODEL_ID, state: 'loaded', received: 1, total: 1, progress: 1 },
+    backend: null,
+    active: null,
+    threads: null,
+    parallel: null,
+    tier: null,
+    chromeSupported: false,
+    plamoReady: true,
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  vi.advanceTimersToNextFrame();
+  expect(post?.textContent).toBe('この英語の投稿は自動で翻訳されます。');
 });
 
 describe('content script teardown and cleanup across extension reloads (F-029)', () => {
