@@ -7,7 +7,8 @@ import type { SessionScope } from '@/dom/session';
  * so each one is named after what it holds and kept in this file only:
  *
  * - Post text, including quoted posts and the part a "Show more" expands, is
- *   `[data-testid="tweetText"]` or a pre-wrapped language block in a status-linked article.
+ *   `[data-testid="tweetText"]` or a pre-wrapped language block in a status-linked article,
+ *   or in the status detail article whose own link has `aria-current="page"`.
  * - A Community Note is `[data-testid="birdwatch-pivot"]`. Its text is the one direct child
  *   that carries a `dir` attribute; the heading, the translation row and the rating prompt
  *   around it are X's interface.
@@ -163,7 +164,25 @@ function statusIdFromHref(href: string | null): string | null {
   return STATUS_PATH.exec(href)?.[1] ?? null;
 }
 
+const DETAIL_STATUS_HREF = /^\/[^/?#]+\/status\/(\d+)\/?$/u;
+
 function wrappedStatusIdFor(element: Element): string | null {
+  if (!element.closest('button, [role="button"], [role="link"], a')) {
+    const detail = element.closest('article:not([role="none"])');
+    if (
+      detail &&
+      !detail.closest('button, [role="button"], [role="link"]') &&
+      !detail.closest(X_POST_SELECTOR)
+    ) {
+      const pathname = element.ownerDocument.location?.pathname.replace(/\/$/u, '');
+      for (const link of detail.querySelectorAll('a[aria-current="page"]')) {
+        if (link.closest('article') !== detail) continue;
+        const href = link.getAttribute('href') ?? '';
+        const id = DETAIL_STATUS_HREF.exec(href)?.[1];
+        if (id && href.replace(/\/$/u, '') === pathname) return id;
+      }
+    }
+  }
   const article = element.closest(
     'article, a, button, [role="button"], [role="link"], [role="article"]',
   );

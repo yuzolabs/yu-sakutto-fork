@@ -80,7 +80,51 @@ function statusPost(id: string, contents: string): string {
   </div>`;
 }
 
+function loadStatusDetail(contents: string): void {
+  const previousUrl = location.href;
+  history.replaceState(null, '', '/writer/status/123');
+  cleanup = () => history.replaceState(null, '', previousUrl);
+  document.body.innerHTML = `
+    <main><ul data-virtualized><li data-index="0"><div><div data-navigation-stop>
+      <article><div><div>${contents}</div></div></article>
+    </div></div></li></ul></main>`;
+}
+
 describe('X posts without test IDs', () => {
+  const currentLink = '<a aria-current="page" href="/writer/status/123">Permalink</a>';
+
+  it('finds the detail post by its current permalink without a timestamp or wrapper', () => {
+    loadStatusDetail(`
+      ${postBody('Detail post.')}
+      <button>${postBody('Not a post.')}</button>
+      <div role="link"><article>${postBody('Missing quote ID.')}</article></div>
+      ${currentLink}`);
+    expect(rootTexts()).toEqual(['Detail post.']);
+    expect(xBodyRoots(document).map(statusIdFor)).toEqual(['123']);
+    const span = document.querySelector('article span');
+    expect(span && touchesXBody(span)).toBe(true);
+    expect(touchesXBody(document.body)).toBe(true);
+  });
+
+  it('does not borrow the page ID from a quote, a subpage link or another post', () => {
+    loadStatusDetail(`
+      ${postBody('Unrelated text.')}
+      <a href="/writer/status/123">Not current</a>
+      <a aria-current="page" href="/writer/status/123/analytics">Views</a>
+      <a aria-current="page" href="/writer/status/123/quotes">Quotes</a>
+      <a aria-current="page" href="/other/status/456">Another post</a>
+      <div role="link"><article>${currentLink}</article></div>`);
+    expect(rootTexts()).toEqual([]);
+    expect(touchesXBody(document.body)).toBe(false);
+  });
+
+  it('identifies the detail post when Grok hides the original', () => {
+    loadStatusDetail(`${grokRow}${grokBody}${currentLink}`);
+    expect(rootTexts()).toEqual([]);
+    const controls = findShowOriginalControls(document, '原文を表示', location.href);
+    expect(controls.map((entry) => entry.id)).toEqual(['post:123']);
+  });
+
   it('finds the original and its quote under separate status links without timestamps', () => {
     document.body.innerHTML = statusPost(
       '701',
@@ -704,6 +748,28 @@ describe('X post translation on the synthetic timeline', () => {
     expect(text('#post-grok [data-testid="User-Name"] a span')).toBe('Alpha Writer');
     expect(document.documentElement.lang).toBe('ja');
     expect(session.state().scope).toBe('x-body');
+  });
+
+  it('unlocks and translates a foreign detail post on the new markup', async () => {
+    document.documentElement.lang = 'ja';
+    loadStatusDetail(
+      `${grokRow}${grokBody}<a aria-current="page" href="/writer/status/123">Permalink</a>`,
+    );
+    const session = xSession(engine);
+    await session.translate();
+    const { unlocker: created } = unlocker({
+      onUnlock: (control) => {
+        control.control.parentElement!.parentElement!.nextElementSibling!.outerHTML = postBody(
+          'A foreign detail post on a permalink page.',
+        );
+        session.rescan();
+      },
+    });
+    created.start();
+    await settle(session);
+
+    expect(translated).toEqual(['A foreign detail post on a permalink page.']);
+    expect(created.pressedIds()).toEqual(new Set(['post:123']));
   });
 
   it('keeps the lines of a multi-line post when the model joins them into one', async () => {
