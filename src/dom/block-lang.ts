@@ -7,7 +7,7 @@ export const BLOCK_SOURCE_LANG_ATTR = 'data-sakutto-source-lang';
 export const BLOCK_TARGET_LANG_ATTR = 'data-sakutto-target-lang';
 
 const pageControlledLanguages = new WeakSet<Element>();
-const ownLanguageWrites = new WeakMap<Element, number>();
+const ownLanguageWrites = new WeakMap<Element, Set<object>>();
 
 function clearBlockLanguageMarkers(block: Element): void {
   block.removeAttribute(BLOCK_SOURCE_LANG_ATTR);
@@ -15,21 +15,28 @@ function clearBlockLanguageMarkers(block: Element): void {
 }
 
 function writeBlockLanguage(block: Element, value: string): void {
-  const next = (ownLanguageWrites.get(block) ?? 0) + 1;
-  ownLanguageWrites.set(block, next);
+  let tokens = ownLanguageWrites.get(block);
+  if (!tokens) {
+    tokens = new Set();
+    ownLanguageWrites.set(block, tokens);
+  }
+  const token = {};
+  tokens.add(token);
   block.setAttribute('lang', value);
   queueMicrotask(() => {
-    const remaining = ownLanguageWrites.get(block) ?? 0;
-    if (remaining <= 1) ownLanguageWrites.delete(block);
-    else ownLanguageWrites.set(block, remaining - 1);
+    const current = ownLanguageWrites.get(block);
+    if (!current) return;
+    current.delete(token);
+    if (current.size === 0) ownLanguageWrites.delete(block);
   });
 }
 
 export function noteLanguageMutation(element: Element): void {
-  const pending = ownLanguageWrites.get(element) ?? 0;
-  if (pending > 0) {
-    if (pending === 1) ownLanguageWrites.delete(element);
-    else ownLanguageWrites.set(element, pending - 1);
+  const tokens = ownLanguageWrites.get(element);
+  if (tokens && tokens.size > 0) {
+    const oldest = tokens.values().next().value;
+    if (oldest !== undefined) tokens.delete(oldest);
+    if (tokens.size === 0) ownLanguageWrites.delete(element);
     return;
   }
   if (element.hasAttribute(BLOCK_TARGET_LANG_ATTR)) {
