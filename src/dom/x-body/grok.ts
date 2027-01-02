@@ -1,4 +1,5 @@
 import {
+  STATUS_ORIGINAL_SELECTOR,
   X_ARTICLE_COVER_SELECTOR,
   X_ARTICLE_READ_VIEW_SELECTOR,
   X_GROK_BODY_SELECTOR,
@@ -18,12 +19,14 @@ import {
  * X gives the control no stable test id, so it is found by its accessible name in the two
  * interface languages this supports, and only where the surrounding markup says which item
  * it belongs to. The same control reads "Show translation" once the original is shown; that
- * label is never matched, so a reader who switches back to X's translation is left alone.
+ * label confirms success but is never pressed.
  */
 const SHOW_ORIGINAL_LABELS: Readonly<Record<'ja' | 'en', string>> = {
   ja: '原文を表示',
   en: 'Show original',
 };
+
+const SHOW_TRANSLATION_LABELS = { ja: '翻訳を表示', en: 'Show translation' };
 
 /** The label of X's "Show original" control for X's interface language, or null if unknown. */
 export function showOriginalLabel(uiLanguage: string | null | undefined): string | null {
@@ -61,7 +64,11 @@ function controlLabel(element: Element): string {
  * - Article: the control is inside the Article page and not inside a post embedded in it.
  * - Article preview: the control is in the same card as the preview's cover image.
  */
-function ownerOf(control: HTMLElement, pageUrl: string): ShowOriginalControl | null {
+function ownerOf(
+  control: HTMLElement,
+  pageUrl: string,
+  statusBodySelector = X_GROK_BODY_SELECTOR,
+): ShowOriginalControl | null {
   const row = control.parentElement;
   if (!row) return null;
 
@@ -75,7 +82,7 @@ function ownerOf(control: HTMLElement, pageUrl: string): ShowOriginalControl | n
   if (
     control.localName === 'button' &&
     wrapper &&
-    translated?.matches(X_GROK_BODY_SELECTOR) &&
+    translated?.matches(statusBodySelector) &&
     !control.closest(X_POST_SELECTOR)
   ) {
     const status = statusIdFor(translated);
@@ -143,6 +150,10 @@ export interface GrokUnlockerOptions {
   onUnlock?: (control: ShowOriginalControl) => void;
   /** How long to wait for X to finish a burst of DOM changes before looking again. */
   debounceMs?: number;
+  /** How long after a press to check whether X switched to the original and retry if not. */
+  retryDelayMs?: number;
+  /** Maximum presses per item, including replacements of the same item. */
+  maxPressAttempts?: number;
   /**
    * Whether an item is on screen or about to be. X keeps a few screens of a timeline
    * mounted; only what the reader is about to see is pressed. Defaults to
@@ -152,6 +163,8 @@ export interface GrokUnlockerOptions {
 }
 
 const DEFAULT_DEBOUNCE_MS = 60;
+const DEFAULT_RETRY_DELAY_MS = 1_000;
+const DEFAULT_MAX_PRESS_ATTEMPTS = 5;
 /** How far past the viewport, in viewport heights, an item may be and still be pressed. */
 const LOOKAHEAD_SCREENS = 1;
 
@@ -166,20 +179,39 @@ export function nearViewport(control: HTMLElement): boolean {
   return rect.bottom >= -margin && rect.top <= height + margin;
 }
 
+interface PendingUnlock {
+  attempts: number;
+  retryAt: number;
+}
+
 /**
- * Presses X's "Show original" once per item per tab while X post translation can run.
- *
- * The record of pressed items lives only in this object, for the life of the document. It
- * is never written to the page's storage. X rebuilds a post's elements when it scrolls back
- * or opens the post, so the record is keyed by the item's ID rather than its element; a
- * reload starts a fresh record.
+ * X can ignore a press before hydration. Only unconfirmed IDs with attempts left can
+ * retry, even when X replaces their DOM. A confirmed ID stays pressed for this tab.
  */
 export class GrokUnlocker {
   private readonly pressed = new Set<string>();
+  private readonly pending = new Map<string, PendingUnlock>();
   private observer: MutationObserver | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly onScroll = (): void => this.schedule();
+  // A reader can switch back before the debounced observer sees the original.
+  private readonly onClick = (event: MouseEvent): void => {
+    if (!this.pending.size || !(event.target instanceof Element)) return;
+    const control = event.target.closest('button, [role="button"]');
+    if (!control || !isControl(control)) return;
+    const label = controlLabel(control);
+    if (label !== SHOW_TRANSLATION_LABELS.ja && label !== SHOW_TRANSLATION_LABELS.en) return;
+    const owner = ownerOf(
+      control,
+      this.doc.defaultView?.location.href ?? '',
+      STATUS_ORIGINAL_SELECTOR,
+    );
+    if (owner) this.pending.delete(owner.id);
+  };
   private readonly debounceMs: number;
+  private readonly retryDelayMs: number;
+  private readonly maxPressAttempts: number;
   private readonly isNearViewport: (control: HTMLElement) => boolean;
 
   constructor(
@@ -187,6 +219,8 @@ export class GrokUnlocker {
     private readonly options: GrokUnlockerOptions,
   ) {
     this.debounceMs = options.debounceMs ?? DEFAULT_DEBOUNCE_MS;
+    this.retryDelayMs = options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
+    this.maxPressAttempts = options.maxPressAttempts ?? DEFAULT_MAX_PRESS_ATTEMPTS;
     this.isNearViewport = options.isNearViewport ?? nearViewport;
   }
 
@@ -208,9 +242,10 @@ export class GrokUnlocker {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['aria-label'],
+      attributeFilter: ['aria-label', 'lang'],
     });
     this.doc.addEventListener('scroll', this.onScroll, { capture: true, passive: true });
+    this.doc.addEventListener('click', this.onClick, true);
     this.sweep();
   }
 
@@ -218,24 +253,79 @@ export class GrokUnlocker {
     this.observer?.disconnect();
     this.observer = null;
     this.doc.removeEventListener('scroll', this.onScroll, { capture: true });
+    this.doc.removeEventListener('click', this.onClick, true);
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
+    if (this.retryTimer !== null) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
   }
 
-  /** Looks for controls to press now. Safe to call at any time; it presses each item once. */
+  /** Looks for controls to press now. Presses items not yet confirmed unlocked when due. */
   sweep(): void {
     if (!this.observer || !this.options.canUnlock()) return;
     const language = this.options.uiLanguage?.() ?? this.doc.documentElement.lang;
     const label = showOriginalLabel(language);
     if (!label) return;
     const pageUrl = this.doc.defaultView?.location.href ?? '';
-    for (const target of findShowOriginalControls(this.doc, label, pageUrl)) {
-      if (this.pressed.has(target.id)) continue;
+    const targets = findShowOriginalControls(this.doc, label, pageUrl);
+    const reverse =
+      label === SHOW_ORIGINAL_LABELS.ja ? SHOW_TRANSLATION_LABELS.ja : SHOW_TRANSLATION_LABELS.en;
+
+    if (this.pending.size) {
+      const missing = new Set(this.pending.keys());
+      for (const target of targets) missing.delete(target.id);
+      if (missing.size) this.confirmOriginals(missing, pageUrl, reverse);
+    }
+
+    let nextRetryAt = Infinity;
+    for (const target of targets) {
+      const prior = this.pending.get(target.id);
+      if (!prior && this.pressed.has(target.id)) continue;
       if (!this.isNearViewport(target.control)) continue;
+      const now = Date.now();
+      if (prior && prior.retryAt > now) {
+        nextRetryAt = Math.min(nextRetryAt, prior.retryAt);
+        continue;
+      }
+
+      const attempts = (prior?.attempts ?? 0) + 1;
+      const retryAt = now + this.retryDelayMs;
       this.pressed.add(target.id);
+      this.pending.delete(target.id);
       target.control.click();
       this.options.onUnlock?.(target);
+      if (attempts < this.maxPressAttempts && controlLabel(target.control) !== reverse) {
+        this.pending.set(target.id, { attempts, retryAt });
+        nextRetryAt = Math.min(nextRetryAt, retryAt);
+      }
     }
+    this.scheduleRetry(nextRetryAt === Infinity ? null : Math.max(0, nextRetryAt - Date.now()));
+  }
+
+  private confirmOriginals(missing: Set<string>, pageUrl: string, reverse: string): void {
+    const originals = this.doc.querySelectorAll(
+      `${X_POST_TEXT_SELECTOR}[lang], ${STATUS_ORIGINAL_SELECTOR}`,
+    );
+    for (const body of originals) {
+      const status = statusIdFor(body);
+      if (!status) continue;
+      const id = `post:${status}`;
+      if (missing.delete(id)) this.pending.delete(id);
+      if (!missing.size) return;
+    }
+    for (const { id } of findShowOriginalControls(this.doc, reverse, pageUrl)) {
+      if (missing.has(id)) this.pending.delete(id);
+    }
+  }
+
+  private scheduleRetry(delayMs: number | null): void {
+    if (this.retryTimer !== null) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    if (delayMs === null || !this.observer) return;
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      this.sweep();
+    }, delayMs);
   }
 
   private schedule(): void {
