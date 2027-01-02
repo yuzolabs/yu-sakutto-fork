@@ -28,7 +28,7 @@ export const X_BODY_SCOPE_NAME = 'x-body';
 
 export const X_POST_TEXT_SELECTOR = '[data-testid="tweetText"]';
 const STATUS_BODY_SELECTOR = 'div[dir="auto"].whitespace-pre-wrap';
-const STATUS_ORIGINAL_SELECTOR = `${STATUS_BODY_SELECTOR}[lang]`;
+export const STATUS_ORIGINAL_SELECTOR = `${STATUS_BODY_SELECTOR}[lang]`;
 /** Grok omits the post language until X shows the original. */
 export const X_GROK_BODY_SELECTOR = `${STATUS_BODY_SELECTOR}:not([lang])`;
 export const X_NOTE_SELECTOR = '[data-testid="birdwatch-pivot"]';

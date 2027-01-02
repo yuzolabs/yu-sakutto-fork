@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeTranslateText } from '@/dom/fake-engine';
 import { PageSession, type PageEngine, type SessionPreferences } from '@/dom/session';
 import {
@@ -413,6 +413,102 @@ describe('Grok translation unlocker', () => {
 
     expect(text('#post-grok [data-testid="tweetText"]')).toBe('元のポストは英語で書かれています。');
     expect(fixturePresses(document)['post-grok:post']).toBe(1);
+  });
+
+  describe('retrying Show original after a reload', () => {
+    const translated = statusPost('555', grokRow + grokBody);
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      document.documentElement.lang = 'ja';
+      document.body.innerHTML = translated;
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('presses immediately and retries once X attaches the handler', () => {
+      const { unlocker: created, pressed } = unlocker({ retryDelayMs: 100 });
+      created.start();
+      expect(pressed).toHaveLength(1);
+      document.querySelector('button')?.addEventListener('click', () => {
+        document.body.innerHTML = statusPost('555', postBody('Original detail text'));
+      });
+      vi.advanceTimersByTime(99);
+      expect(pressed).toHaveLength(1);
+      vi.advanceTimersByTime(1);
+      expect(text('article')).toBe('Original detail text');
+      expect(pressed).toHaveLength(2);
+    });
+
+    it('retries a remounted translation if the original never appeared', () => {
+      const { unlocker: created, pressed } = unlocker({ retryDelayMs: 100 });
+      created.start();
+      document.body.replaceChildren();
+      created.sweep();
+      vi.advanceTimersByTime(50);
+      document.body.innerHTML = translated;
+      created.sweep();
+      expect(pressed).toHaveLength(1);
+      vi.advanceTimersByTime(50);
+      expect(pressed).toHaveLength(2);
+    });
+
+    it('caps presses per ID even if every click replaces the article', () => {
+      const { unlocker: created, pressed } = unlocker({ retryDelayMs: 100, maxPressAttempts: 3 });
+      const replace = (): void => {
+        document.body.innerHTML = translated;
+      };
+      document.body.addEventListener('click', replace);
+      cleanup = () => document.body.removeEventListener('click', replace);
+      created.start();
+      created.sweep();
+      expect(pressed).toHaveLength(1);
+      for (let i = 0; i < 6; i++) {
+        vi.advanceTimersByTime(100);
+        created.sweep();
+      }
+      expect(pressed).toHaveLength(3);
+    });
+
+    it('respects a reader switching back before the next DOM sweep', () => {
+      const { unlocker: created, pressed } = unlocker({ retryDelayMs: 100 });
+      created.start();
+      document.body.innerHTML = statusPost(
+        '555',
+        '<div><div><button><span>翻訳を表示</span></button></div></div>' + postBody('Original'),
+      );
+      document.querySelector('button')?.addEventListener('click', () => {
+        document.body.innerHTML = translated;
+      });
+      document
+        .querySelector('button span')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(text('button')).toBe('原文を表示');
+      vi.advanceTimersByTime(200);
+      expect(pressed).toHaveLength(1);
+    });
+
+    it.each([
+      ['a language-tagged body', statusPost('555', postBody('Original detail text'))],
+      [
+        'Show translation',
+        statusPost(
+          '555',
+          '<div><button>翻訳を表示</button></div><div data-testid="tweetText">Original</div>',
+        ),
+      ],
+    ])('respects switching back to Grok after a replacement shows %s', (_, original) => {
+      const { unlocker: created, pressed } = unlocker({ retryDelayMs: 100 });
+      created.start();
+      document.body.innerHTML = original;
+      created.sweep();
+      document.body.innerHTML = translated;
+      vi.advanceTimersByTime(100);
+      created.sweep();
+      expect(pressed).toHaveLength(1);
+    });
   });
 
   it('treats a rebuilt post with the same ID as the same item', async () => {

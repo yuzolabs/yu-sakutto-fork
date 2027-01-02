@@ -369,6 +369,44 @@ test.describe('X post translation', () => {
     }
   });
 
+  test('retries ignored Grok presses after a status detail reload', async () => {
+    const extension = await loadExtension('ja');
+    try {
+      const detailHtml = `<!doctype html><html lang="ja"><body>
+        <article>
+          <div><div><button>原文を表示</button></div></div>
+          <div dir="auto" class="whitespace-pre-wrap">Grok 翻訳</div>
+          <a aria-current="page" href="/writer/status/123">Permalink</a>
+        </article>
+        <script>
+          const button = document.querySelector('button');
+          const body = document.querySelector('.whitespace-pre-wrap');
+          const reloaded = performance.getEntriesByType('navigation')[0].type === 'reload';
+          let attempts = 0;
+          button.addEventListener('click', () => {
+            button.dataset.attempts = String(++attempts);
+            if (reloaded && attempts <= 2) return;
+            button.textContent = '翻訳を表示';
+            body.lang = 'en';
+            body.textContent = 'Detail post written in English.';
+          });
+        </script>
+      </body></html>`;
+      await mockX(extension.context, undefined, detailHtml);
+      await resetExtensionStorage(extension.worker, { targetLanguage: 'ja', translateXBody: true });
+      const page = await extension.context.newPage();
+      await page.goto('https://x.com/writer/status/123');
+      const body = page.locator('article .whitespace-pre-wrap');
+      await expect(body).toHaveText(`${MARK}Detail post written in English.`);
+
+      await page.reload();
+      await expect(page.locator('article button')).toHaveAttribute('data-attempts', '3');
+      await expect(body).toHaveText(`${MARK}Detail post written in English.`);
+    } finally {
+      await extension.close();
+    }
+  });
+
   test('presses once per item and stops and resumes from the page command', async () => {
     const extension = await loadExtension('ja');
     try {
